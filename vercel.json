@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/scan-marksheet.ts": {
+      "maxDuration": 30
+    }
+  }
+}
