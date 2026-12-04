@@ -1,0 +1,801 @@
+import {
+  AlertTriangle,
+  Camera,
+  ClipboardPaste,
+  Download,
+  FileSpreadsheet,
+  MoreHorizontal,
+  Plus,
+  Printer,
+  Settings,
+  Trash2,
+  Upload,
+  UserPlus,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  computeClassSummary,
+  getEffectiveCellFlag,
+  renumberStudents,
+} from '../../engine/markbookCalc';
+import {
+  downloadMarkbookBackupJson,
+  downloadMarkbookCsv,
+  downloadMarkbookExcel,
+  parseMarkbookBackup,
+} from '../../engine/markbookExport';
+import {
+  createBlankClass,
+  createMarkbookId,
+  createSample4BClass,
+  loadMarkbookStore,
+  saveMarkbookStore,
+} from '../../engine/markbookStorage';
+import type {
+  MarkbookClass,
+  MarkbookGrade,
+  MarkbookStore,
+  MarkbookStudent,
+  MarkbookTest,
+} from '../../engine/markbookTypes';
+import {
+  fetchProxyStatus,
+  loadScannerSettings,
+  resolveActiveKeyPool,
+  saveScannerSettings,
+  UNCONFIGURED_PROXY_STATUS,
+  type ProxyStatus,
+  type ScannerSettings,
+} from '../../engine/marksheetScanner';
+import { BlankWallRegisterSheet } from './BlankWallRegisterSheet';
+import { BulkPasteModal } from './BulkPasteModal';
+import { MarkbookGrid } from './MarkbookGrid';
+import { NewClassModal } from './NewClassModal';
+import { ScannerSettingsModal } from './ScannerSettingsModal';
+import { ScanReviewModal } from './ScanReviewModal';
+
+export function MarkbookWorkspace() {
+  const [store, setStore] = useState<MarkbookStore>(() => loadMarkbookStore());
+  const [scannerSettings, setScannerSettings] = useState<ScannerSettings>(() =>
+    loadScannerSettings(),
+  );
+  const [proxyStatus, setProxyStatus] = useState<ProxyStatus>(
+    UNCONFIGURED_PROXY_STATUS,
+  );
+
+  const [showNewClassModal, setShowNewClassModal] = useState(false);
+  const [showBulkPasteModal, setShowBulkPasteModal] = useState(false);
+  const [showScannerSettings, setShowScannerSettings] = useState(false);
+  const [showScanReview, setShowScanReview] = useState(false);
+  const [overflowOpen, setOverflowOpen] = useState(false);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [focusCellRequest, setFocusCellRequest] = useState<{
+    studentId: string;
+    testId: string;
+    nonce: number;
+  } | null>(null);
+  const [flagCursor, setFlagCursor] = useState(0);
+
+  const overflowRef = useRef<HTMLDivElement>(null);
+  const restoreInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    saveMarkbookStore(store);
+  }, [store]);
+
+  useEffect(() => {
+    saveScannerSettings(scannerSettings);
+  }, [scannerSettings]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchProxyStatus().then((status) => {
+      if (!cancelled) {
+        setProxyStatus(status);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!overflowOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        overflowRef.current &&
+        !overflowRef.current.contains(e.target as Node)
+      ) {
+        setOverflowOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOverflowOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [overflowOpen]);
+
+  useEffect(() => {
+    if (!statusNotice) return;
+    const timer = window.setTimeout(() => setStatusNotice(null), 3600);
+    return () => window.clearTimeout(timer);
+  }, [statusNotice]);
+
+  const activeClass = useMemo(() => {
+    return (
+      store.classes.find((c) => c.id === store.activeClassId) ??
+      store.classes[0]
+    );
+  }, [store]);
+
+  const summary = useMemo(
+    () => computeClassSummary(activeClass),
+    [activeClass],
+  );
+
+  const keyPool = useMemo(
+    () => resolveActiveKeyPool(scannerSettings),
+    [scannerSettings],
+  );
+
+  const flaggedCellsList = useMemo(() => {
+    const list: Array<{ studentId: string; testId: string }> = [];
+    for (const student of activeClass.students) {
+      for (const test of activeClass.tests) {
+        if (getEffectiveCellFlag(student, test)) {
+          list.push({ studentId: student.id, testId: test.id });
+        }
+      }
+    }
+    return list;
+  }, [activeClass]);
+
+  const mutateActiveClass = (
+    updater: (cls: MarkbookClass) => MarkbookClass,
+  ) => {
+    setStore((prev) => ({
+      ...prev,
+      classes: prev.classes.map((cls) =>
+        cls.id === activeClass.id
+          ? { ...updater(cls), updatedAt: new Date().toISOString() }
+          : cls,
+      ),
+    }));
+  };
+
+  const handleSelectClass = (classId: string) => {
+    setStore((prev) => ({ ...prev, activeClassId: classId }));
+  };
+
+  const handleCreateClass = (params: {
+    className: string;
+    grade: MarkbookGrade;
+    title: string;
+    testCount: number;
+    defaultMaxMarks: number;
+  }) => {
+    const created = createBlankClass(params);
+    setStore((prev) => ({
+      ...prev,
+      activeClassId: created.id,
+      classes: [...prev.classes, created],
+    }));
+    setShowNewClassModal(false);
+    setStatusNotice(`Created class ${created.className}.`);
+  };
+
+  const handleDeleteActiveClass = () => {
+    if (store.classes.length <= 1) {
+      setStatusNotice('Keep at least one class in the markbook.');
+      return;
+    }
+    const confirmed = window.confirm(
+      `Delete "${activeClass.title} (${activeClass.className})"? This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    setStore((prev) => {
+      const remaining = prev.classes.filter((c) => c.id !== activeClass.id);
+      return {
+        ...prev,
+        activeClassId: remaining[0]?.id ?? null,
+        classes: remaining,
+      };
+    });
+  };
+
+  const handleAddStudent = () => {
+    mutateActiveClass((cls) => {
+      const emptyScores: Record<string, number | null> = {};
+      cls.tests.forEach((t) => {
+        emptyScores[t.id] = null;
+      });
+      const nextStudent: MarkbookStudent = {
+        id: createMarkbookId('stu'),
+        rollNo: cls.students.length + 1,
+        name: '',
+        scores: emptyScores,
+      };
+      return {
+        ...cls,
+        students: [...cls.students, nextStudent],
+      };
+    });
+  };
+
+  const handleBulkPasteNames = (names: string[], mode: 'append' | 'replace') => {
+    mutateActiveClass((cls) => {
+      const createdStudents: MarkbookStudent[] = names.map((name, idx) => {
+        const scores: Record<string, number | null> = {};
+        cls.tests.forEach((t) => {
+          scores[t.id] = null;
+        });
+        return {
+          id: createMarkbookId('stu'),
+          rollNo: idx + 1,
+          name,
+          scores,
+        };
+      });
+      const combined =
+        mode === 'replace'
+          ? createdStudents
+          : [...cls.students, ...createdStudents];
+      return {
+        ...cls,
+        students: renumberStudents(combined),
+      };
+    });
+    setShowBulkPasteModal(false);
+    setStatusNotice(
+      `${mode === 'replace' ? 'Replaced roster with' : 'Added'} ${names.length} students.`,
+    );
+  };
+
+  const handleAddTestColumn = () => {
+    mutateActiveClass((cls) => {
+      const nextNum = cls.tests.length + 1;
+      const lastMax = cls.tests[cls.tests.length - 1]?.maxMarks ?? 10;
+      const newTest: MarkbookTest = {
+        id: createMarkbookId('t'),
+        label: String(nextNum),
+        maxMarks: lastMax,
+      };
+      return {
+        ...cls,
+        tests: [...cls.tests, newTest],
+        students: cls.students.map((s) => ({
+          ...s,
+          scores: { ...s.scores, [newTest.id]: null },
+        })),
+      };
+    });
+  };
+
+  const handleDeleteTestColumn = (testId: string) => {
+    mutateActiveClass((cls) => {
+      if (cls.tests.length <= 1) return cls;
+      return {
+        ...cls,
+        tests: cls.tests.filter((t) => t.id !== testId),
+        students: cls.students.map((s) => {
+          const nextScores = { ...s.scores };
+          delete nextScores[testId];
+          const nextFlagged = s.flagged ? { ...s.flagged } : undefined;
+          if (nextFlagged) delete nextFlagged[testId];
+          const nextVerified = s.verified ? { ...s.verified } : undefined;
+          if (nextVerified) delete nextVerified[testId];
+          return {
+            ...s,
+            scores: nextScores,
+            flagged:
+              nextFlagged && Object.keys(nextFlagged).length > 0
+                ? nextFlagged
+                : undefined,
+            verified:
+              nextVerified && Object.keys(nextVerified).length > 0
+                ? nextVerified
+                : undefined,
+          };
+        }),
+      };
+    });
+  };
+
+  const handleUpdateScore = (
+    studentId: string,
+    testId: string,
+    score: number | null,
+  ) => {
+    mutateActiveClass((cls) => ({
+      ...cls,
+      students: cls.students.map((s) => {
+        if (s.id !== studentId) return s;
+        const nextFlagged = s.flagged ? { ...s.flagged } : undefined;
+        if (nextFlagged) delete nextFlagged[testId];
+        const nextVerified = s.verified ? { ...s.verified } : undefined;
+        if (nextVerified) delete nextVerified[testId];
+        return {
+          ...s,
+          scores: { ...s.scores, [testId]: score },
+          flagged:
+            nextFlagged && Object.keys(nextFlagged).length > 0
+              ? nextFlagged
+              : undefined,
+          verified:
+            nextVerified && Object.keys(nextVerified).length > 0
+              ? nextVerified
+              : undefined,
+        };
+      }),
+    }));
+  };
+
+  const handleVerifyCell = (studentId: string, testId: string) => {
+    mutateActiveClass((cls) => ({
+      ...cls,
+      students: cls.students.map((s) => {
+        if (s.id !== studentId) return s;
+        const nextFlagged = s.flagged ? { ...s.flagged } : undefined;
+        if (nextFlagged) delete nextFlagged[testId];
+        return {
+          ...s,
+          flagged:
+            nextFlagged && Object.keys(nextFlagged).length > 0
+              ? nextFlagged
+              : undefined,
+          verified: { ...(s.verified ?? {}), [testId]: true },
+        };
+      }),
+    }));
+  };
+
+  const handleUpdateStudentName = (studentId: string, name: string) => {
+    mutateActiveClass((cls) => ({
+      ...cls,
+      students: cls.students.map((s) =>
+        s.id === studentId ? { ...s, name } : s,
+      ),
+    }));
+  };
+
+  const handleDeleteStudent = (studentId: string) => {
+    mutateActiveClass((cls) => ({
+      ...cls,
+      students: renumberStudents(
+        cls.students.filter((s) => s.id !== studentId),
+      ),
+    }));
+  };
+
+  const handleUpdateTestLabel = (testId: string, label: string) => {
+    mutateActiveClass((cls) => ({
+      ...cls,
+      tests: cls.tests.map((t) => (t.id === testId ? { ...t, label } : t)),
+    }));
+  };
+
+  const handleUpdateTestMaxMarks = (testId: string, maxMarks: number) => {
+    mutateActiveClass((cls) => ({
+      ...cls,
+      tests: cls.tests.map((t) => (t.id === testId ? { ...t, maxMarks } : t)),
+    }));
+  };
+
+  const handleLoadScannedClass = (scanned: MarkbookClass) => {
+    setStore((prev) => ({
+      ...prev,
+      activeClassId: scanned.id,
+      classes: [...prev.classes, scanned],
+    }));
+    setStatusNotice(
+      `Loaded scanned marksheet "${scanned.title} (${scanned.className})" with ${scanned.students.length} students.`,
+    );
+  };
+
+  const handleRestoreJsonFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const restored = parseMarkbookBackup(text);
+      setStore(restored);
+      setStatusNotice(
+        `Restored ${restored.classes.length} ${restored.classes.length === 1 ? 'class' : 'classes'} from backup.`,
+      );
+    } catch (err) {
+      setStatusNotice(
+        err instanceof Error ? err.message : 'Failed to restore backup file.',
+      );
+    }
+  };
+
+  const handleLoadSample4B = () => {
+    const sample = {
+      ...createSample4BClass(),
+      id: createMarkbookId('cls'),
+    };
+    setStore((prev) => ({
+      ...prev,
+      activeClassId: sample.id,
+      classes: [...prev.classes, sample],
+    }));
+    setOverflowOpen(false);
+    setStatusNotice('Loaded sample 4B Mental Maths class.');
+  };
+
+  const handleJumpToNextFlagged = () => {
+    if (flaggedCellsList.length === 0) return;
+    const target = flaggedCellsList[flagCursor % flaggedCellsList.length];
+    setFlagCursor((c) => c + 1);
+    setFocusCellRequest({
+      studentId: target.studentId,
+      testId: target.testId,
+      nonce: Date.now(),
+    });
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Interactive Markbook Screen Shell (hidden in @media print) */}
+      <div className="no-print flex min-h-0 flex-1 flex-col">
+        {/* Primary Class Selector & Actions Bar */}
+        <section
+          aria-label="Markbook actions"
+          className="border-b border-border bg-surface-elevated px-4 py-2.5 lg:px-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            {/* Left: Class Selector + Editable Title & Class Name */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1">
+                <label htmlFor="markbook-class-select" className="sr-only">
+                  Active class
+                </label>
+                <select
+                  id="markbook-class-select"
+                  value={activeClass.id}
+                  onChange={(e) => handleSelectClass(e.target.value)}
+                  className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-semibold text-ink focus:border-accent focus:outline-none"
+                >
+                  {store.classes.map((cls) => (
+                    <option key={cls.id} value={cls.id}>
+                      {cls.className} · {cls.title}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setShowNewClassModal(true)}
+                  title="Create new class"
+                  className="studio-transition inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink hover:border-border-strong hover:bg-stage/40"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>New Class</span>
+                </button>
+                {store.classes.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteActiveClass}
+                    title="Delete active class"
+                    aria-label="Delete active class"
+                    className="studio-transition rounded-lg border border-border bg-surface p-1.5 text-ink-muted hover:border-[#fecaca] hover:bg-[#fef2f2] hover:text-[#991b1b]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <span
+                aria-hidden="true"
+                className="hidden h-5 w-px bg-border sm:inline-block"
+              />
+
+              {/* Editable Title & Class Name */}
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="markbook-sheet-title" className="sr-only">
+                  Sheet title
+                </label>
+                <input
+                  id="markbook-sheet-title"
+                  type="text"
+                  value={activeClass.title}
+                  onChange={(e) =>
+                    mutateActiveClass((cls) => ({
+                      ...cls,
+                      title: e.target.value,
+                    }))
+                  }
+                  spellCheck={false}
+                  placeholder="Mental Maths"
+                  className="w-[150px] rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none"
+                />
+                <label htmlFor="markbook-class-name" className="sr-only">
+                  Class name
+                </label>
+                <input
+                  id="markbook-class-name"
+                  type="text"
+                  value={activeClass.className}
+                  onChange={(e) =>
+                    mutateActiveClass((cls) => ({
+                      ...cls,
+                      className: e.target.value,
+                    }))
+                  }
+                  spellCheck={false}
+                  placeholder="4B"
+                  className="w-[68px] rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none"
+                />
+                <div
+                  role="radiogroup"
+                  aria-label="Class grade"
+                  className="inline-flex rounded-lg border border-border bg-surface p-0.5"
+                >
+                  {([4, 5] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      role="radio"
+                      aria-checked={activeClass.grade === g}
+                      onClick={() =>
+                        mutateActiveClass((cls) => ({ ...cls, grade: g }))
+                      }
+                      className={`studio-transition rounded-md px-2 py-1 text-[12.5px] font-semibold ${
+                        activeClass.grade === g
+                          ? 'bg-ink text-white'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      G{g}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Scan AI (Primary CTA), Print Blank Register, Export Excel, Scanner Settings, More */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowScanReview(true)}
+                className="studio-transition inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent-hover"
+              >
+                <Camera className="h-4 w-4" />
+                <span>Scan Paper Photo (AI)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => downloadMarkbookExcel(activeClass)}
+                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink hover:border-border-strong hover:bg-stage/40"
+              >
+                <FileSpreadsheet className="h-4 w-4 text-ready" />
+                <span>Export Excel (.xlsx)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink hover:border-border-strong hover:bg-stage/40"
+              >
+                <Printer className="h-4 w-4 text-ink-muted" />
+                <span>Print Blank Register</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowScannerSettings(true)}
+                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink hover:border-border-strong hover:bg-stage/40"
+              >
+                <Settings className="h-4 w-4 text-ink-muted" />
+                <span>Scanner Settings</span>
+                <span className="tabular-nums text-[12px] text-ink-muted">
+                  ({proxyStatus.configured ? proxyStatus.keyCount : keyPool.keys.length})
+                </span>
+              </button>
+
+              {/* Overflow Menu: CSV, JSON Backup/Restore, Sample 4B */}
+              <div ref={overflowRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setOverflowOpen((v) => !v)}
+                  aria-expanded={overflowOpen}
+                  aria-haspopup="menu"
+                  aria-label="More markbook tools"
+                  className="studio-transition inline-flex items-center justify-center rounded-lg border border-border bg-surface p-1.5 text-ink hover:border-border-strong hover:bg-stage/40"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
+
+                {overflowOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 z-40 mt-1.5 w-52 rounded-xl border border-border-strong bg-surface-elevated p-1.5 shadow-lg"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        downloadMarkbookCsv(activeClass);
+                        setOverflowOpen(false);
+                      }}
+                      className="studio-transition flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-surface"
+                    >
+                      <Download className="h-4 w-4 text-ink-muted" />
+                      <span>Export CSV</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        downloadMarkbookBackupJson(store);
+                        setOverflowOpen(false);
+                        setStatusNotice('Downloaded Markbook JSON backup.');
+                      }}
+                      className="studio-transition flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-surface"
+                    >
+                      <Download className="h-4 w-4 text-ink-muted" />
+                      <span>Backup JSON</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOverflowOpen(false);
+                        restoreInputRef.current?.click();
+                      }}
+                      className="studio-transition flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-surface"
+                    >
+                      <Upload className="h-4 w-4 text-ink-muted" />
+                      <span>Restore JSON</span>
+                    </button>
+                    <div className="my-1 border-t border-border" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleLoadSample4B}
+                      className="studio-transition flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-surface"
+                    >
+                      <Plus className="h-4 w-4 text-ink-muted" />
+                      <span>Add Sample 4B Class</span>
+                    </button>
+                  </div>
+                )}
+
+                <input
+                  ref={restoreInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    void handleRestoreJsonFile(file);
+                  }}
+                  className="hidden"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Secondary Grid Tools & Live Class Summary Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-4 py-2 lg:px-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleAddStudent}
+              className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-2.5 py-1 text-[13px] font-medium text-ink hover:border-border-strong"
+            >
+              <UserPlus className="h-3.5 w-3.5 text-ink-muted" />
+              <span>Add Student</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowBulkPasteModal(true)}
+              className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-2.5 py-1 text-[13px] font-medium text-ink hover:border-border-strong"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5 text-ink-muted" />
+              <span>Bulk Paste Names</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleAddTestColumn}
+              className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-2.5 py-1 text-[13px] font-medium text-ink hover:border-border-strong"
+            >
+              <Plus className="h-3.5 w-3.5 text-ink-muted" />
+              <span>Add Test Column</span>
+            </button>
+          </div>
+
+          <div className="tabular-nums flex flex-wrap items-center gap-3 text-[13px] text-ink-muted">
+            {statusNotice && (
+              <span className="font-medium text-accent">{statusNotice}</span>
+            )}
+            <span>
+              {activeClass.students.length} students · {activeClass.tests.length} tests
+            </span>
+            <span className="hidden sm:inline">
+              Support: <strong className="font-semibold text-ink">{summary.tierCounts.Support}</strong> · Core:{' '}
+              <strong className="font-semibold text-ink">{summary.tierCounts.Core}</strong> · Challenge:{' '}
+              <strong className="font-semibold text-ink">{summary.tierCounts.Challenge}</strong>
+            </span>
+            {summary.flaggedCount > 0 && (
+              <button
+                type="button"
+                onClick={handleJumpToNextFlagged}
+                className="studio-transition inline-flex items-center gap-1 rounded-md bg-[#fef3c7] px-2 py-0.5 text-[12.5px] font-semibold text-[#92400e] hover:bg-[#fde68a]"
+              >
+                <AlertTriangle className="h-3.5 w-3.5" />
+                <span>
+                  {summary.flaggedCount}{' '}
+                  {summary.flaggedCount === 1 ? 'cell needs' : 'cells need'} check
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Main Editable Markbook Grid Stage */}
+        <main className="min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:px-6 lg:py-5">
+          <div className="mx-auto max-w-[1440px]">
+            <MarkbookGrid
+              markbook={activeClass}
+              summary={summary}
+              onUpdateScore={handleUpdateScore}
+              onVerifyCell={handleVerifyCell}
+              onUpdateStudentName={handleUpdateStudentName}
+              onDeleteStudent={handleDeleteStudent}
+              onUpdateTestLabel={handleUpdateTestLabel}
+              onUpdateTestMaxMarks={handleUpdateTestMaxMarks}
+              onDeleteTest={handleDeleteTestColumn}
+              onAddStudent={handleAddStudent}
+              focusCellRequest={focusCellRequest}
+            />
+          </div>
+        </main>
+      </div>
+
+      {/* Monochrome A4 Landscape Blank Wall Register (print only) */}
+      <BlankWallRegisterSheet markbook={activeClass} />
+
+      {/* Modals */}
+      {showNewClassModal && (
+        <NewClassModal
+          onClose={() => setShowNewClassModal(false)}
+          onCreate={handleCreateClass}
+        />
+      )}
+
+      {showBulkPasteModal && (
+        <BulkPasteModal
+          existingCount={activeClass.students.length}
+          onClose={() => setShowBulkPasteModal(false)}
+          onApply={handleBulkPasteNames}
+        />
+      )}
+
+      {showScannerSettings && (
+        <ScannerSettingsModal
+          settings={scannerSettings}
+          proxyStatus={proxyStatus}
+          onSave={setScannerSettings}
+          onClose={() => setShowScannerSettings(false)}
+        />
+      )}
+
+      {showScanReview && (
+        <ScanReviewModal
+          settings={scannerSettings}
+          proxyStatus={proxyStatus}
+          onOpenSettings={() => setShowScannerSettings(true)}
+          onLoadIntoMarkbook={handleLoadScannedClass}
+          onClose={() => setShowScanReview(false)}
+        />
+      )}
+    </div>
+  );
+}

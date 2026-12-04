@@ -1,0 +1,581 @@
+import { useEffect, useMemo, useState } from 'react';
+import { A4WorksheetPreview } from './components/A4WorksheetPreview';
+import { ComingSoonPreview } from './components/ComingSoonPreview';
+import { ExamBlueprintPanel } from './components/ExamBlueprintPanel';
+import {
+  StudioModeHeader,
+  type StudioMode,
+} from './components/StudioModeHeader';
+import {
+  StudioSidebar,
+  type WorksheetBuilderMode,
+} from './components/StudioSidebar';
+import { TopActionBar } from './components/TopActionBar';
+import { MarkbookWorkspace } from './components/markbook/MarkbookWorkspace';
+import { TeachWorkspace } from './components/teach/TeachWorkspace';
+import {
+  filterOutcomes,
+  getOutcomeByCode,
+  SYLLABUS_OUTCOMES,
+} from './data/syllabus';
+import {
+  buildLiveLabUrl,
+  parseStudioDeepLink,
+} from './engine/deepLink';
+import {
+  clampTopicQuestionCount,
+  cloneBlueprint,
+  createDefaultBlueprintForGrade,
+  DEFAULT_TOPIC_QUESTIONS,
+  deleteSavedBlueprint,
+  generateMultiTopicReplacementQuestion,
+  generateMultiTopicWorksheet,
+  getPresetsForGrade,
+  loadSavedBlueprints,
+  saveBlueprint,
+} from './engine/examBuilder';
+import { generateWorksheet } from './engine/generators/registry';
+import type { ManipulativeId } from './engine/manipulativeRegistry';
+import { loadPaperOptions, savePaperOptions } from './engine/paperOptions';
+import {
+  applyQuestionCustomizations,
+  generateReplacementQuestion,
+} from './engine/questionCustomization';
+import { generateWorksheetSeed } from './engine/rng';
+import type {
+  DifficultyTier,
+  ExamBlueprint,
+  Grade,
+  PaperOptions,
+  QuestionCount,
+  QuestionItem,
+  StrandId,
+  SyllabusOutcome,
+  WorksheetConfig,
+} from './engine/types';
+
+export { buildLiveLabUrl };
+
+const INITIAL_OUTCOME_CODE = 'NAN404';
+
+export function App() {
+  const initialDeepLink = useMemo(
+    () =>
+      parseStudioDeepLink(
+        typeof window !== 'undefined' ? window.location.search : '',
+      ),
+    [],
+  );
+
+  const [studioMode, setStudioMode] = useState<StudioMode>(
+    () => initialDeepLink.mode ?? 'worksheets',
+  );
+  const [grade, setGrade] = useState<Grade>(() => initialDeepLink.grade ?? 4);
+  const [strandId, setStrandId] = useState<StrandId | 'ALL'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedOutcomeCode, setSelectedOutcomeCode] = useState<string>(
+    () => initialDeepLink.outcomeCode ?? INITIAL_OUTCOME_CODE,
+  );
+  const [initialLabId] = useState<ManipulativeId | null>(
+    () => initialDeepLink.labId ?? null,
+  );
+
+  const [tier, setTier] = useState<DifficultyTier>('core');
+  const [questionCount, setQuestionCount] = useState<QuestionCount>(6);
+  const [seed, setSeed] = useState<string>('MV-4K9P');
+  const [teachSeed, setTeachSeed] = useState<string>('MV-4K9P');
+  const [includeAnswerKey, setIncludeAnswerKey] = useState<boolean>(true);
+  const [paperOptions, setPaperOptions] = useState<PaperOptions>(() =>
+    loadPaperOptions(),
+  );
+  const [customTitle, setCustomTitle] = useState<string | null>(null);
+  const [swappedQuestions, setSwappedQuestions] = useState<
+    Record<number, QuestionItem>
+  >({});
+  const [swapCounts, setSwapCounts] = useState<Record<number, number>>({});
+  const [editedPrompts, setEditedPrompts] = useState<Record<number, string>>(
+    {},
+  );
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
+  const [worksheetMode, setWorksheetMode] =
+    useState<WorksheetBuilderMode>('single');
+  const [examBlueprint, setExamBlueprint] = useState<ExamBlueprint>(() =>
+    createDefaultBlueprintForGrade(initialDeepLink.grade ?? 4),
+  );
+  const [savedBlueprints, setSavedBlueprints] = useState<ExamBlueprint[]>(() =>
+    loadSavedBlueprints(),
+  );
+
+  useEffect(() => {
+    savePaperOptions(paperOptions);
+  }, [paperOptions]);
+
+  const outcomeByCode = useMemo(() => {
+    const map = new Map<string, SyllabusOutcome>();
+    for (const o of SYLLABUS_OUTCOMES) {
+      map.set(o.code.toUpperCase(), o);
+    }
+    return map;
+  }, []);
+
+  const gradePresets = useMemo(() => getPresetsForGrade(grade), [grade]);
+
+  const blueprintSignature = useMemo(
+    () =>
+      JSON.stringify({
+        id: examBlueprint.id,
+        grade: examBlueprint.grade,
+        showSectionHeaders: examBlueprint.showSectionHeaders,
+        items: examBlueprint.items,
+      }),
+    [examBlueprint],
+  );
+
+  const filteredOutcomes = useMemo(
+    () => filterOutcomes({ grade, strandId, query: searchQuery }),
+    [grade, strandId, searchQuery],
+  );
+
+  const selectedOutcome = useMemo(
+    () =>
+      getOutcomeByCode(selectedOutcomeCode) ??
+      getOutcomeByCode(INITIAL_OUTCOME_CODE)!,
+    [selectedOutcomeCode],
+  );
+
+  // Reset inline-edited worksheet title whenever teacher switches outcomes, mode, or preset
+  useEffect(() => {
+    setCustomTitle(null);
+  }, [selectedOutcome.code, worksheetMode, examBlueprint.id]);
+
+  // Automatically clear per-question overrides/swaps when outcome, blueprint, tier, count, or seed changes
+  useEffect(() => {
+    setSwappedQuestions({});
+    setSwapCounts({});
+    setEditedPrompts({});
+  }, [
+    selectedOutcome.code,
+    worksheetMode,
+    blueprintSignature,
+    tier,
+    questionCount,
+    seed,
+  ]);
+
+  const worksheetConfig: WorksheetConfig = useMemo(
+    () => ({
+      outcomeCode: selectedOutcome.code,
+      tier,
+      questionCount,
+      seed,
+      includeAnswerKey,
+      includeMpsReflection: paperOptions.showMpsReflection,
+      schoolName: paperOptions.schoolName,
+    }),
+    [
+      selectedOutcome.code,
+      tier,
+      questionCount,
+      seed,
+      includeAnswerKey,
+      paperOptions.showMpsReflection,
+      paperOptions.schoolName,
+    ],
+  );
+
+  const generatedWorksheet = useMemo(() => {
+    if (worksheetMode === 'exam') {
+      return generateMultiTopicWorksheet(
+        examBlueprint,
+        worksheetConfig,
+        SYLLABUS_OUTCOMES,
+      );
+    }
+    return generateWorksheet(worksheetConfig, selectedOutcome);
+  }, [worksheetMode, examBlueprint, worksheetConfig, selectedOutcome]);
+
+  const effectiveWorksheet = useMemo(
+    () =>
+      generatedWorksheet
+        ? applyQuestionCustomizations(
+            generatedWorksheet,
+            swappedQuestions,
+            editedPrompts,
+          )
+        : null,
+    [generatedWorksheet, swappedQuestions, editedPrompts],
+  );
+
+  const editedQuestionIndices = useMemo(
+    () => new Set(Object.keys(editedPrompts).map(Number)),
+    [editedPrompts],
+  );
+
+  const effectiveTitle =
+    customTitle !== null ? customTitle : (effectiveWorksheet?.title ?? '');
+
+  const handleSwapQuestion = (index: number) => {
+    if (!effectiveWorksheet) return;
+    const nextSwapCount = (swapCounts[index] ?? 0) + 1;
+    const existingPrompts = new Set(
+      effectiveWorksheet.questions.map((q) => q.prompt.trim().replace(/\s+/g, ' ')),
+    );
+    const replacement =
+      worksheetMode === 'exam'
+        ? generateMultiTopicReplacementQuestion(
+            effectiveWorksheet,
+            worksheetConfig,
+            index,
+            nextSwapCount,
+            existingPrompts,
+            SYLLABUS_OUTCOMES,
+          )
+        : generateReplacementQuestion(
+            worksheetConfig,
+            selectedOutcome,
+            index,
+            nextSwapCount,
+            existingPrompts,
+          );
+    if (!replacement) return;
+
+    setSwappedQuestions((prev) => ({ ...prev, [index]: replacement }));
+    setSwapCounts((prev) => ({ ...prev, [index]: nextSwapCount }));
+    setEditedPrompts((prev) => {
+      if (!(index in prev)) return prev;
+      const next = { ...prev };
+      delete next[index];
+      return next;
+    });
+  };
+
+  const handleEditQuestionPrompt = (index: number, prompt: string) => {
+    setEditedPrompts((prev) => ({ ...prev, [index]: prompt }));
+  };
+
+  const handleResetQuestionPrompt = (index: number) => {
+    setEditedPrompts((prev) => {
+      if (!(index in prev)) return prev;
+      const next = { ...prev };
+      delete next[index];
+      return next;
+    });
+  };
+
+  const handleGradeChange = (nextGrade: Grade) => {
+    setGrade(nextGrade);
+    setStrandId('ALL');
+    const gradeOutcomes = filterOutcomes({
+      grade: nextGrade,
+      strandId: 'ALL',
+      query: '',
+    });
+    const firstReady =
+      gradeOutcomes.find((o) => o.status === 'ready') ?? gradeOutcomes[0];
+    if (firstReady) {
+      setSelectedOutcomeCode(firstReady.code);
+    }
+    setExamBlueprint((prev) =>
+      prev.grade === nextGrade
+        ? prev
+        : createDefaultBlueprintForGrade(nextGrade),
+    );
+  };
+
+  const handleToggleBlueprintOutcome = (outcomeCode: string) => {
+    const normalized = outcomeCode.toUpperCase();
+    setExamBlueprint((prev) => {
+      const exists = prev.items.some(
+        (item) => item.outcomeCode.toUpperCase() === normalized,
+      );
+      return {
+        ...prev,
+        items: exists
+          ? prev.items.filter(
+              (item) => item.outcomeCode.toUpperCase() !== normalized,
+            )
+          : [
+              ...prev.items,
+              { outcomeCode: normalized, count: DEFAULT_TOPIC_QUESTIONS },
+            ],
+      };
+    });
+  };
+
+  const handleUpdateBlueprintCount = (outcomeCode: string, nextCount: number) => {
+    const normalized = outcomeCode.toUpperCase();
+    const clamped = clampTopicQuestionCount(nextCount);
+    setExamBlueprint((prev) => ({
+      ...prev,
+      items: prev.items.map((item) =>
+        item.outcomeCode.toUpperCase() === normalized
+          ? { ...item, count: clamped }
+          : item,
+      ),
+    }));
+  };
+
+  const handleMoveBlueprintItem = (index: number, direction: -1 | 1) => {
+    setExamBlueprint((prev) => {
+      const targetIdx = index + direction;
+      if (targetIdx < 0 || targetIdx >= prev.items.length) return prev;
+      const nextItems = [...prev.items];
+      const [moved] = nextItems.splice(index, 1);
+      nextItems.splice(targetIdx, 0, moved);
+      return { ...prev, items: nextItems };
+    });
+  };
+
+  const handleRemoveBlueprintItem = (outcomeCode: string) => {
+    const normalized = outcomeCode.toUpperCase();
+    setExamBlueprint((prev) => ({
+      ...prev,
+      items: prev.items.filter(
+        (item) => item.outcomeCode.toUpperCase() !== normalized,
+      ),
+    }));
+  };
+
+  const handleLoadBlueprint = (bp: ExamBlueprint) => {
+    setExamBlueprint(cloneBlueprint(bp));
+    setCustomTitle(null);
+  };
+
+  const handleSaveCurrentBlueprint = () => {
+    const titleToSave =
+      (customTitle !== null && customTitle.trim()
+        ? customTitle.trim()
+        : examBlueprint.title.trim()) || `Grade ${grade} Custom Unit Test`;
+    const isPresetId = examBlueprint.id.startsWith('preset-');
+    const idToSave = isPresetId
+      ? `saved-g${grade}-${Date.now()}`
+      : examBlueprint.id;
+    const toSave: ExamBlueprint = {
+      ...cloneBlueprint(examBlueprint),
+      id: idToSave,
+      title: titleToSave,
+      grade,
+    };
+    const nextSaved = saveBlueprint(toSave);
+    setSavedBlueprints(nextSaved);
+    setExamBlueprint(toSave);
+  };
+
+  const handleDeleteSavedBlueprint = (id: string) => {
+    const nextSaved = deleteSavedBlueprint(id);
+    setSavedBlueprints(nextSaved);
+    if (examBlueprint.id === id) {
+      setExamBlueprint(createDefaultBlueprintForGrade(grade));
+    }
+  };
+
+  const handleClearBlueprint = () => {
+    setExamBlueprint((prev) => ({
+      ...prev,
+      id: `custom-g${grade}-${Date.now()}`,
+      title: `Grade ${grade} Custom Unit Test`,
+      items: [],
+    }));
+  };
+
+  const examTotalQuestions = effectiveWorksheet?.questions.length ?? 0;
+  const examTotalMarks =
+    effectiveWorksheet?.questions.reduce((sum, q) => sum + (q.marks ?? 1), 0) ??
+    0;
+
+  const examPanelNode = (
+    <ExamBlueprintPanel
+      blueprint={examBlueprint}
+      presets={gradePresets}
+      savedBlueprints={savedBlueprints}
+      outcomeByCode={outcomeByCode}
+      totalQuestions={examTotalQuestions}
+      totalMarks={examTotalMarks}
+      onLoadBlueprint={handleLoadBlueprint}
+      onUpdateItemCount={handleUpdateBlueprintCount}
+      onMoveItem={handleMoveBlueprintItem}
+      onRemoveItem={handleRemoveBlueprintItem}
+      onToggleSectionHeaders={(show) =>
+        setExamBlueprint((prev) => ({ ...prev, showSectionHeaders: show }))
+      }
+      onSaveBlueprint={handleSaveCurrentBlueprint}
+      onDeleteSavedBlueprint={handleDeleteSavedBlueprint}
+      onClearBlueprint={handleClearBlueprint}
+    />
+  );
+
+  const handleJumpToReady = () => {
+    setGrade(4);
+    setStrandId('ALL');
+    setSearchQuery('');
+    setSelectedOutcomeCode(INITIAL_OUTCOME_CODE);
+  };
+
+  const handleSchoolNameChange = (name: string) => {
+    setPaperOptions((prev) => ({ ...prev, schoolName: name }));
+  };
+
+  const handleTightenToFitOnePage = () => {
+    setPaperOptions((prev) => {
+      if (prev.spacing !== 'compact') {
+        return { ...prev, spacing: 'compact' };
+      }
+      if (prev.answerLines === 'standard') {
+        return { ...prev, answerLines: 'tight' };
+      }
+      return prev;
+    });
+  };
+
+  return (
+    <div className="studio-shell flex h-dvh w-full flex-col overflow-hidden bg-stage text-ink">
+      <StudioModeHeader mode={studioMode} onModeChange={setStudioMode} />
+
+      {studioMode === 'markbook' ? (
+        <MarkbookWorkspace />
+      ) : studioMode === 'teach' ? (
+        <TeachWorkspace
+          grade={grade}
+          onGradeChange={handleGradeChange}
+          strandId={strandId}
+          onStrandChange={setStrandId}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          outcomes={filteredOutcomes}
+          selectedOutcome={selectedOutcome}
+          onSelectOutcome={setSelectedOutcomeCode}
+          seed={teachSeed}
+          onSeedChange={setTeachSeed}
+          onRegenerateSeed={() => setTeachSeed(generateWorksheetSeed())}
+          schoolName={paperOptions.schoolName}
+          initialLabId={initialLabId}
+        />
+      ) : (
+        <div className="studio-shell flex min-h-0 flex-1 w-full overflow-hidden">
+          {/* Desktop Left Sidebar */}
+          <div className="no-print hidden h-full w-[296px] shrink-0 lg:block">
+            <StudioSidebar
+              grade={grade}
+              onGradeChange={handleGradeChange}
+              strandId={strandId}
+              onStrandChange={setStrandId}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              outcomes={filteredOutcomes}
+              selectedOutcomeCode={selectedOutcome.code}
+              onSelectOutcome={setSelectedOutcomeCode}
+              hideDesktopMasthead
+              worksheetMode={worksheetMode}
+              onWorksheetModeChange={setWorksheetMode}
+              examBlueprint={examBlueprint}
+              onToggleBlueprintOutcome={handleToggleBlueprintOutcome}
+              examPanel={examPanelNode}
+            />
+          </div>
+
+          {/* Mobile Sidebar Drawer */}
+          {mobileSidebarOpen && (
+            <div
+              className="no-print fixed inset-0 z-40 flex lg:hidden"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Syllabus navigation"
+            >
+              <div
+                className="fixed inset-0 bg-ink/55 backdrop-blur-[1px]"
+                onClick={() => setMobileSidebarOpen(false)}
+              />
+              <div className="relative z-10 h-full w-[300px] max-w-[85vw]">
+                <StudioSidebar
+                  grade={grade}
+                  onGradeChange={handleGradeChange}
+                  strandId={strandId}
+                  onStrandChange={setStrandId}
+                  searchQuery={searchQuery}
+                  onSearchChange={setSearchQuery}
+                  outcomes={filteredOutcomes}
+                  selectedOutcomeCode={selectedOutcome.code}
+                  onSelectOutcome={setSelectedOutcomeCode}
+                  onCloseMobile={() => setMobileSidebarOpen(false)}
+                  worksheetMode={worksheetMode}
+                  onWorksheetModeChange={setWorksheetMode}
+                  examBlueprint={examBlueprint}
+                  onToggleBlueprintOutcome={handleToggleBlueprintOutcome}
+                  examPanel={examPanelNode}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Right Main Column: Action Bar + Live A4 Stage */}
+          <div className="studio-main flex min-w-0 flex-1 flex-col">
+            <TopActionBar
+              tier={tier}
+              onTierChange={setTier}
+              questionCount={questionCount}
+              onQuestionCountChange={setQuestionCount}
+              seed={seed}
+              onSeedChange={setSeed}
+              onRegenerateSeed={() => setSeed(generateWorksheetSeed())}
+              includeAnswerKey={includeAnswerKey}
+              onToggleAnswerKey={() => setIncludeAnswerKey((v) => !v)}
+              paperOptions={paperOptions}
+              onPaperOptionsChange={setPaperOptions}
+              canPrint={generatedWorksheet !== null}
+              onPrint={() => window.print()}
+              onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+              isExamBuilder={worksheetMode === 'exam'}
+              examQuestionCount={examTotalQuestions}
+              examTopicCount={examBlueprint.items.length}
+            />
+
+            <main className="print-stage flex-1 overflow-y-auto px-3 py-6 sm:px-6 lg:py-8">
+              {effectiveWorksheet ? (
+                <A4WorksheetPreview
+                  worksheet={effectiveWorksheet}
+                  paperOptions={paperOptions}
+                  customTitle={effectiveTitle}
+                  onCustomTitleChange={setCustomTitle}
+                  onSchoolNameChange={handleSchoolNameChange}
+                  onTightenToFitOnePage={handleTightenToFitOnePage}
+                  onSwapQuestion={handleSwapQuestion}
+                  onEditQuestionPrompt={handleEditQuestionPrompt}
+                  onResetQuestionPrompt={handleResetQuestionPrompt}
+                  editedQuestionIndices={editedQuestionIndices}
+                />
+              ) : worksheetMode === 'exam' ? (
+                <div className="mx-auto mt-10 max-w-[520px] rounded-xl border border-border-strong bg-surface-elevated p-6 text-center shadow-sm">
+                  <h2 className="text-[17px] font-bold text-ink">
+                    Build a Multi-Topic Unit Test
+                  </h2>
+                  <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-muted">
+                    Select one or more Grade {grade} NIE outcomes from the left sidebar to add sections, or load one of the built-in Unit Test Presets.
+                  </p>
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    {gradePresets.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => handleLoadBlueprint(preset)}
+                        className="studio-transition rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-accent-hover"
+                      >
+                        {preset.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <ComingSoonPreview
+                  outcome={selectedOutcome}
+                  onJumpToReady={handleJumpToReady}
+                />
+              )}
+            </main>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default App;

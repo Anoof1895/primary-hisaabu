@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Faruma";
+  src: url("../assets/fonts/Faruma.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-thaana: "Faruma", "MV Boli", "Thaana", sans-serif;
+
+  /* Sunlit Academic / Editorial Studio Palette */
+  --color-ink: #0f2437;
+  --color-ink-muted: #4a5d6e;
+  --color-surface: #f8f9fa;
+  --color-surface-elevated: #ffffff;
+  --color-stage: #e8ecef;
+  --color-border: #dce2e8;
+  --color-border-strong: #c2cdd6;
+  --color-accent: #0e6ba8;
+  --color-accent-hover: #0a5485;
+  --color-accent-soft: #ebf4fa;
+  --color-ready: #136f4a;
+  --color-ready-bg: #e8f5ef;
+
+  /* Ink-saving Print Sheet Tokens */
+  --color-sheet-paper: #ffffff;
+  --color-sheet-ink: #111111;
+  --color-sheet-muted: #444444;
+  --color-sheet-rule: #cccccc;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: var(--color-stage);
+    margin: 0;
+    padding: 0;
+  }
+
+  button:not(:disabled),
+  [role="tab"],
+  [role="switch"] {
+    cursor: pointer;
+  }
+}
+
+.dhivehi {
+  font-family: 'Faruma', 'MV Boli', 'Thaana', sans-serif !important;
+  direction: rtl;
+  unicode-bidi: isolate;
+  font-size: 1.15em;
+  line-height: 1.9;
+  letter-spacing: 0;
+}
+
+.studio-transition {
+  transition-property: background-color, border-color, color, opacity, transform;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Scoped projector-scale SVG container inside Teach 16:9 slides (leaves A4 Worksheets untouched) */
+.slide-visual-host > div {
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.slide-visual-host svg {
+  width: 100% !important;
+  height: auto !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+}
+
+.slide-inline-editable {
+  font-family: inherit;
+  background: transparent;
+  border: 1px dashed transparent;
+  border-radius: 6px;
+  transition-property: border-color, background-color;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.slide-inline-editable:hover {
+  border-color: rgba(14, 107, 168, 0.45);
+}
+
+.slide-inline-editable:focus {
+  outline: none;
+  border-color: #0e6ba8;
+  background-color: rgba(14, 107, 168, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-transition,
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
