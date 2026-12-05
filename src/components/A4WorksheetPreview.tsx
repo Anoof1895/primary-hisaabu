@@ -111,10 +111,10 @@ export function A4WorksheetPreview({
   ]);
 
   return (
-    <div ref={stageRef} className="a4-preview-stage w-full">
+    <div ref={stageRef} className="a4-preview-stage w-full overflow-x-hidden print:overflow-visible">
       <style>{`@page { size: A4 ${paperOptions.orientation}; margin: ${marginMm}mm; }`}</style>
       <div
-        className="a4-scale-container mx-auto flex items-start justify-center"
+        className="a4-scale-container mx-auto flex items-start justify-center overflow-x-hidden print:overflow-visible"
         style={{
           height: contentHeight ? `${Math.ceil(contentHeight)}px` : undefined,
         }}

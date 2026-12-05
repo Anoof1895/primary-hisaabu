@@ -258,14 +258,16 @@ export function MarkbookGrid({
             <tr className="bg-surface text-ink">
               <th
                 scope="col"
-                className="sticky left-0 z-20 w-[46px] border-r border-b border-border bg-surface px-2.5 py-2.5 text-center text-[13px] font-semibold text-ink-muted"
+                className="sticky left-0 z-20 w-[36px] border-r border-b border-border bg-surface px-1.5 py-2.5 text-center text-[12.5px] font-semibold text-ink-muted sm:w-[46px] sm:px-2.5 sm:text-[13px]"
               >
                 No.
               </th>
               <th
                 scope="col"
-                className={`sticky left-[46px] z-20 border-r border-b border-border bg-surface px-3 py-2.5 text-[13px] font-semibold text-ink ${
-                  compact ? 'min-w-[155px]' : 'min-w-[185px]'
+                className={`sticky left-[36px] z-20 border-r border-b border-border bg-surface px-2.5 py-2.5 text-[12.5px] font-semibold text-ink shadow-[2px_0_4px_-2px_rgba(15,36,55,0.1)] sm:left-[46px] sm:px-3 sm:text-[13px] ${
+                  compact
+                    ? 'min-w-[120px] sm:min-w-[155px]'
+                    : 'min-w-[130px] sm:min-w-[185px]'
                 }`}
               >
                 Student Name
@@ -405,11 +407,11 @@ export function MarkbookGrid({
                     key={student.id}
                     className="group/row hover:bg-accent-soft/20"
                   >
-                    <td className="tabular-nums sticky left-0 z-10 border-r border-b border-border bg-surface-elevated px-2.5 py-1.5 text-center text-[13px] text-ink-muted">
+                    <td className="tabular-nums sticky left-0 z-10 border-r border-b border-border bg-surface-elevated px-1.5 py-1.5 text-center text-[12.5px] text-ink-muted sm:px-2.5 sm:text-[13px]">
                       {student.rollNo}
                     </td>
 
-                    <td className="sticky left-[46px] z-10 border-r border-b border-border bg-surface-elevated p-0">
+                    <td className="sticky left-[36px] z-10 border-r border-b border-border bg-surface-elevated p-0 shadow-[2px_0_4px_-2px_rgba(15,36,55,0.1)] sm:left-[46px]">
                       <div className="flex items-center">
                         <input
                           type="text"
@@ -420,7 +422,7 @@ export function MarkbookGrid({
                           onChange={(e) =>
                             onUpdateStudentName(student.id, e.target.value)
                           }
-                          className="h-9 w-full bg-transparent px-3 text-[13.5px] font-medium text-ink placeholder:text-ink-muted/50 focus:bg-accent-soft/50 focus:outline-none"
+                          className="h-9 w-full bg-transparent px-2.5 text-[13px] font-medium text-ink placeholder:text-ink-muted/50 focus:bg-accent-soft/50 focus:outline-none sm:px-3 sm:text-[13.5px]"
                         />
                         <button
                           type="button"

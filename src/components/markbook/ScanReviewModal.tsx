@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   Camera,
+  ClipboardPaste,
   FileSpreadsheet,
   FolderInput,
   Loader2,
@@ -9,7 +10,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   computeClassSummary,
   getEffectiveCellFlag,
@@ -53,12 +54,14 @@ export function ScanReviewModal({
   onClose,
 }: ScanReviewModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const keyPool = useMemo(() => resolveActiveKeyPool(settings), [settings]);
   const isProxyActive = proxyStatus.configured && proxyStatus.keyCount > 0;
 
   const [phase, setPhase] = useState<'upload' | 'scanning' | 'review'>('upload');
   const [progress, setProgress] = useState<ScanProgressUpdate | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [clipboardTip, setClipboardTip] = useState<string | null>(null);
 
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [zoom, setZoom] = useState<ZoomLevel>(100);
@@ -94,63 +97,137 @@ export function ScanReviewModal({
     return list;
   }, [draftClass]);
 
-  const handleFileSelected = async (file: File | undefined) => {
-    if (!file) return;
-    setErrorMsg(null);
+  const handleFileSelected = useCallback(
+    async (file: File | undefined) => {
+      if (!file) return;
+      setErrorMsg(null);
+      setClipboardTip(null);
 
-    if (!isProxyActive && keyPool.keys.length === 0) {
-      setErrorMsg(
-        'No Gemini API keys configured. Open Scanner Settings to add one or more API keys first.',
-      );
+      if (!isProxyActive && keyPool.keys.length === 0) {
+        setErrorMsg(
+          'No Gemini API keys configured. Open Scanner Settings to add one or more API keys first.',
+        );
+        return;
+      }
+
+      setPhase('scanning');
+      setProgress({
+        phase: 'preparing',
+        message: 'Optimizing photo size for crisp digit recognition...',
+      });
+
+      try {
+        const prepared = await prepareMarksheetImage(file);
+        setPhotoPreviewUrl(prepared.previewDataUrl);
+
+        const scanned = isProxyActive
+          ? await scanMarksheetViaProxy({
+              imageBase64: prepared.base64,
+              mimeType: prepared.mimeType,
+              model: settings.model,
+              onProgress: setProgress,
+            })
+          : await scanMarksheetWithGemini({
+              imageBase64: prepared.base64,
+              mimeType: prepared.mimeType,
+              apiKeys: keyPool.keys,
+              model: settings.model,
+              onProgress: setProgress,
+            });
+
+        setDraftClass({
+          id: createMarkbookId('cls'),
+          title: scanned.title,
+          className: scanned.className,
+          grade: scanned.grade,
+          tests: scanned.tests,
+          students: scanned.students,
+          updatedAt: new Date().toISOString(),
+        });
+        setScanMeta({
+          modelUsed: scanned.modelUsed,
+          keyIndexUsed: scanned.keyIndexUsed,
+        });
+        setPhase('review');
+      } catch (err) {
+        setPhase('upload');
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : 'Failed to scan marksheet photo. Please try again.',
+        );
+      }
+    },
+    [isProxyActive, keyPool.keys, settings.model],
+  );
+
+  // Listen for Ctrl+V / Cmd+V image paste while modal is open (outside text inputs)
+  useEffect(() => {
+    const handleWindowPaste = (event: ClipboardEvent) => {
+      if (phase === 'scanning') return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const items = event.clipboardData?.items;
+      if (!items) return;
+
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        if (item && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            event.preventDefault();
+            void handleFileSelected(file);
+            return;
+          }
+        }
+      }
+    };
+
+    window.addEventListener('paste', handleWindowPaste);
+    return () => window.removeEventListener('paste', handleWindowPaste);
+  }, [handleFileSelected, phase]);
+
+  const handlePasteFromClipboardClick = async () => {
+    setErrorMsg(null);
+    setClipboardTip(null);
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.clipboard ||
+      typeof navigator.clipboard.read !== 'function'
+    ) {
+      setClipboardTip('Press Ctrl+V (or Cmd+V) to paste');
       return;
     }
 
-    setPhase('scanning');
-    setProgress({
-      phase: 'preparing',
-      message: 'Optimizing photo size for crisp digit recognition...',
-    });
-
     try {
-      const prepared = await prepareMarksheetImage(file);
-      setPhotoPreviewUrl(prepared.previewDataUrl);
-
-      const scanned = isProxyActive
-        ? await scanMarksheetViaProxy({
-            imageBase64: prepared.base64,
-            mimeType: prepared.mimeType,
-            model: settings.model,
-            onProgress: setProgress,
-          })
-        : await scanMarksheetWithGemini({
-            imageBase64: prepared.base64,
-            mimeType: prepared.mimeType,
-            apiKeys: keyPool.keys,
-            model: settings.model,
-            onProgress: setProgress,
+      const clipboardItems = await navigator.clipboard.read();
+      for (const item of clipboardItems) {
+        const imageType = item.types.find((t) => t.startsWith('image/'));
+        if (imageType) {
+          const blob = await item.getType(imageType);
+          const ext = imageType.split('/')[1]?.split(';')[0] || 'png';
+          const file = new File([blob], `pasted-marksheet.${ext}`, {
+            type: imageType,
           });
-
-      setDraftClass({
-        id: createMarkbookId('cls'),
-        title: scanned.title,
-        className: scanned.className,
-        grade: scanned.grade,
-        tests: scanned.tests,
-        students: scanned.students,
-        updatedAt: new Date().toISOString(),
-      });
-      setScanMeta({
-        modelUsed: scanned.modelUsed,
-        keyIndexUsed: scanned.keyIndexUsed,
-      });
-      setPhase('review');
-    } catch (err) {
-      setPhase('upload');
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'Failed to scan marksheet photo. Please try again.',
+          await handleFileSelected(file);
+          return;
+        }
+      }
+      setClipboardTip(
+        'No image found on clipboard. Copy a photo or press Ctrl+V (or Cmd+V) to paste.',
       );
+    } catch {
+      setClipboardTip('Press Ctrl+V (or Cmd+V) to paste');
     }
   };
 
@@ -293,28 +370,29 @@ export function ScanReviewModal({
         }`}
       >
         {/* Modal Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <Camera className="h-4 w-4 text-accent" />
-            <h2 className="text-[16px] font-bold text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5 sm:py-3.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <Camera className="h-4 w-4 shrink-0 text-accent" />
+            <h2 className="truncate text-[15px] font-bold text-ink sm:text-[16px]">
               {phase === 'review'
                 ? 'Verify Scanned Marksheet'
                 : 'Scan Paper Marksheet (AI)'}
             </h2>
             {scanMeta && phase === 'review' && (
-              <span className="text-[12.5px] text-ink-muted">
+              <span className="hidden text-[12.5px] text-ink-muted sm:inline">
                 {scanMeta.modelUsed} · Key {scanMeta.keyIndexUsed + 1}
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {phase === 'review' && (
               <button
                 type="button"
                 onClick={() => {
                   setPhase('upload');
                   setErrorMsg(null);
+                  setClipboardTip(null);
                 }}
                 className="studio-transition rounded-lg border border-border bg-surface px-2.5 py-1 text-[12.5px] font-medium text-ink hover:border-border-strong"
               >
@@ -325,7 +403,7 @@ export function ScanReviewModal({
               type="button"
               onClick={onClose}
               aria-label="Close marksheet scanner"
-              className="studio-transition rounded-md p-1 text-ink-muted hover:bg-surface hover:text-ink"
+              className="studio-transition rounded-md p-1.5 text-ink-muted hover:bg-surface hover:text-ink"
             >
               <X className="h-4 w-4" />
             </button>
@@ -334,7 +412,7 @@ export function ScanReviewModal({
 
         {/* Phase 1: Upload */}
         {phase === 'upload' && (
-          <div className="space-y-4 p-5">
+          <div className="max-h-[82dvh] space-y-4 overflow-y-auto p-4 sm:p-5">
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={handleDrop}
@@ -347,11 +425,11 @@ export function ScanReviewModal({
                   fileInputRef.current?.click();
                 }
               }}
-              className="studio-transition flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border-strong bg-surface px-6 py-10 text-center hover:border-accent hover:bg-accent-soft/30"
+              className="studio-transition flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border-strong bg-surface px-4 py-8 text-center hover:border-accent hover:bg-accent-soft/30 sm:px-6 sm:py-10"
             >
               <Upload className="h-7 w-7 text-accent" />
               <p className="mt-3 text-[15px] font-semibold text-ink">
-                Drop a marksheet photo here or click to choose
+                Drop, paste (Ctrl+V), or click to choose a marksheet photo
               </p>
               <p className="mt-1 text-[13px] text-ink-muted">
                 Phone photos are automatically resized client-side before sending to Gemini ({settings.model}).
@@ -369,6 +447,50 @@ export function ScanReviewModal({
               />
             </div>
 
+            {/* Secondary Paste & Mobile Camera Actions */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handlePasteFromClipboardClick()}
+                className="studio-transition inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-2 text-[13px] font-medium text-ink hover:border-accent hover:bg-accent-soft/30"
+              >
+                <ClipboardPaste className="h-4 w-4 shrink-0 text-accent" />
+                <span>Paste from Clipboard</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                className="studio-transition inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-2 text-[13px] font-medium text-ink hover:border-accent hover:bg-accent-soft/30"
+              >
+                <Camera className="h-4 w-4 shrink-0 text-accent" />
+                <span>Take Photo</span>
+              </button>
+
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                aria-label="Take photo of marksheet"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  void handleFileSelected(file);
+                }}
+                className="hidden"
+              />
+            </div>
+
+            {clipboardTip && (
+              <p
+                role="status"
+                className="rounded-lg border border-border bg-surface px-3 py-2 text-[12.5px] text-ink-muted"
+              >
+                {clipboardTip}
+              </p>
+            )}
+
             {errorMsg && (
               <div
                 role="alert"
@@ -379,8 +501,8 @@ export function ScanReviewModal({
               </div>
             )}
 
-            <div className="flex items-center justify-between border-t border-border pt-3 text-[13px] text-ink-muted">
-              <span>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-[13px] text-ink-muted">
+              <span className="min-w-0">
                 {isProxyActive ? (
                   <>
                     <strong className="font-semibold text-ready">
@@ -409,7 +531,7 @@ export function ScanReviewModal({
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="studio-transition inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium text-accent hover:bg-accent-soft"
+                className="studio-transition inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium text-accent hover:bg-accent-soft"
               >
                 <Settings className="h-3.5 w-3.5" />
                 <span>Scanner Settings</span>
@@ -431,13 +553,13 @@ export function ScanReviewModal({
           </div>
         )}
 
-        {/* Phase 3: Side-by-Side Verification Review */}
+        {/* Phase 3: Side-by-Side Verification Review (stacks vertically on < 768px) */}
         {phase === 'review' && draftClass && summary && (
           <>
-            <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-              {/* Left Pane: Photo Viewer with Zoom + Rotate + Pan/Scroll */}
-              <div className="flex min-h-0 flex-col bg-stage/60 lg:col-span-5">
-                <div className="flex items-center justify-between border-b border-border bg-surface px-3.5 py-2">
+            <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border overflow-y-auto md:grid-cols-12 md:divide-x md:divide-y-0 md:overflow-hidden">
+              {/* Left / Top Pane: Photo Viewer with Zoom + Rotate + Pan/Scroll */}
+              <div className="flex min-h-[200px] max-h-[38dvh] flex-col bg-stage/60 md:col-span-5 md:min-h-0 md:max-h-none">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-3.5 py-2">
                   <span className="text-[13px] font-semibold text-ink">
                     Paper Photo
                   </span>
@@ -472,12 +594,12 @@ export function ScanReviewModal({
                       className="studio-transition inline-flex items-center gap-1 rounded-lg border border-border bg-surface-elevated px-2 py-1 text-[12px] font-medium text-ink hover:border-border-strong"
                     >
                       <RotateCw className="h-3.5 w-3.5" />
-                      <span>Rotate</span>
+                      <span className="hidden sm:inline">Rotate</span>
                     </button>
                   </div>
                 </div>
 
-                <div className="min-h-0 flex-1 overflow-auto p-4">
+                <div className="min-h-0 flex-1 overflow-auto p-3 sm:p-4">
                   {photoPreviewUrl && (
                     <div
                       className="inline-block origin-top-left"
@@ -501,11 +623,11 @@ export function ScanReviewModal({
                 </div>
               </div>
 
-              {/* Right Pane: Editable Extracted Table */}
-              <div className="flex min-h-0 flex-col bg-surface lg:col-span-7">
+              {/* Right / Bottom Pane: Editable Extracted Table */}
+              <div className="flex min-h-0 flex-col bg-surface md:col-span-7">
                 {/* Review Header Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-elevated px-4 py-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-elevated px-3 py-2 sm:px-4 sm:py-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <input
                       type="text"
                       value={draftClass.title}
@@ -517,7 +639,7 @@ export function ScanReviewModal({
                       }
                       spellCheck={false}
                       aria-label="Scanned sheet title"
-                      className="w-[155px] rounded-md border border-border bg-surface px-2.5 py-1 text-[13px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none"
+                      className="w-[135px] rounded-md border border-border bg-surface px-2.5 py-1 text-[13px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none sm:w-[155px]"
                     />
                     <input
                       type="text"
@@ -530,7 +652,7 @@ export function ScanReviewModal({
                       }
                       spellCheck={false}
                       aria-label="Scanned class name"
-                      className="w-[78px] rounded-md border border-border bg-surface px-2.5 py-1 text-[13px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none"
+                      className="w-[68px] rounded-md border border-border bg-surface px-2 py-1 text-[13px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none sm:w-[78px] sm:px-2.5"
                     />
                     <select
                       value={draftClass.grade}
@@ -569,7 +691,7 @@ export function ScanReviewModal({
                 </div>
 
                 {/* Editable Grid */}
-                <div className="min-h-0 flex-1 overflow-auto p-3.5">
+                <div className="min-h-0 flex-1 overflow-auto p-2.5 sm:p-3.5">
                   <MarkbookGrid
                     markbook={draftClass}
                     summary={summary}
@@ -588,15 +710,18 @@ export function ScanReviewModal({
             </div>
 
             {/* Review Footer Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface-elevated px-5 py-3">
-              <p className="text-[13px] text-ink-muted">
-                {draftClass.students.length} students · {draftClass.tests.length} tests extracted. Hover or focus any amber cell to see the note and verify.
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border bg-surface-elevated px-4 py-2.5 sm:px-5 sm:py-3">
+              <p className="text-[12.5px] text-ink-muted sm:text-[13px]">
+                {draftClass.students.length} students · {draftClass.tests.length} tests extracted.{' '}
+                <span className="hidden sm:inline">
+                  Hover or focus any amber cell to see the note and verify.
+                </span>
               </p>
-              <div className="flex items-center gap-2.5">
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-2.5">
                 <button
                   type="button"
                   onClick={() => downloadMarkbookExcel(draftClass)}
-                  className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-[13px] font-semibold text-ink hover:bg-stage/60"
+                  className="studio-transition inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-2 text-[13px] font-semibold text-ink hover:bg-stage/60 sm:flex-none sm:px-3.5"
                 >
                   <FileSpreadsheet className="h-4 w-4 text-ready" />
                   <span>Export Excel (.xlsx) Now</span>
@@ -607,7 +732,7 @@ export function ScanReviewModal({
                     onLoadIntoMarkbook(draftClass);
                     onClose();
                   }}
-                  className="studio-transition inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-[13px] font-semibold text-white hover:bg-accent-hover"
+                  className="studio-transition inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-accent-hover sm:flex-none sm:px-4"
                 >
                   <FolderInput className="h-4 w-4" />
                   <span>Load into Markbook</span>

@@ -493,7 +493,7 @@ export function TeachWorkspace({
         />
 
         {/* Centered Responsive 16:9 Slide Stage */}
-        <main className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-4 py-4 lg:px-8 lg:py-5">
+        <main className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-2.5 py-2.5 sm:px-4 sm:py-4 lg:px-8 lg:py-5">
           {exportStatus && (
             <div
               role="status"
@@ -539,17 +539,17 @@ export function TeachWorkspace({
         </main>
 
         {/* Collapsible Teacher Speaker Notes Bar */}
-        <div className="no-print shrink-0 border-t border-border bg-surface px-4 py-1.5">
+        <div className="no-print shrink-0 border-t border-border bg-surface px-3 py-1.5 sm:px-4">
           <div className="mx-auto max-w-[1080px]">
             <button
               type="button"
               onClick={() => setNotesOpen((prev) => !prev)}
               aria-expanded={notesOpen}
-              className="flex w-full items-center justify-between gap-2 py-0.5 text-[13px] font-medium text-ink-muted hover:text-ink"
+              className="flex w-full min-w-0 items-center justify-between gap-2 py-0.5 text-[12.5px] font-medium text-ink-muted hover:text-ink sm:text-[13px]"
             >
-              <span className="flex items-center gap-2">
-                <BookOpen className="h-3.5 w-3.5 text-accent" />
-                <span>
+              <span className="flex min-w-0 items-center gap-2">
+                <BookOpen className="h-3.5 w-3.5 shrink-0 text-accent" />
+                <span className="truncate">
                   Teacher Speaker Notes (Slide {currentSlide.slideNumber} · Exported to PowerPoint)
                 </span>
               </span>

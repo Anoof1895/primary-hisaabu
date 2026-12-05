@@ -46,7 +46,7 @@ export function BoardToolsPicker({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Board Tools"
@@ -70,7 +70,7 @@ export function BoardToolsPicker({
       >
         {/* Header */}
         <div
-          className="flex shrink-0 items-center justify-between gap-3 border-b px-5 py-4"
+          className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3 sm:px-5 sm:py-4"
           style={{
             backgroundColor: tokens.panelBg,
             borderColor: tokens.border,
@@ -112,7 +112,7 @@ export function BoardToolsPicker({
         </div>
 
         {/* 8 Tool Cards */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-5 sm:grid-cols-2">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3.5 sm:grid-cols-2 sm:p-5">
           {MANIPULATIVE_CATALOG.map((tool) => {
             const isMatched = matchedEntry?.id === tool.id;
             const isActive = activeManipulativeId === tool.id;

@@ -54,7 +54,7 @@ export function ManipulativeHost({
 
     const recompute = () => {
       const rect = el.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
+      if (rect.width >= 640 && rect.height > 0) {
         const w = Math.min(rect.width, (rect.height * 16) / 9);
         const h = (w * 9) / 16;
         setBoxSize({ width: Math.floor(w), height: Math.floor(h) });
@@ -118,26 +118,26 @@ export function ManipulativeHost({
       >
         {/* Top Bar */}
         <header
-          className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 sm:h-12 sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-0"
           style={{
             backgroundColor: tokens.panelBg,
             borderColor: tokens.border,
           }}
         >
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <Blocks
               className="h-4 w-4 shrink-0"
               style={{ color: tokens.accent }}
               aria-hidden="true"
             />
             <h2
-              className="truncate text-[15px] font-bold tracking-tight"
+              className="truncate text-[14px] font-bold tracking-tight sm:text-[15px]"
               style={{ color: tokens.ink }}
             >
               {entry.title}
             </h2>
             <span
-              className="shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+              className="hidden shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold sm:inline-flex"
               style={{
                 backgroundColor: tokens.accentSoft,
                 borderColor: tokens.accent,
@@ -148,14 +148,14 @@ export function ManipulativeHost({
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex w-full shrink-0 items-center justify-between gap-2 sm:w-auto sm:justify-end">
             <select
               aria-label="Switch manipulative tool"
               value={manipulativeId}
               onChange={(e) =>
                 onSelectManipulative(e.target.value as ManipulativeId)
               }
-              className="rounded-lg border px-2.5 py-1 text-[13px] font-medium focus:outline-none"
+              className="min-w-0 max-w-[190px] flex-1 truncate rounded-lg border px-2 py-1 text-[12.5px] font-medium focus:outline-none sm:max-w-none sm:flex-none sm:px-2.5 sm:text-[13px]"
               style={{
                 backgroundColor: tokens.cardBg,
                 borderColor: tokens.borderStrong,
@@ -173,7 +173,7 @@ export function ManipulativeHost({
               type="button"
               data-testid="manipulative-back-to-slide"
               onClick={onBackToSlide}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] transition-opacity hover:opacity-90"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] transition-opacity hover:opacity-90 sm:px-3 sm:text-[13px]"
               style={getLabButtonStyle(theme, 'primary')}
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -183,7 +183,7 @@ export function ManipulativeHost({
         </header>
 
         {/* Active Lab Body */}
-        <div className="min-h-0 flex-1 overflow-auto p-4">
+        <div className="min-h-0 flex-1 overflow-auto p-3 sm:p-4">
           {renderActiveLab()}
         </div>
       </section>

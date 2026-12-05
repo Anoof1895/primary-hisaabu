@@ -44,15 +44,15 @@ export function TeachTopActionBar({
   hasActiveManipulative = false,
 }: TeachTopActionBarProps) {
   return (
-    <header className="no-print border-b border-border bg-surface-elevated px-3.5 py-2 lg:px-4">
+    <header className="no-print border-b border-border bg-surface-elevated px-2.5 py-2 sm:px-3.5 lg:px-4">
       <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-nowrap">
         {/* Left & Center Controls */}
-        <div className="flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2 lg:flex-nowrap">
           <button
             type="button"
             onClick={onOpenMobileSidebar}
             aria-label="Open syllabus menu"
-            className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink hover:border-border-strong lg:hidden"
+            className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:border-border-strong sm:text-[13px] lg:hidden"
           >
             <Menu className="h-4 w-4" />
             <span>Syllabus</span>
@@ -71,13 +71,13 @@ export function TeachTopActionBar({
               maxLength={12}
               spellCheck={false}
               aria-label="Lesson deck seed"
-              className="tabular-nums w-[76px] bg-transparent px-2.5 py-1 text-[13px] font-semibold text-ink focus:outline-none"
+              className="tabular-nums hidden w-[76px] bg-transparent px-2.5 py-1 text-[13px] font-semibold text-ink focus:outline-none sm:block"
             />
             <button
               type="button"
               onClick={onRegenerateSeed}
               title="Generate fresh lesson examples across all slides"
-              className="studio-transition inline-flex items-center gap-1.5 border-l border-border bg-surface px-2.5 py-1 text-[13px] font-medium text-ink hover:bg-stage/70"
+              className="studio-transition inline-flex items-center gap-1.5 bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:bg-stage/70 sm:border-l sm:border-border sm:py-1 sm:text-[13px]"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>New Examples</span>
@@ -100,7 +100,7 @@ export function TeachTopActionBar({
                   aria-checked={active}
                   title={theme.label}
                   onClick={() => onThemeChange(theme.id)}
-                  className={`studio-transition rounded-md px-2.5 py-1 text-[13px] font-medium whitespace-nowrap ${
+                  className={`studio-transition rounded-md px-2 py-1 text-[12px] font-medium whitespace-nowrap sm:px-2.5 sm:text-[13px] ${
                     active
                       ? 'bg-ink text-white'
                       : 'text-ink-muted hover:text-ink'
@@ -116,7 +116,7 @@ export function TeachTopActionBar({
             <button
               type="button"
               onClick={onResetEdits}
-              className="studio-transition inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-[13px] font-medium text-ink-muted hover:border-border-strong hover:text-ink"
+              className="studio-transition inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-[12.5px] font-medium text-ink-muted hover:border-border-strong hover:text-ink sm:text-[13px]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset Edits</span>
@@ -125,12 +125,12 @@ export function TeachTopActionBar({
         </div>
 
         {/* Right Actions: Board Tools + Present + Single Primary Export CTA */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:shrink-0 sm:gap-2">
           <button
             type="button"
             onClick={onOpenBoardTools}
             aria-pressed={hasActiveManipulative}
-            className={`studio-transition inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold ${
+            className={`studio-transition inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold sm:px-3 sm:text-[13px] ${
               hasActiveManipulative
                 ? 'border-accent bg-accent/12 text-accent'
                 : 'border-border-strong bg-surface-elevated text-ink hover:border-ink hover:bg-surface'
@@ -143,24 +143,36 @@ export function TeachTopActionBar({
           <button
             type="button"
             onClick={onPresentFullscreen}
-            className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-elevated px-3 py-1.5 text-[13px] font-semibold text-ink hover:border-ink hover:bg-surface"
+            aria-label="Present Fullscreen"
+            className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-elevated px-2.5 py-1.5 text-[12.5px] font-semibold text-ink hover:border-ink hover:bg-surface sm:px-3 sm:text-[13px]"
           >
             <Maximize2 className="h-3.5 w-3.5" />
-            <span className="whitespace-nowrap">Present Fullscreen</span>
+            <span className="whitespace-nowrap sm:hidden" aria-hidden="true">
+              Present
+            </span>
+            <span className="hidden whitespace-nowrap sm:inline">
+              Present Fullscreen
+            </span>
           </button>
 
           <button
             type="button"
             onClick={onExportPptx}
             disabled={isExporting}
-            className="studio-transition inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-accent-hover disabled:cursor-wait disabled:opacity-65"
+            aria-label={
+              isExporting ? 'Exporting .pptx…' : 'Export PowerPoint (.pptx)'
+            }
+            className="studio-transition inline-flex items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-[12.5px] font-semibold text-white hover:bg-accent-hover disabled:cursor-wait disabled:opacity-65 sm:px-3.5 sm:text-[13px]"
           >
             {isExporting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Download className="h-4 w-4" />
             )}
-            <span className="whitespace-nowrap">
+            <span className="whitespace-nowrap sm:hidden" aria-hidden="true">
+              {isExporting ? 'Exporting…' : 'Export .pptx'}
+            </span>
+            <span className="hidden whitespace-nowrap sm:inline">
               {isExporting ? 'Exporting .pptx…' : 'Export PowerPoint (.pptx)'}
             </span>
           </button>

@@ -16,12 +16,12 @@ export function SlideFilmstrip({
   return (
     <nav
       aria-label="Lesson slide filmstrip"
-      className="no-print shrink-0 border-t border-border bg-surface-elevated px-4 py-2.5"
+      className="no-print shrink-0 border-t border-border bg-surface-elevated px-3 py-2 sm:px-4 sm:py-2.5"
     >
       <div
         role="tablist"
         aria-label="Lesson slides"
-        className="mx-auto grid max-w-[1080px] grid-cols-3 gap-2 sm:grid-cols-6"
+        className="mx-auto flex max-w-[1080px] gap-2 overflow-x-auto pb-0.5 sm:grid sm:grid-cols-6 sm:overflow-visible sm:pb-0"
       >
         {deck.slides.map((slide, index) => {
           const active = index === activeSlideIndex;
@@ -33,7 +33,7 @@ export function SlideFilmstrip({
               aria-selected={active}
               aria-label={`Slide ${slide.slideNumber}: ${slide.navLabel}`}
               onClick={() => onSelectSlide(index)}
-              className={`studio-transition group relative flex flex-col justify-between overflow-hidden rounded-lg border px-2.5 py-2 text-left ${
+              className={`studio-transition group relative flex w-[124px] shrink-0 flex-col justify-between overflow-hidden rounded-lg border px-2.5 py-2 text-left sm:w-auto sm:shrink ${
                 active
                   ? 'border-accent ring-2 ring-accent/25 shadow-xs'
                   : 'border-border hover:border-border-strong'

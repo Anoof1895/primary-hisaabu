@@ -189,174 +189,184 @@ export function TopActionBar({
   };
 
   return (
-    <header className="no-print border-b border-border bg-surface-elevated px-3.5 py-2 lg:px-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-nowrap">
-        {/* Left & Center Controls */}
-        <div className="flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap">
-          {/* Mobile sidebar button */}
+    <header className="no-print border-b border-border bg-surface-elevated px-2.5 py-2 sm:px-3.5 lg:px-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-2 sm:gap-2 lg:flex-nowrap">
+        {/* Mobile sidebar button (Row 1 on <640px, hidden on lg+) */}
+        <button
+          type="button"
+          onClick={onOpenMobileSidebar}
+          aria-label="Open syllabus menu"
+          className="studio-transition order-1 inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:border-border-strong sm:text-[13px] lg:hidden"
+        >
+          <Menu className="h-4 w-4" />
+          <span>Syllabus</span>
+        </button>
+
+        {/* Difficulty Tier Segmented Control (Row 2 on <640px, first on desktop) */}
+        <div
+          role="radiogroup"
+          aria-label="Difficulty tier"
+          className="order-5 inline-flex shrink-0 rounded-lg border border-border bg-surface p-0.5 sm:order-1"
+        >
+          {TIERS.map((item) => {
+            const active = tier === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => onTierChange(item.id)}
+                className={`studio-transition rounded-md px-1.5 py-1 text-[11.5px] font-medium sm:px-2 sm:text-[12.5px] ${
+                  active
+                    ? 'bg-ink text-white'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Question Count Segmented Control (or Exam Builder Summary Badge) */}
+        {isExamBuilder ? (
+          <div
+            data-testid="exam-toolbar-summary"
+            className="tabular-nums order-6 inline-flex shrink-0 items-center rounded-lg border border-border bg-surface px-2 py-1 text-[11.5px] font-semibold text-ink sm:order-2 sm:px-2.5 sm:text-[12.5px]"
+          >
+            {examQuestionCount} {examQuestionCount === 1 ? 'Q' : 'Qs'} ·{' '}
+            {examTopicCount} {examTopicCount === 1 ? 'Topic' : 'Topics'}
+          </div>
+        ) : (
+          <div className="order-6 flex shrink-0 items-center gap-1 sm:order-2">
+            <span className="hidden text-[12.5px] font-medium text-ink-muted sm:inline">
+              Qs
+            </span>
+            <div
+              role="radiogroup"
+              aria-label="Question count"
+              className="inline-flex rounded-lg border border-border bg-surface p-0.5"
+            >
+              {COUNTS.map((count) => {
+                const active = questionCount === count;
+                return (
+                  <button
+                    key={count}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => onQuestionCountChange(count)}
+                    className={`studio-transition tabular-nums rounded-md px-1.5 py-1 text-[11.5px] font-medium sm:text-[12.5px] ${
+                      active
+                        ? 'bg-ink text-white'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    {count}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Seed Input + Regenerate (compact icon-only on <640px, full seed + button on sm+) */}
+        <div className="order-7 inline-flex shrink-0 items-center overflow-hidden rounded-lg border border-border bg-surface-elevated focus-within:border-accent sm:order-3">
+          <label htmlFor="worksheet-seed-input" className="sr-only">
+            Worksheet seed
+          </label>
+          <input
+            id="worksheet-seed-input"
+            type="text"
+            value={seed}
+            onChange={(e) => onSeedChange(e.target.value.toUpperCase())}
+            maxLength={12}
+            spellCheck={false}
+            aria-label="Worksheet seed"
+            className="tabular-nums hidden w-[72px] bg-transparent px-2 py-1 text-[12.5px] font-semibold text-ink focus:outline-none sm:block"
+          />
           <button
             type="button"
-            onClick={onOpenMobileSidebar}
-            aria-label="Open syllabus menu"
-            className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink hover:border-border-strong lg:hidden"
+            onClick={onRegenerateSeed}
+            title="Generate a new reproducible worksheet seed"
+            aria-label="Regenerate worksheet seed"
+            className="studio-transition inline-flex items-center gap-1 bg-surface px-2 py-1.5 text-[12.5px] font-medium text-ink hover:bg-stage/70 sm:border-l sm:border-border sm:py-1"
           >
-            <Menu className="h-4 w-4" />
-            <span>Syllabus</span>
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span className="hidden xl:inline">Regenerate</span>
+          </button>
+        </div>
+
+        {/* Answer Key Switch (Row 2 on <640px) */}
+        <label className="order-8 inline-flex shrink-0 cursor-pointer items-center gap-1 text-[11.5px] font-medium text-ink select-none sm:order-4 sm:gap-1.5 sm:text-[12.5px] lg:border-l lg:border-border lg:pl-2.5">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={includeAnswerKey}
+            onClick={onToggleAnswerKey}
+            className={`studio-transition relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border sm:h-5 sm:w-9 ${
+              includeAnswerKey
+                ? 'border-accent bg-accent'
+                : 'border-border-strong bg-stage'
+            }`}
+          >
+            <span
+              className={`studio-transition inline-block h-3 w-3 rounded-full bg-white shadow-xs sm:h-3.5 sm:w-3.5 ${
+                includeAnswerKey
+                  ? 'translate-x-[13px] sm:translate-x-[18px]'
+                  : 'translate-x-[1px] sm:translate-x-[2px]'
+              }`}
+            />
+          </button>
+          <span className="whitespace-nowrap sm:hidden">Key</span>
+          <span className="hidden whitespace-nowrap sm:inline">Answer Key</span>
+        </label>
+
+        {/* Sheet Options Popover Trigger & Panel (Row 1 on <640px) */}
+        <div ref={popoverRef} className="relative order-2 sm:order-5">
+          <button
+            type="button"
+            onClick={() => setOptionsOpen((open) => !open)}
+            aria-expanded={optionsOpen}
+            aria-haspopup="dialog"
+            aria-label="Sheet Options"
+            className={`studio-transition inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[12px] font-medium whitespace-nowrap sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[12.5px] ${
+              optionsOpen || activeCount > 0
+                ? 'border-accent/50 bg-accent-soft text-accent'
+                : 'border-border bg-surface text-ink hover:border-border-strong'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+            <span>Sheet Options</span>
+            {activeCount > 0 && (
+              <span
+                data-testid="sheet-options-badge"
+                className="tabular-nums inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[10.5px] font-semibold text-white"
+              >
+                {activeCount}
+              </span>
+            )}
+            <ChevronDown
+              className={`studio-transition h-3.5 w-3.5 shrink-0 ${
+                optionsOpen ? 'rotate-180' : ''
+              }`}
+            />
           </button>
 
-          {/* Difficulty Tier Segmented Control */}
-          <div
-            role="radiogroup"
-            aria-label="Difficulty tier"
-            className="inline-flex shrink-0 rounded-lg border border-border bg-surface p-0.5"
-          >
-            {TIERS.map((item) => {
-              const active = tier === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => onTierChange(item.id)}
-                  className={`studio-transition rounded-md px-2 py-1 text-[12.5px] font-medium ${
-                    active
-                      ? 'bg-ink text-white'
-                      : 'text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Question Count Segmented Control (or Exam Builder Summary Badge) */}
-          {isExamBuilder ? (
-            <div
-              data-testid="exam-toolbar-summary"
-              className="tabular-nums inline-flex shrink-0 items-center rounded-lg border border-border bg-surface px-2.5 py-1 text-[12.5px] font-semibold text-ink"
-            >
-              {examQuestionCount} {examQuestionCount === 1 ? 'Q' : 'Qs'} ·{' '}
-              {examTopicCount} {examTopicCount === 1 ? 'Topic' : 'Topics'}
-            </div>
-          ) : (
-            <div className="flex shrink-0 items-center gap-1">
-              <span className="text-[12.5px] font-medium text-ink-muted">Qs</span>
+          {optionsOpen && (
+            <>
+              {/* Mobile backdrop for centered Sheet Options sheet */}
               <div
-                role="radiogroup"
-                aria-label="Question count"
-                className="inline-flex rounded-lg border border-border bg-surface p-0.5"
-              >
-                {COUNTS.map((count) => {
-                  const active = questionCount === count;
-                  return (
-                    <button
-                      key={count}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => onQuestionCountChange(count)}
-                      className={`studio-transition tabular-nums rounded-md px-1.5 py-1 text-[12.5px] font-medium ${
-                        active
-                          ? 'bg-ink text-white'
-                          : 'text-ink-muted hover:text-ink'
-                      }`}
-                    >
-                      {count}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Seed Input + Regenerate */}
-          <div className="inline-flex shrink-0 items-center overflow-hidden rounded-lg border border-border bg-surface-elevated focus-within:border-accent">
-            <label htmlFor="worksheet-seed-input" className="sr-only">
-              Worksheet seed
-            </label>
-            <input
-              id="worksheet-seed-input"
-              type="text"
-              value={seed}
-              onChange={(e) => onSeedChange(e.target.value.toUpperCase())}
-              maxLength={12}
-              spellCheck={false}
-              aria-label="Worksheet seed"
-              className="tabular-nums w-[72px] bg-transparent px-2 py-1 text-[12.5px] font-semibold text-ink focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={onRegenerateSeed}
-              title="Generate a new reproducible worksheet seed"
-              className="studio-transition inline-flex items-center gap-1 border-l border-border bg-surface px-2 py-1 text-[12.5px] font-medium text-ink hover:bg-stage/70"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">Regenerate</span>
-            </button>
-          </div>
-
-          {/* Answer Key Switch + Sheet Options Popover */}
-          <div className="flex shrink-0 items-center gap-2.5 lg:border-l lg:border-border lg:pl-2.5">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12.5px] font-medium text-ink select-none">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={includeAnswerKey}
-                onClick={onToggleAnswerKey}
-                className={`studio-transition relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border ${
-                  includeAnswerKey
-                    ? 'border-accent bg-accent'
-                    : 'border-border-strong bg-stage'
-                }`}
-              >
-                <span
-                  className={`studio-transition inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs ${
-                    includeAnswerKey ? 'translate-x-[18px]' : 'translate-x-[2px]'
-                  }`}
-                />
-              </button>
-              <span className="whitespace-nowrap">Answer Key</span>
-            </label>
-
-            {/* Sheet Options Popover Trigger & Panel */}
-            <div ref={popoverRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setOptionsOpen((open) => !open)}
-                aria-expanded={optionsOpen}
-                aria-haspopup="dialog"
+                aria-hidden="true"
+                onClick={() => setOptionsOpen(false)}
+                className="fixed inset-0 z-40 bg-ink/35 sm:hidden"
+              />
+              <div
+                role="dialog"
                 aria-label="Sheet Options"
-                className={`studio-transition inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12.5px] font-medium whitespace-nowrap ${
-                  optionsOpen || activeCount > 0
-                    ? 'border-accent/50 bg-accent-soft text-accent'
-                    : 'border-border bg-surface text-ink hover:border-border-strong'
-                }`}
+                className="fixed inset-x-3 top-16 z-50 max-h-[80vh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-auto sm:left-0 sm:mt-2 sm:max-h-[calc(100vh-112px)] sm:w-[312px] sm:shadow-lg lg:right-0 lg:left-auto"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-                <span>Sheet Options</span>
-                {activeCount > 0 && (
-                  <span
-                    data-testid="sheet-options-badge"
-                    className="tabular-nums inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[10.5px] font-semibold text-white"
-                  >
-                    {activeCount}
-                  </span>
-                )}
-                <ChevronDown
-                  className={`studio-transition h-3.5 w-3.5 shrink-0 ${
-                    optionsOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-
-              {optionsOpen && (
-                <div
-                  role="dialog"
-                  aria-label="Sheet Options"
-                  className="absolute right-0 z-50 mt-2 max-h-[calc(100vh-112px)] w-[312px] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-lg sm:right-auto sm:left-0 lg:right-0 lg:left-auto"
-                >
                   {/* Orientation Selector */}
                   <div>
                     <p className="mb-1.5 text-[11px] font-semibold tracking-[0.04em] text-ink-muted uppercase">
@@ -621,21 +631,29 @@ export function TopActionBar({
                     </button>
                   </div>
                 </div>
-              )}
-            </div>
-          </div>
+              </>
+            )}
         </div>
 
-        {/* Single Primary CTA */}
+        {/* Single Primary CTA (Row 1 on <640px, pushed right on lg+) */}
         <button
           type="button"
           onClick={onPrint}
           disabled={!canPrint}
-          className="studio-transition inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+          aria-label="Print / Save PDF"
+          className="studio-transition order-3 inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-[12px] font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 sm:order-6 sm:px-3 sm:text-[12.5px] lg:ml-auto"
         >
-          <Printer className="h-4 w-4" />
-          <span className="whitespace-nowrap">Print / Save PDF</span>
+          <Printer className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+          <span className="whitespace-nowrap sm:hidden" aria-hidden="true">
+            Print / PDF
+          </span>
+          <span className="hidden whitespace-nowrap sm:inline">
+            Print / Save PDF
+          </span>
         </button>
+
+        {/* Mobile Row Break between Row 1 and Row 2 */}
+        <div className="order-4 h-0 basis-full sm:hidden" aria-hidden="true" />
       </div>
     </header>
   );

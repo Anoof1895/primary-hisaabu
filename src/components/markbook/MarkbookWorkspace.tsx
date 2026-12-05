@@ -446,12 +446,12 @@ export function MarkbookWorkspace() {
         {/* Primary Class Selector & Actions Bar */}
         <section
           aria-label="Markbook actions"
-          className="border-b border-border bg-surface-elevated px-4 py-2.5 lg:px-6"
+          className="border-b border-border bg-surface-elevated px-3 py-2.5 sm:px-4 lg:px-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             {/* Left: Class Selector + Editable Title & Class Name */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1">
+            <div className="flex min-w-0 w-full flex-wrap items-center gap-2 sm:w-auto">
+              <div className="flex min-w-0 w-full items-center gap-1.5 sm:w-auto sm:gap-1">
                 <label htmlFor="markbook-class-select" className="sr-only">
                   Active class
                 </label>
@@ -459,7 +459,7 @@ export function MarkbookWorkspace() {
                   id="markbook-class-select"
                   value={activeClass.id}
                   onChange={(e) => handleSelectClass(e.target.value)}
-                  className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-semibold text-ink focus:border-accent focus:outline-none"
+                  className="min-w-0 flex-1 truncate rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-semibold text-ink focus:border-accent focus:outline-none sm:flex-none"
                 >
                   {store.classes.map((cls) => (
                     <option key={cls.id} value={cls.id}>
@@ -471,7 +471,7 @@ export function MarkbookWorkspace() {
                   type="button"
                   onClick={() => setShowNewClassModal(true)}
                   title="Create new class"
-                  className="studio-transition inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink hover:border-border-strong hover:bg-stage/40"
+                  className="studio-transition inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink hover:border-border-strong hover:bg-stage/40"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>New Class</span>
@@ -482,7 +482,7 @@ export function MarkbookWorkspace() {
                     onClick={handleDeleteActiveClass}
                     title="Delete active class"
                     aria-label="Delete active class"
-                    className="studio-transition rounded-lg border border-border bg-surface p-1.5 text-ink-muted hover:border-[#fecaca] hover:bg-[#fef2f2] hover:text-[#991b1b]"
+                    className="studio-transition shrink-0 rounded-lg border border-border bg-surface p-1.5 text-ink-muted hover:border-[#fecaca] hover:bg-[#fef2f2] hover:text-[#991b1b]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -495,7 +495,7 @@ export function MarkbookWorkspace() {
               />
 
               {/* Editable Title & Class Name */}
-              <div className="flex items-center gap-1.5">
+              <div className="flex min-w-0 w-full items-center gap-1.5 sm:w-auto">
                 <label htmlFor="markbook-sheet-title" className="sr-only">
                   Sheet title
                 </label>
@@ -511,7 +511,7 @@ export function MarkbookWorkspace() {
                   }
                   spellCheck={false}
                   placeholder="Mental Maths"
-                  className="w-[150px] rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none"
+                  className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none sm:w-[150px] sm:flex-none"
                 />
                 <label htmlFor="markbook-class-name" className="sr-only">
                   Class name
@@ -528,12 +528,12 @@ export function MarkbookWorkspace() {
                   }
                   spellCheck={false}
                   placeholder="4B"
-                  className="w-[68px] rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none"
+                  className="w-[64px] shrink-0 rounded-lg border border-border bg-surface px-2 py-1.5 text-[13px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none sm:w-[68px] sm:px-2.5"
                 />
                 <div
                   role="radiogroup"
                   aria-label="Class grade"
-                  className="inline-flex rounded-lg border border-border bg-surface p-0.5"
+                  className="inline-flex shrink-0 rounded-lg border border-border bg-surface p-0.5"
                 >
                   {([4, 5] as const).map((g) => (
                     <button
@@ -558,11 +558,11 @@ export function MarkbookWorkspace() {
             </div>
 
             {/* Right: Scan AI (Primary CTA), Print Blank Register, Export Excel, Scanner Settings, More */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:gap-2">
               <button
                 type="button"
                 onClick={() => setShowScanReview(true)}
-                className="studio-transition inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent-hover"
+                className="studio-transition inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-[13.5px] font-semibold text-white hover:bg-accent-hover sm:min-h-0 sm:w-auto sm:py-1.5 sm:text-[13px]"
               >
                 <Camera className="h-4 w-4" />
                 <span>Scan Paper Photo (AI)</span>
@@ -571,28 +571,31 @@ export function MarkbookWorkspace() {
               <button
                 type="button"
                 onClick={() => downloadMarkbookExcel(activeClass)}
-                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink hover:border-border-strong hover:bg-stage/40"
+                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 sm:text-[13px]"
               >
                 <FileSpreadsheet className="h-4 w-4 text-ready" />
-                <span>Export Excel (.xlsx)</span>
+                <span className="sm:hidden">Excel</span>
+                <span className="hidden sm:inline">Export Excel (.xlsx)</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink hover:border-border-strong hover:bg-stage/40"
+                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 sm:text-[13px]"
               >
                 <Printer className="h-4 w-4 text-ink-muted" />
-                <span>Print Blank Register</span>
+                <span className="sm:hidden">Register</span>
+                <span className="hidden sm:inline">Print Blank Register</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowScannerSettings(true)}
-                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink hover:border-border-strong hover:bg-stage/40"
+                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 sm:text-[13px]"
               >
                 <Settings className="h-4 w-4 text-ink-muted" />
-                <span>Scanner Settings</span>
+                <span className="sm:hidden">Settings</span>
+                <span className="hidden sm:inline">Scanner Settings</span>
                 <span className="tabular-nums text-[12px] text-ink-muted">
                   ({proxyStatus.configured ? proxyStatus.keyCount : keyPool.keys.length})
                 </span>
@@ -683,12 +686,12 @@ export function MarkbookWorkspace() {
         </section>
 
         {/* Secondary Grid Tools & Live Class Summary Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-4 py-2 lg:px-6">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-3 py-2 sm:px-4 lg:px-6">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={handleAddStudent}
-              className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-2.5 py-1 text-[13px] font-medium text-ink hover:border-border-strong"
+              className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-2.5 py-1 text-[12.5px] font-medium text-ink hover:border-border-strong sm:text-[13px]"
             >
               <UserPlus className="h-3.5 w-3.5 text-ink-muted" />
               <span>Add Student</span>
@@ -696,7 +699,7 @@ export function MarkbookWorkspace() {
             <button
               type="button"
               onClick={() => setShowBulkPasteModal(true)}
-              className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-2.5 py-1 text-[13px] font-medium text-ink hover:border-border-strong"
+              className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-2.5 py-1 text-[12.5px] font-medium text-ink hover:border-border-strong sm:text-[13px]"
             >
               <ClipboardPaste className="h-3.5 w-3.5 text-ink-muted" />
               <span>Bulk Paste Names</span>
@@ -704,7 +707,7 @@ export function MarkbookWorkspace() {
             <button
               type="button"
               onClick={handleAddTestColumn}
-              className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-2.5 py-1 text-[13px] font-medium text-ink hover:border-border-strong"
+              className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-2.5 py-1 text-[12.5px] font-medium text-ink hover:border-border-strong sm:text-[13px]"
             >
               <Plus className="h-3.5 w-3.5 text-ink-muted" />
               <span>Add Test Column</span>
@@ -740,7 +743,7 @@ export function MarkbookWorkspace() {
         </div>
 
         {/* Main Editable Markbook Grid Stage */}
-        <main className="min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:px-6 lg:py-5">
+        <main className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4 sm:py-4 lg:px-6 lg:py-5">
           <div className="mx-auto max-w-[1440px]">
             <MarkbookGrid
               markbook={activeClass}
