@@ -402,6 +402,18 @@ export function WorksheetRemixModal({
                   <p className="mt-1 text-[13.5px] leading-snug text-ink">
                     <ArabicIndicText text={singleTargetQuestion.prompt} />
                   </p>
+                  {singleTargetQuestion.dhivehiText && (
+                    <div
+                      data-testid="stage-a-dhivehi-preview"
+                      className="mt-2 border-r-2 border-ink bg-white pr-3 pl-2 py-1 text-right"
+                    >
+                      <p className="text-[14px] text-ink">
+                        <span className="dhivehi" lang="dv">
+                          {singleTargetQuestion.dhivehiText}
+                        </span>
+                      </p>
+                    </div>
+                  )}
                   {singleTargetQuestion.visual && (
                     <div
                       data-testid="stage-a-visual-preview"
@@ -804,6 +816,18 @@ export function WorksheetRemixModal({
                         <p className="text-[13.5px] leading-relaxed text-ink">
                           <ArabicIndicText text={proposal.original.prompt} />
                         </p>
+                        {proposal.original.dhivehiText && (
+                          <div
+                            data-testid={`stage-b-original-dhivehi-${proposal.displayIndex}`}
+                            className="mt-2 border-r-2 border-ink bg-white pr-3 pl-2 py-1 text-right"
+                          >
+                            <p className="text-[14px] text-ink">
+                              <span className="dhivehi" lang="dv">
+                                {proposal.original.dhivehiText}
+                              </span>
+                            </p>
+                          </div>
+                        )}
                         {proposal.original.visual && (
                           <div className="mt-2.5 flex h-[110px] w-full max-w-[260px] items-center justify-center rounded-md border border-border bg-white p-2">
                             <QuestionVisualRenderer
@@ -833,6 +857,18 @@ export function WorksheetRemixModal({
                         <p className="text-[13.5px] leading-relaxed text-ink">
                           <ArabicIndicText text={proposal.proposed.prompt} />
                         </p>
+                        {proposal.proposed.dhivehiText && (
+                          <div
+                            data-testid={`stage-b-proposed-dhivehi-${proposal.displayIndex}`}
+                            className="mt-2 border-r-2 border-ink bg-white pr-3 pl-2 py-1 text-right"
+                          >
+                            <p className="text-[14px] text-ink">
+                              <span className="dhivehi" lang="dv">
+                                {proposal.proposed.dhivehiText}
+                              </span>
+                            </p>
+                          </div>
+                        )}
                         {proposal.proposed.visual && (
                           <div className="mt-2.5 flex h-[110px] w-full max-w-[260px] items-center justify-center rounded-md border border-border bg-white p-2">
                             <QuestionVisualRenderer

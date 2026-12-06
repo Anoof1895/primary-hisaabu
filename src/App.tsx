@@ -202,7 +202,8 @@ export function App() {
     setCustomTitle(null);
   }, [selectedOutcome.code, worksheetMode, examBlueprint.id]);
 
-  // Automatically clear per-question overrides/swaps/removals & AI remix state when outcome, blueprint, tier, count, or seed changes
+  // Automatically clear per-question overrides/swaps/removals & AI remix state when outcome, blueprint, tier, or seed changes.
+  // Intentionally preserves existing per-index customizations when only questionCount (4/6/8/10) changes.
   useEffect(() => {
     setSwappedQuestions({});
     setSwapCounts({});
@@ -215,7 +216,6 @@ export function App() {
     worksheetMode,
     blueprintSignature,
     tier,
-    questionCount,
     seed,
   ]);
 

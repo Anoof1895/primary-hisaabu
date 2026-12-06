@@ -1,4 +1,5 @@
 import { SYLLABUS_OUTCOMES } from '../data/syllabus';
+import { numberToDhivehiWords } from './dhivehi';
 import {
   DEFAULT_SCANNER_MODEL,
   getModelFallbackChain,
@@ -809,12 +810,33 @@ function buildSystemInstruction(
     '      "answerLines": 3,',
     '      "workspace": "lines",',
     '      "visualMode": "none" | "keep" | "replace",',
-    '      "visual": { ...only when visualMode is "replace"... }',
+    '      "visual": { ...only when visualMode is "replace"... },',
+    '      "dhivehiNumber": 843215 // optional integer 0..99999999 ONLY for Dhivehi number-reading questions',
     '    }',
     '  ]',
     '}',
   ].join('\n');
 }
+
+function hasDhivehiNumberContext(
+  outcomes: readonly SyllabusOutcome[],
+  questions: ReadonlyArray<{ dhivehiText?: string }>,
+): boolean {
+  if (
+    outcomes.some((o) => {
+      const code = o.code.toUpperCase();
+      return code === 'NAN404' || code === 'NAN504';
+    })
+  ) {
+    return true;
+  }
+  return questions.some(
+    (q) => typeof q.dhivehiText === 'string' && q.dhivehiText.trim().length > 0,
+  );
+}
+
+const DHIVEHI_NUMBER_GUIDANCE =
+  'DHIVEHI NUMBER READING RULE: For questions where students must read a number written in Dhivehi, do NOT write the numeral inside `prompt` and do NOT try to spell Thaana yourself—write a clean prompt like "Read the number written in Dhivehi below. Write it in numerals and in English words." and set `dhivehiNumber` to the exact integer (e.g. `843215`). Our app will automatically render the exact Faruma Thaana text.';
 
 function summarizeVisualForPrompt(visual: QuestionVisual | undefined): unknown {
   if (!visual) return 'none';
@@ -911,6 +933,7 @@ export function buildRemixPromptPayload(
     ...(question.sectionCode ? { sectionCode: question.sectionCode } : {}),
     ...(question.sectionTitle ? { sectionTitle: question.sectionTitle } : {}),
     prompt: question.prompt,
+    ...(question.dhivehiText ? { dhivehiText: question.dhivehiText } : {}),
     answer: question.answer,
     workingSteps: question.workingSteps ?? [],
     marks: question.marks ?? 1,
@@ -918,6 +941,13 @@ export function buildRemixPromptPayload(
     answerLines: question.answerLines ?? 2,
     existingVisual: summarizeVisualForPrompt(question.visual),
   }));
+
+  const dhivehiGuidance = hasDhivehiNumberContext(
+    outcomes,
+    targetQuestions.map(({ question }) => question),
+  )
+    ? DHIVEHI_NUMBER_GUIDANCE
+    : '';
 
   const siblingContext =
     scope.kind === 'single' && worksheet.questions.length > 1
@@ -949,6 +979,7 @@ export function buildRemixPromptPayload(
     formatPresetsSection(presetIds, customInstruction),
     '',
     visualGuidance,
+    dhivehiGuidance,
     '',
     'CURRENT QUESTION(S) TO REMIX:',
     JSON.stringify(serializedTargets, null, 2),
@@ -1025,6 +1056,7 @@ export function buildRefinePromptPayload(
       ? { sectionTitle: p.original.sectionTitle }
       : {}),
     prompt: p.proposed.prompt,
+    ...(p.proposed.dhivehiText ? { dhivehiText: p.proposed.dhivehiText } : {}),
     workingSteps: p.proposed.workingSteps ?? [],
     answer: p.proposed.answer,
     marks: p.proposed.marks ?? 1,
@@ -1035,6 +1067,13 @@ export function buildRefinePromptPayload(
     existingVisual: summarizeVisualForPrompt(p.original.visual),
     originalVisualAvailable: Boolean(p.original.visual),
   }));
+
+  const dhivehiGuidance = hasDhivehiNumberContext(outcomes, [
+    ...currentProposal.map((p) => p.original),
+    ...currentProposal.map((p) => p.proposed),
+  ])
+    ? DHIVEHI_NUMBER_GUIDANCE
+    : '';
 
   const priorHistoryBlock =
     priorRefinements.length > 0
@@ -1057,6 +1096,7 @@ export function buildRefinePromptPayload(
     keepExistingVisuals
       ? 'Original visual preference: keep existing diagrams where possible.'
       : 'Original visual preference: fresh visuals or text-only allowed.',
+    dhivehiGuidance,
     priorHistoryBlock,
     '',
     'CURRENT AI PROPOSAL DRAFT:',
@@ -2765,6 +2805,58 @@ export interface SanitizeRemixedQuestionsOptions {
  *  - Strictly validates replacement visuals across all 29 `QuestionVisual`
  *    primitives, falling back cleanly to `undefined` if malformed
  */
+const LEAKED_DHIVEHI_NUMERAL_RE =
+  /(?:\s*:\s*|\s+)(?:(\d{1,3}(?:,\d{3}){1,2})|(\d{5,8}))(?=\b|[^0-9,])/;
+
+function resolveRemixedDhivehi(
+  rawItem: Record<string, unknown>,
+  rawPrompt: string,
+  original: QuestionItem,
+): { prompt: string; dhivehiText?: string } {
+  const dhivehiNumber = asBoundedInt(rawItem.dhivehiNumber, 0, 99_999_999);
+  if (dhivehiNumber !== undefined) {
+    return {
+      prompt: rawPrompt,
+      dhivehiText: numberToDhivehiWords(dhivehiNumber),
+    };
+  }
+
+  const rawDhivehiText = asCleanString(rawItem.dhivehiText, 300);
+
+  if (original.dhivehiText && /\bdhivehi\b/i.test(rawPrompt)) {
+    const match = rawPrompt.match(LEAKED_DHIVEHI_NUMERAL_RE);
+    if (match) {
+      const digitsStr = (match[1] ?? match[2] ?? '').replace(/,/g, '');
+      const parsed = Number.parseInt(digitsStr, 10);
+      if (
+        Number.isInteger(parsed) &&
+        parsed >= 10_000 &&
+        parsed <= 99_999_999
+      ) {
+        const cleanedPrompt = rawPrompt
+          .replace(LEAKED_DHIVEHI_NUMERAL_RE, '')
+          .replace(/\s{2,}/g, ' ')
+          .replace(/\s+([.?!,])/g, '$1')
+          .replace(/:\s*$/, '.')
+          .trim();
+        return {
+          prompt: cleanedPrompt || rawPrompt,
+          dhivehiText: numberToDhivehiWords(parsed),
+        };
+      }
+    }
+    return {
+      prompt: rawPrompt,
+      dhivehiText: rawDhivehiText ?? original.dhivehiText,
+    };
+  }
+
+  return {
+    prompt: rawPrompt,
+    ...(rawDhivehiText ? { dhivehiText: rawDhivehiText } : {}),
+  };
+}
+
 export function sanitizeRemixedQuestions(
   rawJson: unknown,
   targetQuestions: ReadonlyArray<{
@@ -2828,9 +2920,15 @@ export function sanitizeRemixedQuestions(
     const rawItem = findMatch(original.number, posIdx);
     if (!rawItem) return;
 
-    const prompt = asPromptString(rawItem.prompt);
+    const rawPrompt = asPromptString(rawItem.prompt);
     const answer = asCleanString(rawItem.answer, 600);
-    if (!prompt || !answer) return;
+    if (!rawPrompt || !answer) return;
+
+    const { prompt, dhivehiText } = resolveRemixedDhivehi(
+      rawItem,
+      rawPrompt,
+      original,
+    );
 
     const workingSteps = sanitizeWorkingSteps(rawItem.workingSteps);
     const marks = clampMarks(rawItem.marks, original.marks ?? 1);
@@ -2839,7 +2937,6 @@ export function sanitizeRemixedQuestions(
       rawItem.answerLines,
       original.answerLines,
     );
-    const dhivehiText = asCleanString(rawItem.dhivehiText, 300);
 
     let visualMode: VisualMode;
     let visual: QuestionVisual | undefined;
