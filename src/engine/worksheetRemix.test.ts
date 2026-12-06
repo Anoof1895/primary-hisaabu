@@ -25,6 +25,7 @@ import {
   sanitizeProposedVisual,
   sanitizeRemixedQuestions,
   shouldAutoKeepVisuals,
+  VISUAL_SCHEMA_DOCS,
 } from './worksheetRemix';
 
 function makeWorksheet(outcomeCode = 'MGP625'): GeneratedWorksheet {
@@ -215,11 +216,125 @@ describe('worksheetRemix engine', () => {
     expect(refinePayload.prompt).toContain('MGP625.c');
   });
 
-  it('strictly validates all 10 whitelisted visuals and safely rejects malformed or disallowed visuals to undefined', () => {
-    expect(ALLOWED_REMIX_VISUAL_TYPES).toHaveLength(10);
-
-    const validSamples: QuestionVisual[] = [
-      {
+  it('exhaustively validates 100% of all 29 QuestionVisual primitives and safely rejects malformed/out-of-bounds payloads to undefined', () => {
+    const validByType: Record<QuestionVisual['type'], QuestionVisual> = {
+      'place-value-chart': {
+        type: 'place-value-chart',
+        digits: [4, 7, 2, 0, 8],
+        highlightIndex: 1,
+        showLabels: true,
+        alt: 'Place value chart for 47,208',
+      },
+      'area-model': {
+        type: 'area-model',
+        topParts: [20, 4],
+        leftParts: [10, 3],
+        showPartialProducts: true,
+        alt: 'Area model',
+      },
+      'decimal-grid-100': {
+        type: 'decimal-grid-100',
+        shadedCount: 45,
+        gridType: 'hundredths',
+        alt: 'Hundredths grid showing 0.45',
+      },
+      'part-whole-bond': {
+        type: 'part-whole-bond',
+        whole: '360°',
+        leftPart: '215°',
+        rightPart: '145°',
+        missingSlot: 'right',
+        alt: 'Angle bond',
+      },
+      'venn-diagram': {
+        type: 'venn-diagram',
+        leftLabel: 'Multiples of 3',
+        rightLabel: 'Even numbers',
+        leftOnly: [3, 9],
+        intersection: [6, 12],
+        rightOnly: [2, 4, 8],
+        hideEntries: false,
+        alt: 'Venn diagram of multiples of 3 and even numbers',
+      },
+      'integer-counters': {
+        type: 'integer-counters',
+        groups: [
+          { positive: 5, negative: 3, label: 'Net +2' },
+          { positive: 1, negative: 4, label: 'Net -3' },
+        ],
+        showZeroPairs: true,
+        alt: 'Integer counters showing zero pairs',
+      },
+      'protractor-angle': {
+        type: 'protractor-angle',
+        degrees: 125,
+        startAngleDeg: 0,
+        showProtractor: true,
+        label: 'a',
+        vertexLabels: ['A', 'B', 'C'],
+        alt: 'Obtuse angle of 125 degrees on a protractor',
+      },
+      'number-line': {
+        type: 'number-line',
+        min: 0,
+        max: 10,
+        step: 1,
+        markers: [{ value: 4, label: 'A', hidden: true }],
+        jumps: [{ from: 0, to: 4, label: '+4' }],
+        alt: 'Number line',
+      },
+      'dot-array': {
+        type: 'dot-array',
+        shape: 'triangular',
+        terms: [1, 2, 3, 4],
+        style: 'dots',
+        hideLastLabel: true,
+        alt: 'Triangular number dot pattern',
+      },
+      'fraction-bar': {
+        type: 'fraction-bar',
+        bars: [{ denominator: 5, shaded: 3, label: 'A' }],
+        alt: 'Fraction bar',
+      },
+      'decimal-place-value': {
+        type: 'decimal-place-value',
+        variant: 'comparison-table',
+        columns: ['O', 't', 'h'],
+        rows: [
+          { label: 'A', values: [3, 4, 5] },
+          { label: 'B', values: [3, 5, 1] },
+        ],
+        decimalPointAfterIndex: 0,
+        alt: 'Decimal comparison table for 3.45 and 3.51',
+      },
+      'composite-grid': {
+        type: 'composite-grid',
+        variant: 'unit-grid',
+        gridCols: 6,
+        gridRows: 4,
+        shadedCells: [
+          [0, 0],
+          [1, 0],
+          [0, 1],
+        ],
+        halfCells: [[1, 1, 'tl']],
+        unitLabel: '1 square = 1 cm²',
+        alt: 'Composite shaded unit grid',
+      },
+      timeline: {
+        type: 'timeline',
+        points: [
+          { label: '08:15' },
+          { label: '09:00', hiddenInQuestion: false },
+          { label: '09:45', hiddenInQuestion: true },
+        ],
+        jumps: [
+          { fromIndex: 0, toIndex: 1, label: '+45 min' },
+          { fromIndex: 1, toIndex: 2, label: '+45 min' },
+        ],
+        alt: 'Ferry journey timeline',
+      },
+      'shape-geometry': {
         type: 'shape-geometry',
         shape: 'parallelogram',
         showParallelArrows: true,
@@ -231,53 +346,43 @@ describe('worksheetRemix engine', () => {
         ],
         alt: 'Parallelogram angles',
       },
-      {
-        type: 'fraction-model',
-        style: 'pizza',
-        denominator: 8,
-        shaded: 3,
-        alt: 'Three eighths pizza',
-      },
-      {
-        type: 'fraction-bar',
-        bars: [{ denominator: 5, shaded: 3, label: 'A' }],
-        alt: 'Fraction bar',
-      },
-      {
-        type: 'part-whole-bond',
-        whole: '360°',
-        leftPart: '215°',
-        rightPart: '145°',
-        missingSlot: 'right',
-        alt: 'Angle bond',
-      },
-      {
-        type: 'area-model',
-        topParts: [20, 4],
-        leftParts: [10, 3],
-        alt: 'Area model',
-      },
-      {
-        type: 'number-line',
-        min: 0,
-        max: 10,
-        step: 1,
-        markers: [{ value: 4, label: 'A', hidden: true }],
-        jumps: [{ from: 0, to: 4, label: '+4' }],
-        alt: 'Number line',
-      },
-      {
-        type: 'double-number-line',
-        variant: 'ratio',
-        topLabel: 'Tuna (kg)',
-        bottomLabel: 'MVR',
-        ticks: [
-          { topValue: '0', bottomValue: '0' },
-          { topValue: '2', bottomValue: '90', hideBottomInQuestion: true },
+      'compass-grid': {
+        type: 'compass-grid',
+        cols: 5,
+        rows: 5,
+        landmarks: [
+          { col: 1, row: 1, name: 'Jetty', marker: 'dot' },
+          { col: 4, row: 4, name: 'School', marker: 'star' },
         ],
-        alt: 'Ratio double number line',
+        highlightRoute: [
+          [1, 1],
+          [4, 1],
+          [4, 4],
+        ],
+        showQiblaArrowInAnswer: true,
+        alt: 'Island compass grid map',
       },
-      {
+      'isometric-cubes': {
+        type: 'isometric-cubes',
+        length: 4,
+        width: 3,
+        height: 2,
+        showDimensions: true,
+        unitLabel: 'cm',
+        alt: 'Isometric cube prism 4 by 3 by 2',
+      },
+      'cartesian-q1': {
+        type: 'cartesian-q1',
+        maxX: 6,
+        maxY: 6,
+        points: [
+          { x: 1, y: 2, label: 'A' },
+          { x: 5, y: 4, label: 'B', plotInAnswerOnly: true },
+        ],
+        connectPoints: true,
+        alt: 'First quadrant coordinate grid',
+      },
+      'bar-chart': {
         type: 'bar-chart',
         title: 'Books Read',
         yLabel: 'Books',
@@ -289,7 +394,109 @@ describe('worksheetRemix engine', () => {
         ],
         alt: 'Bar chart',
       },
-      {
+      'line-graph': {
+        type: 'line-graph',
+        title: 'Daily Temperature',
+        yLabel: '°C',
+        yMin: 25,
+        yMax: 35,
+        yStep: 2,
+        points: [
+          { label: 'Mon', value: 28 },
+          { label: 'Tue', value: 31 },
+          { label: 'Wed', value: 30 },
+        ],
+        blankPointsInQuestion: false,
+        alt: 'Line graph of island temperature',
+      },
+      'carroll-diagram': {
+        type: 'carroll-diagram',
+        title: 'Number Sorting',
+        rowHeaders: ['Even', 'Odd'],
+        colHeaders: ['Multiple of 5', 'Not multiple of 5'],
+        cells: [
+          [['10', '20'], ['4', '8']],
+          [['5', '15'], ['3', '7']],
+        ],
+        hideCellsInQuestion: false,
+        alt: 'Carroll diagram sorting numbers',
+      },
+      'likelihood-scale': {
+        type: 'likelihood-scale',
+        markers: [
+          { position: 0.25, label: 'A' },
+          { position: 0.75, label: 'B', hiddenInQuestion: true },
+        ],
+        alt: 'Likelihood scale from 0 to 1',
+      },
+      'fraction-model': {
+        type: 'fraction-model',
+        style: 'pizza',
+        denominator: 8,
+        shaded: 3,
+        alt: 'Three eighths pizza',
+      },
+      'mvr-money': {
+        type: 'mvr-money',
+        items: [
+          { kind: 'note', label: 'MVR 50', count: 2 },
+          { kind: 'coin', label: '50L', count: 3 },
+        ],
+        alt: 'MVR notes and coins',
+      },
+      'cartesian-4q': {
+        type: 'cartesian-4q',
+        maxX: 5,
+        maxY: 5,
+        points: [
+          { x: -3, y: 2, label: 'P' },
+          { x: 4, y: -2, label: 'Q', plotInAnswerOnly: true },
+        ],
+        connectPoints: true,
+        showQuadrantLabels: true,
+        alt: 'Four-quadrant coordinate plane',
+      },
+      'double-number-line': {
+        type: 'double-number-line',
+        variant: 'ratio',
+        topLabel: 'Tuna (kg)',
+        bottomLabel: 'MVR',
+        ticks: [
+          { topValue: '0', bottomValue: '0' },
+          { topValue: '2', bottomValue: '90', hideBottomInQuestion: true },
+        ],
+        alt: 'Ratio double number line',
+      },
+      'solid-net': {
+        type: 'solid-net',
+        solid: 'cube-cross',
+        faceLabels: ['A', 'B', 'C', 'D', 'E', 'F'],
+        showSolidNameInAnswer: true,
+        alt: 'Cross net of a cube',
+      },
+      'prism-3d': {
+        type: 'prism-3d',
+        shape: 'triangular-prism',
+        baseLabel: '12 cm',
+        heightLabel: '8 cm',
+        lengthLabel: '20 cm',
+        shadeBase: true,
+        showRightAngleMark: true,
+        answerVolumeLabel: '960 cm³',
+        alt: 'Triangular prism tank',
+      },
+      'displacement-cylinder': {
+        type: 'displacement-cylinder',
+        maxMl: 500,
+        stepMl: 100,
+        beforeMl: 200,
+        afterMl: 340,
+        objectKind: 'coral',
+        beforeLabel: 'Before',
+        afterLabel: 'After',
+        alt: 'Water displacement cylinder rising from 200 mL to 340 mL',
+      },
+      'pie-chart': {
         type: 'pie-chart',
         title: 'School Clubs',
         sectors: [
@@ -298,17 +505,15 @@ describe('worksheetRemix engine', () => {
         ],
         alt: 'Pie chart',
       },
-      {
-        type: 'mvr-money',
-        items: [
-          { kind: 'note', label: 'MVR 50', count: 2 },
-          { kind: 'coin', label: '50L', count: 3 },
-        ],
-        alt: 'MVR notes and coins',
-      },
-    ];
+    };
 
-    for (const sample of validSamples) {
+    const allTypes = Object.keys(validByType) as QuestionVisual['type'][];
+    expect(ALLOWED_REMIX_VISUAL_TYPES).toHaveLength(29);
+    expect(Object.keys(VISUAL_SCHEMA_DOCS)).toHaveLength(29);
+    expect(new Set(ALLOWED_REMIX_VISUAL_TYPES)).toEqual(new Set(allTypes));
+
+    // Every single QuestionVisual['type'] passes validation & strips unexpected props
+    for (const sample of Object.values(validByType)) {
       const sanitized = sanitizeProposedVisual({
         ...sample,
         unexpectedHackerProp: 'drop-me',
@@ -317,56 +522,262 @@ describe('worksheetRemix engine', () => {
       expect(sanitized).not.toHaveProperty('unexpectedHackerProp');
     }
 
-    // Disallowed or malformed visuals MUST return undefined cleanly
-    expect(
-      sanitizeProposedVisual({ type: 'prism-3d', shape: 'triangular-prism', alt: 'Disallowed' }),
-    ).toBeUndefined();
-    expect(
-      sanitizeProposedVisual({ type: 'shape-geometry', shape: 'octagon', alt: 'Bad shape' }),
-    ).toBeUndefined();
-    expect(
-      sanitizeProposedVisual({
-        type: 'fraction-model',
-        style: 'pizza',
-        denominator: 0,
-        shaded: 1,
-        alt: 'Zero den',
-      }),
-    ).toBeUndefined();
-    expect(
-      sanitizeProposedVisual({
-        type: 'number-line',
-        min: 10,
-        max: 5,
-        step: 1,
-        alt: 'Inverted',
-      }),
-    ).toBeUndefined();
-    expect(
-      sanitizeProposedVisual({
+    // Prototype keys & unknown types safely return undefined
+    expect(sanitizeProposedVisual({ type: 'toString', alt: 'bad' })).toBeUndefined();
+    expect(sanitizeProposedVisual({ type: 'constructor', alt: 'bad' })).toBeUndefined();
+    expect(sanitizeProposedVisual({ type: 'unknown-visual', alt: 'bad' })).toBeUndefined();
+
+    // Malformed / out-of-bounds payloads across newly supported & existing primitives MUST return undefined
+    const malformedSamples: unknown[] = [
+      // prism-3d: bad shape, negative dimension, zero dimension, NaN, missing dimensions
+      { type: 'prism-3d', shape: 'hexagonal-prism', baseLabel: '5 cm', alt: 'Bad shape' },
+      { type: 'prism-3d', shape: 'triangular-prism', alt: 'Missing all labels' },
+      { type: 'prism-3d', shape: 'triangular-prism', baseLabel: '-10 cm', heightLabel: '5 cm', alt: 'Negative base' },
+      { type: 'prism-3d', shape: 'rectangular-prism', baseLabel: '0 cm', lengthLabel: '8 cm', alt: 'Zero base' },
+      { type: 'prism-3d', shape: 'rectangular-prism', heightLabel: 'NaN cm', alt: 'NaN dim' },
+
+      // displacement-cylinder: afterMl <= beforeMl, beforeMl <= 0, afterMl > maxMl, bad step
+      { type: 'displacement-cylinder', maxMl: 500, stepMl: 100, beforeMl: 300, afterMl: 300, alt: 'Equal levels' },
+      { type: 'displacement-cylinder', maxMl: 500, stepMl: 100, beforeMl: 350, afterMl: 200, alt: 'Dropped level' },
+      { type: 'displacement-cylinder', maxMl: 500, stepMl: 100, beforeMl: 0, afterMl: 200, alt: 'Zero beforeMl' },
+      { type: 'displacement-cylinder', maxMl: 500, stepMl: 100, beforeMl: 200, afterMl: 550, alt: 'Overflow maxMl' },
+      { type: 'displacement-cylinder', maxMl: 500, stepMl: 1, beforeMl: 200, afterMl: 300, alt: 'Too many ticks' },
+      { type: 'displacement-cylinder', maxMl: 500, stepMl: 100, beforeMl: 200, afterMl: 300, objectKind: 'fish', alt: 'Bad object' },
+
+      // timeline: <2 points, out-of-bounds jump index, self-jump
+      { type: 'timeline', points: [{ label: '08:00' }], jumps: [], alt: 'Too few points' },
+      { type: 'timeline', points: [{ label: '08:00' }, { label: '09:00' }], jumps: [{ fromIndex: 0, toIndex: 2, label: '+1h' }], alt: 'Out of bounds jump' },
+      { type: 'timeline', points: [{ label: '08:00' }, { label: '09:00' }], jumps: [{ fromIndex: 1, toIndex: 1, label: '0' }], alt: 'Self jump' },
+
+      // protractor-angle: degrees out of 1..359, bad vertexLabels
+      { type: 'protractor-angle', degrees: 400, startAngleDeg: 0, alt: '400 deg' },
+      { type: 'protractor-angle', degrees: 0, startAngleDeg: 0, alt: '0 deg' },
+      { type: 'protractor-angle', degrees: 360, startAngleDeg: 0, alt: '360 deg' },
+      { type: 'protractor-angle', degrees: 60, startAngleDeg: 0, vertexLabels: ['A', 'B'], alt: 'Only 2 labels' },
+
+      // cartesian-q1 & cartesian-4q: points outside axis bounds
+      { type: 'cartesian-q1', maxX: 5, maxY: 5, points: [{ x: 6, y: 2, label: 'A' }], alt: 'Out of maxX' },
+      { type: 'cartesian-q1', maxX: 5, maxY: 5, points: [{ x: 2, y: -1, label: 'A' }], alt: 'Negative y in Q1' },
+      { type: 'cartesian-4q', maxX: 4, maxY: 4, points: [{ x: -5, y: 1, label: 'A' }], alt: 'Outside -maxX' },
+      { type: 'cartesian-4q', points: [{ x: 0, y: 6, label: 'A' }], alt: 'Outside default 5' },
+
+      // solid-net: invalid net union
+      { type: 'solid-net', solid: 'sphere', alt: 'Invalid net' },
+      { type: 'solid-net', solid: 'cube-cross', faceLabels: ['1', '2', '3', '4', '5', '6', '7'], alt: 'Too many faces' },
+
+      // isometric-cubes: outside 1..6 or non-integer
+      { type: 'isometric-cubes', length: 0, width: 2, height: 2, alt: 'Zero length' },
+      { type: 'isometric-cubes', length: 7, width: 2, height: 2, alt: 'Exceeds 6' },
+      { type: 'isometric-cubes', length: 2.5, width: 2, height: 2, alt: 'Float length' },
+
+      // composite-grid: out-of-bounds cell, bad corner, dimensioned without dimensions
+      { type: 'composite-grid', variant: 'unit-grid', gridCols: 4, gridRows: 4, shadedCells: [[4, 0]], alt: 'Cell out of col bounds' },
+      { type: 'composite-grid', variant: 'unit-grid', gridCols: 4, gridRows: 4, halfCells: [[0, 0, 'center']], alt: 'Bad half-cell corner' },
+      { type: 'composite-grid', variant: 'dimensioned', shape: 'l-shape', alt: 'Missing dimensions' },
+
+      // compass-grid: landmark out of 1..cols/rows
+      { type: 'compass-grid', cols: 4, rows: 4, landmarks: [{ col: 0, row: 2, name: 'Harbour' }], alt: 'Zero col' },
+      { type: 'compass-grid', cols: 4, rows: 4, landmarks: [{ col: 5, row: 2, name: 'Harbour' }], alt: 'Col > cols' },
+
+      // line-graph: yMin >= yMax, yStep <= 0, point out of bounds
+      { type: 'line-graph', title: 'Temp', yLabel: '°C', yMin: 30, yMax: 25, yStep: 1, points: [{ label: 'A', value: 27 }, { label: 'B', value: 28 }], alt: 'Inverted yMin/yMax' },
+      { type: 'line-graph', title: 'Temp', yLabel: '°C', yMin: 0, yMax: 20, yStep: 0, points: [{ label: 'A', value: 5 }, { label: 'B', value: 10 }], alt: 'Zero yStep' },
+      { type: 'line-graph', title: 'Temp', yLabel: '°C', yMin: 10, yMax: 20, yStep: 2, points: [{ label: 'A', value: 5 }, { label: 'B', value: 15 }], alt: 'Point below yMin' },
+
+      // venn-diagram: non-array region
+      { type: 'venn-diagram', leftLabel: 'A', rightLabel: 'B', leftOnly: '1,2', intersection: [], rightOnly: [], alt: 'Non-array leftOnly' },
+
+      // carroll-diagram: non-2x2 matrix
+      { type: 'carroll-diagram', rowHeaders: ['A', 'B'], colHeaders: ['C', 'D'], cells: [[['1']]], alt: 'Not 2x2' },
+      { type: 'carroll-diagram', rowHeaders: ['A', 'B'], colHeaders: ['C', 'D'], cells: [[[123], ['2']], [['3'], ['4']]], alt: 'Non-string entry' },
+
+      // likelihood-scale: position outside [0, 1]
+      { type: 'likelihood-scale', markers: [{ position: 1.5, label: 'A' }], alt: 'Position > 1' },
+      { type: 'likelihood-scale', markers: [{ position: -0.2, label: 'A' }], alt: 'Position < 0' },
+
+      // place-value-chart: digit > 9, highlightIndex out of bounds
+      { type: 'place-value-chart', digits: [1, 12, 3], alt: 'Digit > 9' },
+      { type: 'place-value-chart', digits: [1, 2, 3], highlightIndex: 3, alt: 'Highlight out of bounds' },
+
+      // decimal-grid-100: shadedCount exceeds gridType capacity
+      { type: 'decimal-grid-100', gridType: 'tenths', shadedCount: 11, alt: 'Tenths > 10' },
+      { type: 'decimal-grid-100', gridType: 'hundredths', shadedCount: 105, alt: 'Hundredths > 100' },
+
+      // decimal-place-value: row length mismatch, invalid decimalPointAfterIndex, counters > 9
+      { type: 'decimal-place-value', variant: 'comparison-table', columns: ['O', 't', 'h'], rows: [{ values: [1, 2] }], decimalPointAfterIndex: 0, alt: 'Short row' },
+      { type: 'decimal-place-value', variant: 'comparison-table', columns: ['O', 't', 'h'], rows: [{ values: [1, 2, 3] }], decimalPointAfterIndex: 2, alt: 'Bad dp index' },
+      { type: 'decimal-place-value', variant: 'counters', columns: ['1', '0.1'], rows: [{ values: [15, 2] }], decimalPointAfterIndex: 0, alt: 'Too many counters' },
+
+      // dot-array: term out of 1..10
+      { type: 'dot-array', shape: 'square', terms: [0, 2, 3], alt: 'Zero term' },
+      { type: 'dot-array', shape: 'triangular', terms: [12], alt: 'Term > 10' },
+
+      // integer-counters: empty groups or negative count
+      { type: 'integer-counters', groups: [], alt: 'Empty groups' },
+      { type: 'integer-counters', groups: [{ positive: -1, negative: 2 }], alt: 'Negative count' },
+
+      // Existing 10 primitives malformed checks
+      { type: 'shape-geometry', shape: 'octagon', alt: 'Bad shape' },
+      { type: 'fraction-model', style: 'pizza', denominator: 0, shaded: 1, alt: 'Zero den' },
+      { type: 'number-line', min: 10, max: 5, step: 1, alt: 'Inverted' },
+      {
         type: 'bar-chart',
         title: 'Bad',
         yLabel: 'Y',
         yMax: 100,
-        yStep: 1, // 100 ticks > 20 cap
+        yStep: 1,
         bars: [{ label: 'A', value: 10 }, { label: 'B', value: 20 }],
         alt: 'Too many ticks',
-      }),
-    ).toBeUndefined();
-    expect(
-      sanitizeProposedVisual({
-        type: 'pie-chart',
-        sectors: [{ label: 'OnlyOne', value: 10 }],
-        alt: 'Single sector',
-      }),
-    ).toBeUndefined();
-    expect(
-      sanitizeProposedVisual({
-        type: 'mvr-money',
-        items: [{ kind: 'note', label: 'MVR 10', count: 0 }],
-        alt: 'Zero count',
-      }),
-    ).toBeUndefined();
+      },
+      { type: 'pie-chart', sectors: [{ label: 'OnlyOne', value: 10 }], alt: 'Single sector' },
+      { type: 'mvr-money', items: [{ kind: 'note', label: 'MVR 10', count: 0 }], alt: 'Zero count' },
+    ];
+
+    for (const bad of malformedSamples) {
+      expect(sanitizeProposedVisual(bad)).toBeUndefined();
+    }
+  });
+
+  it('dynamically selects MPS602 visual schemas (prism-3d, timeline, double-number-line), serializes existing visuals, and includes strict anti-mismatch guardrail', () => {
+    const mps602 = makeWorksheet('MPS602');
+    const payload = buildRemixPromptPayload({
+      worksheet: mps602,
+      scope: { kind: 'worksheet' },
+      presetIds: ['maldives-stories'],
+      customInstruction: '',
+      keepExistingVisuals: true,
+    });
+
+    // MPS602 core worksheet automatically pulls prism-3d, timeline, double-number-line, pie-chart
+    expect(payload.selectedVisualTypes).toContain('prism-3d');
+    expect(payload.selectedVisualTypes).toContain('timeline');
+    expect(payload.selectedVisualTypes).toContain('double-number-line');
+    expect(payload.systemInstruction).toContain('"prism-3d":');
+    expect(payload.systemInstruction).toContain('"timeline":');
+    expect(payload.systemInstruction).toContain('"double-number-line":');
+
+    // Keeps prompt compact (~6-10 schemas instead of dumping all 29)
+    expect(payload.selectedVisualTypes.length).toBeGreaterThanOrEqual(4);
+    expect(payload.selectedVisualTypes.length).toBeLessThanOrEqual(10);
+    expect(payload.systemInstruction).not.toContain('"carroll-diagram":');
+    expect(payload.systemInstruction).not.toContain('"isometric-cubes":');
+
+    // Serializes exact existing visuals into the input prompt JSON
+    expect(payload.prompt).toContain('"existingVisual"');
+    expect(payload.prompt).toContain('"type": "prism-3d"');
+    expect(payload.prompt).toContain('"type": "timeline"');
+    expect(payload.prompt).toContain('"type": "double-number-line"');
+
+    // Strict Anti-Mismatch Guardrail in systemInstruction
+    expect(payload.systemInstruction).toMatch(/STRICT ANTI-MISMATCH/i);
+    expect(payload.systemInstruction).toContain('MUST NOT use "visualMode": "keep"');
+    expect(payload.systemInstruction).toContain('"visualMode": "replace"');
+  });
+
+  it('automatically includes matching visual schemas from teacher custom prompt and follow-up keywords', () => {
+    const sheet = makeWorksheet('MGP625');
+
+    // Without keyword, MGP625 (quadrilateral angles) should NOT include displacement-cylinder
+    const basePayload = buildRemixPromptPayload({
+      worksheet: sheet,
+      scope: { kind: 'worksheet' },
+      presetIds: ['fresh-styles'],
+      customInstruction: '',
+      keepExistingVisuals: false,
+    });
+    expect(basePayload.selectedVisualTypes).not.toContain('displacement-cylinder');
+    expect(basePayload.systemInstruction).not.toContain('"displacement-cylinder":');
+
+    // With keyword "use a water displacement cylinder", displacement-cylinder schema is automatically injected!
+    const cylinderPayload = buildRemixPromptPayload({
+      worksheet: sheet,
+      scope: { kind: 'worksheet' },
+      presetIds: [],
+      customInstruction: 'use a water displacement cylinder',
+      keepExistingVisuals: false,
+    });
+    expect(cylinderPayload.selectedVisualTypes).toContain('displacement-cylinder');
+    expect(cylinderPayload.systemInstruction).toContain('"displacement-cylinder":');
+
+    // Test additional teacher keywords (pizza, venn, carroll, isometric cubes, line graph)
+    const multiKeywordPayload = buildRemixPromptPayload({
+      worksheet: sheet,
+      scope: { kind: 'single', questionIndex: 0 },
+      presetIds: [],
+      customInstruction: 'Compare with a pizza model, a venn diagram, a carroll diagram, and unit cubes.',
+      keepExistingVisuals: false,
+    });
+    expect(multiKeywordPayload.selectedVisualTypes).toContain('fraction-model');
+    expect(multiKeywordPayload.selectedVisualTypes).toContain('venn-diagram');
+    expect(multiKeywordPayload.selectedVisualTypes).toContain('carroll-diagram');
+    expect(multiKeywordPayload.selectedVisualTypes).toContain('isometric-cubes');
+
+    // Follow-up refinement prompt also dynamically picks up keywords & serializes existingVisual
+    const proposals = sanitizeRemixedQuestions(
+      {
+        questions: [
+          {
+            number: sheet.questions[0].number,
+            prompt: 'Remixed Q1',
+            workingSteps: ['360° − 250° = 110°'],
+            answer: '110°',
+            marks: 2,
+            visualMode: 'keep',
+          },
+        ],
+      },
+      [{ displayIndex: 0, question: sheet.questions[0] }],
+    );
+    const refinePayload = buildRefinePromptPayload({
+      worksheet: sheet,
+      scope: { kind: 'single', questionIndex: 0 },
+      presetIds: ['fresh-styles'],
+      originalCustomInstruction: '',
+      keepExistingVisuals: true,
+      currentProposal: proposals,
+      followUpInstruction: 'Switch Q1 to a protractor angle and include a solid net.',
+    });
+    expect(refinePayload.selectedVisualTypes).toContain('protractor-angle');
+    expect(refinePayload.selectedVisualTypes).toContain('solid-net');
+    expect(refinePayload.systemInstruction).toContain('"protractor-angle":');
+    expect(refinePayload.systemInstruction).toContain('"solid-net":');
+    expect(refinePayload.prompt).toContain('"existingVisual"');
+  });
+
+  it('accepts every real QuestionVisual emitted across all ready syllabus outcome generators without false rejections', () => {
+    const readyOutcomes = SYLLABUS_OUTCOMES.filter((o) => o.status === 'ready');
+    const seenTypes = new Set<QuestionVisual['type']>();
+
+    for (const outcome of readyOutcomes) {
+      for (const tier of ['support', 'core', 'challenge'] as const) {
+        const ws = generateWorksheet(
+          {
+            outcomeCode: outcome.code,
+            tier,
+            questionCount: 6,
+            seed: `MV-${outcome.code}`,
+            includeAnswerKey: true,
+            includeMpsReflection: false,
+            schoolName: 'FAEC',
+          },
+          outcome,
+        );
+        if (!ws) continue;
+        for (const q of ws.questions) {
+          if (!q.visual) continue;
+          seenTypes.add(q.visual.type);
+          const sanitized = sanitizeProposedVisual(q.visual);
+          expect(
+            sanitized,
+            `False rejection on ${outcome.code} (${tier}) visual type ${q.visual.type}: ${JSON.stringify(q.visual)}`,
+          ).toBeDefined();
+          expect(sanitized?.type).toBe(q.visual.type);
+        }
+      }
+    }
+
+    // Confirm broad coverage across real generator outputs
+    expect(seenTypes.size).toBeGreaterThanOrEqual(25);
   });
 
   it('sanitizes question fields, clamps marks (1–6), strips extra keys, preserves sectionTitle/sectionCode & keep visual', () => {
