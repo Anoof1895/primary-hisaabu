@@ -1,3 +1,4 @@
+import { RotateCcw, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { A4WorksheetPreview } from './components/A4WorksheetPreview';
 import { ComingSoonPreview } from './components/ComingSoonPreview';
@@ -11,6 +12,7 @@ import {
   type WorksheetBuilderMode,
 } from './components/StudioSidebar';
 import { TopActionBar } from './components/TopActionBar';
+import { WorksheetRemixModal } from './components/WorksheetRemixModal';
 import { MarkbookWorkspace } from './components/markbook/MarkbookWorkspace';
 import { PuzzlesWorkspace } from './components/puzzles/PuzzlesWorkspace';
 import { TeachWorkspace } from './components/teach/TeachWorkspace';
@@ -41,6 +43,11 @@ import {
   saveSidebarCollapsed,
 } from './engine/layoutPrefs';
 import type { ManipulativeId } from './engine/manipulativeRegistry';
+import {
+  fetchProxyStatus,
+  UNCONFIGURED_PROXY_STATUS,
+  type ProxyStatus,
+} from './engine/marksheetScanner';
 import { loadPaperOptions, savePaperOptions } from './engine/paperOptions';
 import {
   applyQuestionCustomizations,
@@ -59,8 +66,18 @@ import type {
   SyllabusOutcome,
   WorksheetConfig,
 } from './engine/types';
+import type {
+  RemixedQuestionProposal,
+  RemixScope,
+} from './engine/worksheetRemix';
 
 export { buildLiveLabUrl };
+
+interface AiRemixRevertState {
+  originalSwappedQuestions: Record<number, QuestionItem>;
+  originalEditedPrompts: Record<number, string>;
+  remixedSourceIndices: number[];
+}
 
 const INITIAL_OUTCOME_CODE = 'NAN404';
 
@@ -116,6 +133,28 @@ export function App() {
   const [savedBlueprints, setSavedBlueprints] = useState<ExamBlueprint[]>(() =>
     loadSavedBlueprints(),
   );
+  const [proxyStatus, setProxyStatus] = useState<ProxyStatus>(
+    UNCONFIGURED_PROXY_STATUS,
+  );
+  const [remixModalScope, setRemixModalScope] = useState<RemixScope | null>(
+    null,
+  );
+  const [aiRemixState, setAiRemixState] = useState<AiRemixRevertState | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!remixModalScope) return;
+    let cancelled = false;
+    void fetchProxyStatus().then((status) => {
+      if (!cancelled) {
+        setProxyStatus(status);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [remixModalScope]);
 
   useEffect(() => {
     savePaperOptions(paperOptions);
@@ -163,12 +202,14 @@ export function App() {
     setCustomTitle(null);
   }, [selectedOutcome.code, worksheetMode, examBlueprint.id]);
 
-  // Automatically clear per-question overrides/swaps/removals when outcome, blueprint, tier, count, or seed changes
+  // Automatically clear per-question overrides/swaps/removals & AI remix state when outcome, blueprint, tier, count, or seed changes
   useEffect(() => {
     setSwappedQuestions({});
     setSwapCounts({});
     setEditedPrompts({});
     setRemovedSourceIndices(new Set());
+    setAiRemixState(null);
+    setRemixModalScope(null);
   }, [
     selectedOutcome.code,
     worksheetMode,
@@ -285,7 +326,79 @@ export function App() {
       delete next[sourceIndex];
       return next;
     });
+    setAiRemixState((prev) => {
+      if (!prev) return null;
+      const remaining = prev.remixedSourceIndices.filter(
+        (idx) => idx !== sourceIndex,
+      );
+      return remaining.length > 0
+        ? { ...prev, remixedSourceIndices: remaining }
+        : null;
+    });
   };
+
+  const handleOpenAiRemix = (scope: RemixScope) => {
+    setRemixModalScope(scope);
+  };
+
+  const handleApplyAiRemix = (
+    selectedProposals: RemixedQuestionProposal[],
+  ) => {
+    if (selectedProposals.length === 0) {
+      setRemixModalScope(null);
+      return;
+    }
+
+    const appliedSourceIndices: number[] = [];
+    const nextSwapped: Record<number, QuestionItem> = { ...swappedQuestions };
+    const nextEdited: Record<number, string> = { ...editedPrompts };
+
+    for (const proposal of selectedProposals) {
+      const sourceIndex = displayedSourceIndices[proposal.displayIndex];
+      if (sourceIndex === undefined) continue;
+      nextSwapped[sourceIndex] = proposal.proposed;
+      delete nextEdited[sourceIndex];
+      appliedSourceIndices.push(sourceIndex);
+    }
+
+    if (appliedSourceIndices.length > 0) {
+      setAiRemixState((prev) => {
+        if (prev) {
+          const merged = new Set([
+            ...prev.remixedSourceIndices,
+            ...appliedSourceIndices,
+          ]);
+          return {
+            ...prev,
+            remixedSourceIndices: Array.from(merged),
+          };
+        }
+        return {
+          originalSwappedQuestions: { ...swappedQuestions },
+          originalEditedPrompts: { ...editedPrompts },
+          remixedSourceIndices: appliedSourceIndices,
+        };
+      });
+      setSwappedQuestions(nextSwapped);
+      setEditedPrompts(nextEdited);
+    }
+
+    setRemixModalScope(null);
+  };
+
+  const handleRevertAiRemix = () => {
+    if (!aiRemixState) return;
+    setSwappedQuestions(aiRemixState.originalSwappedQuestions);
+    setEditedPrompts(aiRemixState.originalEditedPrompts);
+    setAiRemixState(null);
+  };
+
+  const visibleRemixedCount = useMemo(() => {
+    if (!aiRemixState) return 0;
+    const remixedSet = new Set(aiRemixState.remixedSourceIndices);
+    return displayedSourceIndices.filter((srcIdx) => remixedSet.has(srcIdx))
+      .length;
+  }, [aiRemixState, displayedSourceIndices]);
 
   const handleEditQuestionPrompt = (displayIndex: number, prompt: string) => {
     const sourceIndex = displayedSourceIndices[displayIndex];
@@ -481,7 +594,7 @@ export function App() {
   };
 
   return (
-    <div className="studio-shell flex h-dvh w-full flex-col overflow-hidden bg-stage text-ink">
+    <div className="studio-shell app-viewport-shell flex w-full flex-col overflow-hidden bg-stage text-ink">
       <StudioModeHeader mode={studioMode} onModeChange={setStudioMode} />
 
       {studioMode === 'markbook' ? (
@@ -554,7 +667,7 @@ export function App() {
                 className="fixed inset-0 bg-ink/55 backdrop-blur-[1px]"
                 onClick={() => setMobileSidebarOpen(false)}
               />
-              <div className="relative z-10 h-full w-[300px] max-w-[85vw]">
+              <div className="safe-pb relative z-10 h-full w-[300px] max-w-[85vw] bg-surface-elevated">
                 <StudioSidebar
                   grade={grade}
                   onGradeChange={handleGradeChange}
@@ -598,24 +711,57 @@ export function App() {
               isExamBuilder={worksheetMode === 'exam'}
               examQuestionCount={examTotalQuestions}
               examTopicCount={examBlueprint.items.length}
+              onOpenAiRemix={() => handleOpenAiRemix({ kind: 'worksheet' })}
+              canAiRemix={effectiveWorksheet !== null}
             />
 
             <main className="print-stage flex-1 overflow-y-auto px-3 py-6 sm:px-6 lg:py-8">
               {effectiveWorksheet ? (
-                <A4WorksheetPreview
-                  worksheet={effectiveWorksheet}
-                  paperOptions={paperOptions}
-                  customTitle={effectiveTitle}
-                  onCustomTitleChange={setCustomTitle}
-                  onSchoolNameChange={handleSchoolNameChange}
-                  onTightenToFitOnePage={handleTightenToFitOnePage}
-                  onSwapQuestion={handleSwapQuestion}
-                  onEditQuestionPrompt={handleEditQuestionPrompt}
-                  onResetQuestionPrompt={handleResetQuestionPrompt}
-                  onRemoveQuestion={handleRemoveQuestion}
-                  canRemoveQuestion={effectiveWorksheet.questions.length > 1}
-                  editedQuestionIndices={editedQuestionIndices}
-                />
+                <>
+                  {visibleRemixedCount > 0 && (
+                    <div
+                      data-testid="ai-remix-revert-banner"
+                      className="no-print mx-auto mb-4 flex max-w-[794px] flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/30 bg-accent-soft px-3.5 py-2 text-[13px] text-ink shadow-xs"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="h-4 w-4 shrink-0 text-accent" />
+                        <span className="font-medium">
+                          AI Remixed ({visibleRemixedCount}{' '}
+                          {visibleRemixedCount === 1
+                            ? 'question'
+                            : 'questions'}
+                          ) — verify Page 2 answers before printing
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="revert-ai-remix-btn"
+                        onClick={handleRevertAiRemix}
+                        className="studio-transition inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border-strong bg-surface-elevated px-2.5 py-1 text-[12.5px] font-semibold text-ink hover:border-accent hover:text-accent"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>Revert to Original</span>
+                      </button>
+                    </div>
+                  )}
+                  <A4WorksheetPreview
+                    worksheet={effectiveWorksheet}
+                    paperOptions={paperOptions}
+                    customTitle={effectiveTitle}
+                    onCustomTitleChange={setCustomTitle}
+                    onSchoolNameChange={handleSchoolNameChange}
+                    onTightenToFitOnePage={handleTightenToFitOnePage}
+                    onSwapQuestion={handleSwapQuestion}
+                    onRemixQuestion={(index) =>
+                      handleOpenAiRemix({ kind: 'single', questionIndex: index })
+                    }
+                    onEditQuestionPrompt={handleEditQuestionPrompt}
+                    onResetQuestionPrompt={handleResetQuestionPrompt}
+                    onRemoveQuestion={handleRemoveQuestion}
+                    canRemoveQuestion={effectiveWorksheet.questions.length > 1}
+                    editedQuestionIndices={editedQuestionIndices}
+                  />
+                </>
               ) : worksheetMode === 'exam' ? (
                 <div className="mx-auto mt-10 max-w-[520px] rounded-xl border border-border-strong bg-surface-elevated p-6 text-center shadow-sm">
                   <h2 className="text-[17px] font-bold text-ink">
@@ -649,6 +795,16 @@ export function App() {
               )}
             </main>
           </div>
+
+          {remixModalScope && effectiveWorksheet && (
+            <WorksheetRemixModal
+              worksheet={effectiveWorksheet}
+              scope={remixModalScope}
+              proxyStatus={proxyStatus}
+              onApply={handleApplyAiRemix}
+              onCancel={() => setRemixModalScope(null)}
+            />
+          )}
         </div>
       )}
     </div>

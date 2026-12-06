@@ -7,6 +7,7 @@ import {
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -52,6 +53,9 @@ export interface TopActionBarProps {
   isExamBuilder?: boolean;
   examQuestionCount?: number;
   examTopicCount?: number;
+  /** Opens the AI Worksheet Remix modal for the active worksheet */
+  onOpenAiRemix?: () => void;
+  canAiRemix?: boolean;
 }
 
 const TIERS: readonly { id: DifficultyTier; label: string }[] = [
@@ -144,6 +148,8 @@ export function TopActionBar({
   isExamBuilder = false,
   examQuestionCount = 0,
   examTopicCount = 0,
+  onOpenAiRemix,
+  canAiRemix,
 }: TopActionBarProps) {
   const [optionsOpen, setOptionsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -220,7 +226,7 @@ export function TopActionBar({
 
   return (
     <header className="no-print border-b border-border bg-surface-elevated px-2.5 py-2 sm:px-3.5 lg:px-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-2 sm:gap-2 xl:flex-nowrap">
+      <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-2 sm:gap-1.5 2xl:gap-2 xl:flex-nowrap">
         {/* Mobile sidebar button (Row 1 on <640px, hidden on lg+) */}
         <button
           type="button"
@@ -258,7 +264,7 @@ export function TopActionBar({
         <div
           role="radiogroup"
           aria-label="Difficulty tier"
-          className="order-5 inline-flex shrink-0 rounded-lg border border-border bg-surface p-0.5 sm:order-1"
+          className="order-6 inline-flex shrink-0 rounded-lg border border-border bg-surface p-0.5 sm:order-1"
         >
           {TIERS.map((item) => {
             const active = tier === item.id;
@@ -285,13 +291,13 @@ export function TopActionBar({
         {isExamBuilder ? (
           <div
             data-testid="exam-toolbar-summary"
-            className="tabular-nums order-6 inline-flex shrink-0 items-center rounded-lg border border-border bg-surface px-2 py-1 text-[11.5px] font-semibold text-ink sm:order-2 sm:px-2.5 sm:text-[12.5px]"
+            className="tabular-nums order-7 inline-flex shrink-0 items-center rounded-lg border border-border bg-surface px-2 py-1 text-[11.5px] font-semibold text-ink sm:order-2 sm:px-2.5 sm:text-[12.5px]"
           >
             {examQuestionCount} {examQuestionCount === 1 ? 'Q' : 'Qs'} ·{' '}
             {examTopicCount} {examTopicCount === 1 ? 'Topic' : 'Topics'}
           </div>
         ) : (
-          <div className="order-6 flex shrink-0 items-center gap-1 sm:order-2">
+          <div className="order-7 flex shrink-0 items-center gap-1 sm:order-2">
             <span className="hidden text-[12.5px] font-medium text-ink-muted sm:inline">
               Qs
             </span>
@@ -324,7 +330,7 @@ export function TopActionBar({
         )}
 
         {/* Seed Input + Regenerate (compact icon-only on <640px, full seed + button on sm+) */}
-        <div className="order-7 inline-flex shrink-0 items-center overflow-hidden rounded-lg border border-border bg-surface-elevated focus-within:border-accent sm:order-3">
+        <div className="order-8 inline-flex shrink-0 items-center overflow-hidden rounded-lg border border-border bg-surface-elevated focus-within:border-accent sm:order-3">
           <label htmlFor="worksheet-seed-input" className="sr-only">
             Worksheet seed
           </label>
@@ -336,7 +342,7 @@ export function TopActionBar({
             maxLength={12}
             spellCheck={false}
             aria-label="Worksheet seed"
-            className="tabular-nums hidden w-[72px] bg-transparent px-2 py-1 text-[12.5px] font-semibold text-ink focus:outline-none sm:block"
+            className="tabular-nums hidden w-[68px] bg-transparent px-2 py-1 text-[12.5px] font-semibold text-ink focus:outline-none sm:block 2xl:w-[72px]"
           />
           <button
             type="button"
@@ -346,12 +352,12 @@ export function TopActionBar({
             className="studio-transition inline-flex items-center gap-1 bg-surface px-2 py-1.5 text-[12.5px] font-medium text-ink hover:bg-stage/70 sm:border-l sm:border-border sm:py-1"
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            <span className="hidden xl:inline">Regenerate</span>
+            <span className="hidden 2xl:inline">Regenerate</span>
           </button>
         </div>
 
         {/* Answer Key Switch (Row 2 on <640px) */}
-        <label className="order-8 inline-flex shrink-0 cursor-pointer items-center gap-1 text-[11.5px] font-medium text-ink select-none sm:order-4 sm:gap-1.5 sm:text-[12.5px] lg:border-l lg:border-border lg:pl-2.5">
+        <label className="order-9 inline-flex shrink-0 cursor-pointer items-center gap-1 text-[11.5px] font-medium text-ink select-none sm:order-4 sm:gap-1.5 sm:text-[12.5px] lg:border-l lg:border-border lg:pl-2">
           <button
             type="button"
             role="switch"
@@ -390,7 +396,10 @@ export function TopActionBar({
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-            <span>Sheet Options</span>
+            <span className="sm:hidden" aria-hidden="true">
+              Options
+            </span>
+            <span className="hidden sm:inline">Sheet Options</span>
             {activeCount > 0 && (
               <span
                 data-testid="sheet-options-badge"
@@ -417,7 +426,7 @@ export function TopActionBar({
               <div
                 role="dialog"
                 aria-label="Sheet Options"
-                className="fixed inset-x-3 top-16 z-50 max-h-[80vh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-auto sm:left-0 sm:mt-2 sm:max-h-[calc(100vh-112px)] sm:w-[312px] sm:shadow-lg lg:right-0 lg:left-auto"
+                className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-auto sm:left-0 sm:mt-2 sm:max-h-[calc(100dvh-112px)] sm:w-[312px] sm:pb-3.5 sm:shadow-lg lg:right-0 lg:left-auto"
               >
                   {/* Orientation Selector */}
                   <div>
@@ -763,13 +772,31 @@ export function TopActionBar({
             )}
         </div>
 
+        {/* AI Remix Trigger (Row 1 on <640px, beside Print CTA on desktop) */}
+        {onOpenAiRemix && (
+          <button
+            type="button"
+            onClick={onOpenAiRemix}
+            disabled={!(canAiRemix ?? canPrint)}
+            data-testid="ai-remix-toolbar-btn"
+            aria-label="AI Remix worksheet"
+            title="Remix worksheet questions with AI"
+            className="studio-transition order-3 inline-flex shrink-0 items-center gap-1 rounded-lg border border-accent/40 bg-accent-soft px-2 py-1.5 text-[12px] font-semibold text-accent whitespace-nowrap hover:border-accent hover:bg-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-45 sm:order-6 sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[12.5px] lg:ml-auto"
+          >
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <span>AI Remix</span>
+          </button>
+        )}
+
         {/* Single Primary CTA (Row 1 on <640px, pushed right on lg+) */}
         <button
           type="button"
           onClick={onPrint}
           disabled={!canPrint}
           aria-label="Print / Save PDF"
-          className="studio-transition order-3 inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-[12px] font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 sm:order-6 sm:px-3 sm:text-[12.5px] lg:ml-auto"
+          className={`studio-transition order-4 inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-[12px] font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 sm:order-7 sm:px-3 sm:text-[12.5px] ${
+            onOpenAiRemix ? '' : 'lg:ml-auto'
+          }`}
         >
           <Printer className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           <span className="whitespace-nowrap 2xl:hidden" aria-hidden="true">
@@ -781,7 +808,7 @@ export function TopActionBar({
         </button>
 
         {/* Mobile Row Break between Row 1 and Row 2 */}
-        <div className="order-4 h-0 basis-full sm:hidden" aria-hidden="true" />
+        <div className="order-5 h-0 basis-full sm:hidden" aria-hidden="true" />
       </div>
     </header>
   );

@@ -57,6 +57,7 @@ export function prepareStandaloneSvgMarkup(
   let height = 200;
 
   const viewBoxMatch = svg.match(/viewBox=["']([^"']+)["']/i);
+  let hasValidViewBox = false;
   if (viewBoxMatch) {
     const parts = viewBoxMatch[1]
       .trim()
@@ -71,15 +72,17 @@ export function prepareStandaloneSvgMarkup(
     ) {
       width = parts[2];
       height = parts[3];
+      hasValidViewBox = true;
     }
-  } else {
-    const wMatch = svg.match(/\bwidth=["'](\d+(?:\.\d+)?)["']/i);
-    const hMatch = svg.match(/\bheight=["'](\d+(?:\.\d+)?)["']/i);
+  }
+  if (!hasValidViewBox) {
+    const wMatch = svg.match(/\bwidth=["'](\d+(?:\.\d+)?)(?:px)?["']/i);
+    const hMatch = svg.match(/\bheight=["'](\d+(?:\.\d+)?)(?:px)?["']/i);
     if (wMatch) width = Number(wMatch[1]) || width;
     if (hMatch) height = Number(hMatch[1]) || height;
   }
 
-  // Normalize opening <svg ...> tag: explicit xmlns, numeric width/height, clean font family
+  // Normalize opening <svg ...> tag: explicit xmlns, viewBox, numeric width/height (required by Safari/WebKit), and clean font family
   svg = svg.replace(/<svg\b([^>]*)>/i, (_full, attrs: string) => {
     let cleaned = attrs
       .replace(/\sclass=["'][^"']*["']/gi, '')
@@ -92,6 +95,10 @@ export function prepareStandaloneSvgMarkup(
     }
     if (!/\bxmlns:xlink=/i.test(cleaned)) {
       cleaned += ' xmlns:xlink="http://www.w3.org/1999/xlink"';
+    }
+    if (!hasValidViewBox) {
+      cleaned = cleaned.replace(/\sviewBox=["'][^"']*["']/gi, '');
+      cleaned += ` viewBox="0 0 ${width} ${height}"`;
     }
     cleaned += ` width="${width}" height="${height}" style="font-family: 'IBM Plex Sans', 'Segoe UI', Arial, sans-serif;"`;
     return `<svg${cleaned}>`;
@@ -159,6 +166,8 @@ export async function rasterizeSvgElement(
   try {
     await waitForDocumentFonts();
     const img = await loadImage(svgDataUri);
+    // Ensure Safari/WebKit finishes decoding SVG bitmap before drawImage
+    await img.decode?.().catch(() => {});
     const canvas = document.createElement('canvas');
     canvas.width = canvasW;
     canvas.height = canvasH;

@@ -24,6 +24,8 @@ import type {
   MarkbookStudent,
 } from '../../engine/markbookTypes';
 import {
+  DEFAULT_SCANNER_MODEL,
+  getNextFallbackModel,
   prepareMarksheetImage,
   resolveActiveKeyPool,
   scanMarksheetViaProxy,
@@ -65,9 +67,18 @@ export function ScanReviewModal({
 }: ScanReviewModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
+  const lastFileRef = useRef<File | null>(null);
   const keyPool = useMemo(() => resolveActiveKeyPool(settings), [settings]);
   const isProxyActive = proxyStatus.configured && proxyStatus.keyCount > 0;
   const pasteShortcut = useMemo(() => getPasteShortcutLabel(), []);
+
+  const defaultModel =
+    settings.model?.trim() ||
+    proxyStatus.defaultModel?.trim() ||
+    DEFAULT_SCANNER_MODEL;
+  const [modelOverride, setModelOverride] = useState<string | null>(null);
+  const activeModel = modelOverride ?? defaultModel;
+  const nextFallbackModel = getNextFallbackModel(activeModel);
 
   const [phase, setPhase] = useState<'upload' | 'scanning' | 'review'>('upload');
   const [progress, setProgress] = useState<ScanProgressUpdate | null>(null);
@@ -81,6 +92,7 @@ export function ScanReviewModal({
   const [draftClass, setDraftClass] = useState<MarkbookClass | null>(null);
   const [scanMeta, setScanMeta] = useState<{
     modelUsed: string;
+    fallbackFrom?: string;
     keyIndexUsed: number;
   } | null>(null);
   const [focusCellRequest, setFocusCellRequest] = useState<{
@@ -109,8 +121,13 @@ export function ScanReviewModal({
   }, [draftClass]);
 
   const handleFileSelected = useCallback(
-    async (file: File | undefined) => {
+    async (file: File | undefined, overrideModel?: string) => {
       if (!file) return;
+      lastFileRef.current = file;
+      const modelForAttempt = overrideModel ?? activeModel;
+      if (overrideModel) {
+        setModelOverride(overrideModel);
+      }
       setErrorMsg(null);
       setClipboardTip(null);
 
@@ -135,14 +152,14 @@ export function ScanReviewModal({
           ? await scanMarksheetViaProxy({
               imageBase64: prepared.base64,
               mimeType: prepared.mimeType,
-              model: settings.model,
+              model: modelForAttempt,
               onProgress: setProgress,
             })
           : await scanMarksheetWithGemini({
               imageBase64: prepared.base64,
               mimeType: prepared.mimeType,
               apiKeys: keyPool.keys,
-              model: settings.model,
+              model: modelForAttempt,
               onProgress: setProgress,
             });
 
@@ -157,6 +174,7 @@ export function ScanReviewModal({
         });
         setScanMeta({
           modelUsed: scanned.modelUsed,
+          fallbackFrom: scanned.fallbackFrom,
           keyIndexUsed: scanned.keyIndexUsed,
         });
         setPhase('review');
@@ -169,7 +187,7 @@ export function ScanReviewModal({
         );
       }
     },
-    [isProxyActive, keyPool.keys, settings.model],
+    [activeModel, isProxyActive, keyPool.keys],
   );
 
   // Listen for Ctrl+V / Cmd+V image paste while modal is open (outside text inputs)
@@ -371,7 +389,7 @@ export function ScanReviewModal({
       role="dialog"
       aria-modal="true"
       aria-label="AI Photo-to-Excel Marksheet Scanner"
-      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-3 backdrop-blur-[1px]"
+      className="no-print safe-pb-modal fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-3 backdrop-blur-[1px]"
     >
       <div
         className={`flex flex-col overflow-hidden rounded-xl border border-border-strong bg-surface-elevated shadow-2xl ${
@@ -390,9 +408,19 @@ export function ScanReviewModal({
                 : 'Scan Paper Marksheet (AI)'}
             </h2>
             {scanMeta && phase === 'review' && (
-              <span className="hidden text-[12.5px] text-ink-muted sm:inline">
-                {scanMeta.modelUsed} · Key {scanMeta.keyIndexUsed + 1}
-              </span>
+              scanMeta.fallbackFrom ? (
+                <span
+                  data-testid="scan-fallback-pill"
+                  className="rounded-md border border-accent/30 bg-accent-soft px-2 py-0.5 text-[11.5px] font-medium text-accent"
+                >
+                  Generated with {scanMeta.modelUsed} ({scanMeta.fallbackFrom}{' '}
+                  busy)
+                </span>
+              ) : (
+                <span className="hidden text-[12.5px] text-ink-muted sm:inline">
+                  {scanMeta.modelUsed} · Key {scanMeta.keyIndexUsed + 1}
+                </span>
+              )
             )}
           </div>
 
@@ -443,7 +471,7 @@ export function ScanReviewModal({
                 Drop, paste ({pasteShortcut}), or click to choose a marksheet photo
               </p>
               <p className="mt-1 text-[13px] text-ink-muted">
-                Phone photos are automatically resized client-side before sending to Gemini ({settings.model}).
+                Phone photos are automatically resized client-side before sending to Gemini ({activeModel}).
               </p>
               <input
                 ref={fileInputRef}
@@ -505,10 +533,27 @@ export function ScanReviewModal({
             {errorMsg && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3.5 py-3 text-[13px] text-[#991b1b]"
+                className="flex flex-col gap-2 rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3.5 py-3 text-[13px] text-[#991b1b] sm:flex-row sm:items-center sm:justify-between"
               >
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{errorMsg}</span>
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+                {nextFallbackModel && lastFileRef.current && (
+                  <button
+                    type="button"
+                    data-testid="scan-retry-next-model-btn"
+                    onClick={() =>
+                      void handleFileSelected(
+                        lastFileRef.current ?? undefined,
+                        nextFallbackModel,
+                      )
+                    }
+                    className="studio-transition shrink-0 self-start rounded-md border border-[#991b1b]/30 bg-white px-2.5 py-1 text-[12px] font-semibold text-[#991b1b] hover:border-[#991b1b] hover:bg-[#fef2f2] sm:self-center"
+                  >
+                    Retry with {nextFallbackModel}
+                  </button>
+                )}
               </div>
             )}
 

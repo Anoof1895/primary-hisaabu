@@ -11,6 +11,38 @@ export const SCANNER_SETTINGS_STORAGE_KEY =
 
 export const DEFAULT_SCANNER_MODEL = 'gemini-4-hydrogen';
 
+export const MODEL_FALLBACK_CHAIN = [
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
+] as const;
+
+export function getModelFallbackChain(requestedModel: string): string[] {
+  const normalized = requestedModel.trim() || DEFAULT_SCANNER_MODEL;
+  const idx = MODEL_FALLBACK_CHAIN.indexOf(
+    normalized as (typeof MODEL_FALLBACK_CHAIN)[number],
+  );
+  if (idx >= 0) {
+    return MODEL_FALLBACK_CHAIN.slice(idx);
+  }
+  return [normalized];
+}
+
+export function getNextFallbackModel(currentModel: string): string | null {
+  const normalized = currentModel.trim() || DEFAULT_SCANNER_MODEL;
+  const idx = MODEL_FALLBACK_CHAIN.indexOf(
+    normalized as (typeof MODEL_FALLBACK_CHAIN)[number],
+  );
+  if (idx >= 0 && idx < MODEL_FALLBACK_CHAIN.length - 1) {
+    return MODEL_FALLBACK_CHAIN[idx + 1];
+  }
+  return null;
+}
+
+function isModelOverloadStatus(status: number): boolean {
+  return status === 500 || status === 502 || status === 503 || status === 504;
+}
+
 export const PRESET_SCANNER_MODELS = [
   'gemini-4-hydrogen',
   'gemini-3.8-flash',
@@ -64,6 +96,7 @@ export interface ScannedMarksheetDraft {
   tests: MarkbookTest[];
   students: MarkbookStudent[];
   modelUsed: string;
+  fallbackFrom?: string;
   keyIndexUsed: number;
 }
 
@@ -347,7 +380,7 @@ function normalizeRawScore(value: unknown): number | null {
 
 export function normalizeScannedMarksheet(
   rawJson: unknown,
-  meta: { modelUsed: string; keyIndexUsed: number },
+  meta: { modelUsed: string; fallbackFrom?: string; keyIndexUsed: number },
 ): ScannedMarksheetDraft {
   if (!rawJson || typeof rawJson !== 'object') {
     throw new Error('Gemini returned an empty or invalid marksheet response.');
@@ -459,6 +492,7 @@ export function normalizeScannedMarksheet(
     tests,
     students,
     modelUsed: meta.modelUsed,
+    ...(meta.fallbackFrom ? { fallbackFrom: meta.fallbackFrom } : {}),
     keyIndexUsed: meta.keyIndexUsed,
   };
 }
@@ -522,6 +556,8 @@ export async function scanMarksheetViaProxy(
   let data: {
     text?: string;
     modelUsed?: string;
+    usedModel?: string;
+    fallbackFrom?: string;
     keyIndexUsed?: number;
     error?: string;
   };
@@ -555,8 +591,18 @@ export async function scanMarksheetViaProxy(
     );
   }
 
+  const resolvedModel =
+    data.usedModel?.trim() || data.modelUsed?.trim() || model;
+  const fallbackFrom =
+    typeof data.fallbackFrom === 'string' &&
+    data.fallbackFrom.trim().length > 0 &&
+    data.fallbackFrom.trim() !== resolvedModel
+      ? data.fallbackFrom.trim()
+      : undefined;
+
   return normalizeScannedMarksheet(parsedJson, {
-    modelUsed: data.modelUsed?.trim() || model,
+    modelUsed: resolvedModel,
+    ...(fallbackFrom ? { fallbackFrom } : {}),
     keyIndexUsed:
       typeof data.keyIndexUsed === 'number' && Number.isInteger(data.keyIndexUsed)
         ? data.keyIndexUsed
@@ -589,8 +635,7 @@ export async function scanMarksheetWithGemini(
 
   const model = options.model?.trim() || DEFAULT_SCANNER_MODEL;
   const fetchImpl = options.fetchFn ?? globalThis.fetch;
-  const startIdx = roundRobinPointer % keys.length;
-  roundRobinPointer = (startIdx + 1) % keys.length;
+  const modelChain = getModelFallbackChain(model);
 
   const requestBody = JSON.stringify({
     contents: [
@@ -614,102 +659,132 @@ export async function scanMarksheetWithGemini(
   });
 
   const failoverErrors: string[] = [];
+  let sawOverload = false;
+  let sawQuotaOrAuth = false;
 
-  for (let attempt = 0; attempt < keys.length; attempt += 1) {
-    const keyIdx = (startIdx + attempt) % keys.length;
-    const apiKey = keys[keyIdx];
-    const keyNumber = keyIdx + 1;
+  for (let modelIdx = 0; modelIdx < modelChain.length; modelIdx += 1) {
+    const currentModel = modelChain[modelIdx];
+    const startIdx = roundRobinPointer % keys.length;
+    roundRobinPointer = (startIdx + 1) % keys.length;
 
-    options.onProgress?.({
-      phase: attempt === 0 ? 'scanning' : 'failover',
-      message:
-        attempt === 0
-          ? `Scanning marksheet with ${model} (Key ${keyNumber} of ${keys.length})...`
-          : `Retrying with Key ${keyNumber} of ${keys.length}...`,
-      attempt: attempt + 1,
-      totalKeys: keys.length,
-    });
+    for (let attempt = 0; attempt < keys.length; attempt += 1) {
+      const keyIdx = (startIdx + attempt) % keys.length;
+      const apiKey = keys[keyIdx];
+      const keyNumber = keyIdx + 1;
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-    let response: Response;
-    try {
-      response = await fetchImpl(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: requestBody,
+      options.onProgress?.({
+        phase: modelIdx === 0 && attempt === 0 ? 'scanning' : 'failover',
+        message:
+          modelIdx === 0 && attempt === 0
+            ? `Scanning marksheet with ${currentModel} (Key ${keyNumber} of ${keys.length})...`
+            : `Retrying with ${currentModel} (Key ${keyNumber} of ${keys.length})...`,
+        attempt: attempt + 1,
+        totalKeys: keys.length,
       });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Network error';
-      throw new Error(
-        `Could not reach Google Gemini API (${msg}). Check your internet connection and try again.`,
-      );
-    }
 
-    if (response.status === 429 || response.status === 403) {
-      failoverErrors.push(`Key ${keyNumber}: HTTP ${response.status}`);
-      roundRobinPointer = (keyIdx + 1) % keys.length;
-      if (attempt < keys.length - 1) {
-        options.onProgress?.({
-          phase: 'failover',
-          message: `Key ${keyNumber} returned HTTP ${response.status} - switching to next key...`,
-          attempt: attempt + 1,
-          totalKeys: keys.length,
-        });
-      }
-      continue;
-    }
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(currentModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-    if (!response.ok) {
-      let detail = `HTTP ${response.status}`;
+      let response: Response;
       try {
-        const errJson = (await response.json()) as {
-          error?: { message?: string };
-        };
-        if (errJson.error?.message) {
-          detail = `${detail}: ${errJson.error.message}`;
-        }
-      } catch {
-        // Ignore error body parse failures
+        response = await fetchImpl(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: requestBody,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Network error';
+        throw new Error(
+          `Could not reach Google Gemini API (${msg}). Check your internet connection and try again.`,
+        );
       }
-      throw new Error(`Gemini API request failed (${detail}).`);
+
+      if (response.status === 429 || response.status === 403) {
+        sawQuotaOrAuth = true;
+        failoverErrors.push(
+          `${currentModel} Key ${keyNumber}: HTTP ${response.status}`,
+        );
+        roundRobinPointer = (keyIdx + 1) % keys.length;
+        if (attempt < keys.length - 1) {
+          options.onProgress?.({
+            phase: 'failover',
+            message: `Key ${keyNumber} returned HTTP ${response.status} - switching to next key...`,
+            attempt: attempt + 1,
+            totalKeys: keys.length,
+          });
+        }
+        continue;
+      }
+
+      if (isModelOverloadStatus(response.status)) {
+        sawOverload = true;
+        failoverErrors.push(`${currentModel}: HTTP ${response.status}`);
+        if (modelIdx < modelChain.length - 1) {
+          options.onProgress?.({
+            phase: 'failover',
+            message: `${currentModel} is busy (HTTP ${response.status}) - switching to ${modelChain[modelIdx + 1]}...`,
+          });
+        }
+        break;
+      }
+
+      if (!response.ok) {
+        let detail = `HTTP ${response.status}`;
+        try {
+          const errJson = (await response.json()) as {
+            error?: { message?: string };
+          };
+          if (errJson.error?.message) {
+            detail = `${detail}: ${errJson.error.message}`;
+          }
+        } catch {
+          // Ignore error body parse failures
+        }
+        throw new Error(`Gemini API request failed (${detail}).`);
+      }
+
+      const payload = (await response.json()) as {
+        candidates?: Array<{
+          content?: {
+            parts?: Array<{ text?: string }>;
+          };
+        }>;
+      };
+
+      const rawText = payload.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text ?? '')
+        .join('')
+        .trim();
+
+      if (!rawText) {
+        throw new Error(
+          'Gemini returned an empty response. Try retaking a clearer, well-lit photo of the marksheet.',
+        );
+      }
+
+      let parsedJson: unknown;
+      try {
+        parsedJson = JSON.parse(stripCodeFences(rawText));
+      } catch {
+        throw new Error(
+          'Could not parse structured JSON from Gemini response. Try scanning again or switch models in Scanner Settings.',
+        );
+      }
+
+      return normalizeScannedMarksheet(parsedJson, {
+        modelUsed: currentModel,
+        ...(currentModel !== model ? { fallbackFrom: model } : {}),
+        keyIndexUsed: keyIdx,
+      });
     }
+  }
 
-    const payload = (await response.json()) as {
-      candidates?: Array<{
-        content?: {
-          parts?: Array<{ text?: string }>;
-        };
-      }>;
-    };
-
-    const rawText = payload.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text ?? '')
-      .join('')
-      .trim();
-
-    if (!rawText) {
-      throw new Error(
-        'Gemini returned an empty response. Try retaking a clearer, well-lit photo of the marksheet.',
-      );
-    }
-
-    let parsedJson: unknown;
-    try {
-      parsedJson = JSON.parse(stripCodeFences(rawText));
-    } catch {
-      throw new Error(
-        'Could not parse structured JSON from Gemini response. Try scanning again or switch models in Scanner Settings.',
-      );
-    }
-
-    return normalizeScannedMarksheet(parsedJson, {
-      modelUsed: model,
-      keyIndexUsed: keyIdx,
-    });
+  if (sawOverload && !sawQuotaOrAuth) {
+    throw new Error(
+      `Gemini models are temporarily busy (${failoverErrors.join(', ')}). Wait a moment and try again.`,
+    );
   }
 
   throw new Error(
-    `All ${keys.length} configured Gemini API ${keys.length === 1 ? 'key' : 'keys'} failed due to rate limits or access errors (${failoverErrors.join(', ')}). Wait a moment or add another key in Scanner Settings.`,
+    `All ${keys.length} configured Gemini API ${keys.length === 1 ? 'key' : 'keys'} failed due to rate limits or service demand (${failoverErrors.join(', ')}). Wait a moment or add another key in Scanner Settings.`,
   );
 }

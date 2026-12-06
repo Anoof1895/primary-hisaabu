@@ -132,19 +132,36 @@ export function ProtractorLab({ theme, outcomeCode }: ManipulativeLabProps) {
 
   const handlePointerDown = (e: React.PointerEvent<SVGGElement>) => {
     e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore pointer capture errors on synthetic or unsupported touch events
+    }
     setIsDragging(true);
     updateAngleFromPointer(e.clientX, e.clientY);
   };
 
-  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+  const handlePointerMove = (e: React.PointerEvent<SVGElement>) => {
     if (!isDragging) return;
+    e.preventDefault();
     updateAngleFromPointer(e.clientX, e.clientY);
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e?: React.PointerEvent<SVGElement>) => {
     if (isDragging) {
       setIsDragging(false);
+    }
+    if (e && typeof e.currentTarget.releasePointerCapture === 'function') {
+      try {
+        if (
+          typeof e.currentTarget.hasPointerCapture !== 'function' ||
+          e.currentTarget.hasPointerCapture(e.pointerId)
+        ) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore if pointer capture was already released
+      }
     }
   };
 
@@ -301,7 +318,7 @@ export function ProtractorLab({ theme, outcomeCode }: ManipulativeLabProps) {
           <svg
             ref={svgRef}
             viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-            className="h-full w-full block"
+            className="h-full w-full block touch-none"
             style={{ touchAction: 'none' }}
             role="img"
             aria-label={`Interactive ${scaleMode} degree virtual protractor showing ${angle} degrees`}
@@ -534,7 +551,12 @@ export function ProtractorLab({ theme, outcomeCode }: ManipulativeLabProps) {
             {/* Draggable Handle on Movable Ray */}
             <g
               onPointerDown={handlePointerDown}
-              style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              onLostPointerCapture={() => setIsDragging(false)}
+              className="touch-none"
+              style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
               data-testid="ray-drag-handle"
               role="slider"
               aria-label="Drag angle ray handle"

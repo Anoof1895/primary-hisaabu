@@ -106,12 +106,19 @@ export function FullscreenPresenter({
     onExit();
   }, [onExit]);
 
-  // Attempt native Fullscreen API (with Safari WebKit fallback) on mount
+  // Attempt native Fullscreen API (with Safari WebKit & iOS full-viewport overlay fallback) on mount
   useEffect(() => {
-    requestElementFullscreen(rootRef.current);
+    let enteredNative = false;
+    void requestElementFullscreen(rootRef.current).then((ok) => {
+      if (ok || getFullscreenElement()) {
+        enteredNative = true;
+      }
+    });
 
     const handleFullscreenChange = () => {
-      if (!getFullscreenElement()) {
+      if (getFullscreenElement()) {
+        enteredNative = true;
+      } else if (enteredNative) {
         onExit();
       }
     };
@@ -210,7 +217,8 @@ export function FullscreenPresenter({
       aria-label="Fullscreen classroom presenter"
       data-testid="fullscreen-presenter"
       onMouseMove={scheduleAutoHide}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#06111C] p-4 sm:p-6"
+      onPointerDown={scheduleAutoHide}
+      className="fullscreen-viewport-overlay fixed inset-0 z-50 flex h-dvh w-dvw flex-col items-center justify-center bg-[#06111C] p-4 sm:p-6"
     >
       {/* Full-Bleed 16:9 Scaled Stage */}
       <div className="h-full w-full">
@@ -268,7 +276,7 @@ export function FullscreenPresenter({
           isHoveringBarRef.current = false;
           scheduleAutoHide();
         }}
-        className={`studio-transition fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-white/15 bg-[#0F2437]/92 px-3 py-2 text-white shadow-2xl backdrop-blur-md ${
+        className={`studio-transition safe-bottom-floating-lg fixed left-1/2 z-50 flex max-w-[calc(100dvw-1.5rem)] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-2xl border border-white/15 bg-[#0F2437]/92 px-3 py-2 text-white shadow-2xl backdrop-blur-md ${
           controlsVisible
             ? 'translate-y-0 opacity-100'
             : 'pointer-events-none translate-y-3 opacity-0'

@@ -122,6 +122,7 @@ describe('api/scan-marksheet Vercel handler', () => {
     expect(JSON.parse(state.bodyText)).toEqual({
       text: '{"title":"Term 1","students":[]}',
       modelUsed: 'gemini-4-hydrogen',
+      usedModel: 'gemini-4-hydrogen',
       keyIndexUsed: 0,
       totalKeys: 1,
     });
@@ -160,6 +161,7 @@ describe('api/scan-marksheet Vercel handler', () => {
     expect(JSON.parse(state.bodyText)).toEqual({
       text: '{"title":"Streamed","students":[]}',
       modelUsed: 'gemini-4-hydrogen',
+      usedModel: 'gemini-4-hydrogen',
       keyIndexUsed: 0,
       totalKeys: 1,
     });

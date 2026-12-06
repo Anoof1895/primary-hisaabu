@@ -1,4 +1,4 @@
-import { Check, Pencil, RefreshCw, RotateCcw, X } from 'lucide-react';
+import { Check, Pencil, RefreshCw, RotateCcw, Sparkles, X } from 'lucide-react';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_PAPER_OPTIONS,
@@ -25,6 +25,7 @@ export interface StudentWorksheetPageProps {
   onSchoolNameChange?: (name: string) => void;
   onTightenToFitOnePage?: () => void;
   onSwapQuestion?: (index: number) => void;
+  onRemixQuestion?: (index: number) => void;
   onEditQuestionPrompt?: (index: number, prompt: string) => void;
   onResetQuestionPrompt?: (index: number) => void;
   onRemoveQuestion?: (index: number) => void;
@@ -126,6 +127,7 @@ export function StudentWorksheetPage({
   onSchoolNameChange,
   onTightenToFitOnePage,
   onSwapQuestion,
+  onRemixQuestion,
   onEditQuestionPrompt,
   onResetQuestionPrompt,
   onRemoveQuestion,
@@ -442,7 +444,10 @@ export function StudentWorksheetPage({
           const isEditing = editingIndex === index;
           const isEdited = editedQuestionIndices?.has(index) ?? false;
           const hasQuestionActions = Boolean(
-            onSwapQuestion || onEditQuestionPrompt || onRemoveQuestion,
+            onRemixQuestion ||
+              onSwapQuestion ||
+              onEditQuestionPrompt ||
+              onRemoveQuestion,
           );
 
           return (
@@ -450,12 +455,27 @@ export function StudentWorksheetPage({
               key={question.id}
               className={`question-card group relative flex min-w-0 flex-col justify-between border-t border-[#CCCCCC] ${styles.cardPt}`}
             >
-              {/* Screen-only subtle hover controls (Edit, Swap, Remove) */}
+              {/* Screen-only subtle hover controls (AI Remix, Edit, Swap, Remove) */}
               {hasQuestionActions && !isEditing && (
                 <div
                   style={{ fontFamily: 'var(--font-sans)' }}
                   className="no-print absolute top-1 right-0 z-10 flex items-center gap-0.5 rounded-md border border-border bg-white/95 p-0.5 opacity-0 shadow-xs transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
                 >
+                  {onRemixQuestion && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingIndex(null);
+                        onRemixQuestion(index);
+                      }}
+                      aria-label={`AI Remix question ${question.number}`}
+                      title="AI Remix this question"
+                      data-testid={`remix-question-btn-${index}`}
+                      className="studio-transition inline-flex h-6 w-6 items-center justify-center rounded text-accent hover:bg-accent-soft"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                    </button>
+                  )}
                   {onEditQuestionPrompt && (
                     <button
                       type="button"

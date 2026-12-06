@@ -500,9 +500,16 @@ export function ProjectorQuizWorkspace({
 
   useEffect(() => {
     if (!isFullscreen) return;
-    requestElementFullscreen(fsRootRef.current);
+    let enteredNative = false;
+    void requestElementFullscreen(fsRootRef.current).then((ok) => {
+      if (ok || getFullscreenElement()) {
+        enteredNative = true;
+      }
+    });
     const onFsChange = () => {
-      if (!getFullscreenElement()) {
+      if (getFullscreenElement()) {
+        enteredNative = true;
+      } else if (enteredNative) {
         setIsFullscreen(false);
       }
     };
@@ -771,7 +778,7 @@ export function ProjectorQuizWorkspace({
                 <div
                   role="dialog"
                   aria-label="Projector quiz options"
-                  className="fixed inset-x-3 top-16 z-50 max-h-[80vh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-[292px] sm:shadow-lg"
+                  className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-[292px] sm:pb-3.5 sm:shadow-lg"
                 >
                   <div className="space-y-3.5">
                     {/* Difficulty Tier */}
@@ -1161,7 +1168,7 @@ export function ProjectorQuizWorkspace({
       </main>
 
       {/* Bottom Classroom Control Dock: Countdown Timer + Sound + Round Navigator */}
-      <footer className="no-print border-t border-border bg-surface-elevated px-3 py-2 sm:px-4">
+      <footer className="no-print safe-pb-bar border-t border-border bg-surface-elevated px-3 pt-2 sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Left: Classroom Countdown Timer + Optional Web Audio Chimes (OFF Default) */}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -1379,7 +1386,8 @@ export function ProjectorQuizWorkspace({
           aria-label="Fullscreen projector quiz presenter"
           data-testid="projector-fullscreen-overlay"
           onMouseMove={scheduleFsAutoHide}
-          className="fixed inset-0 z-50 flex flex-col bg-[#06111C] p-3 sm:p-5"
+          onPointerDown={scheduleFsAutoHide}
+          className="fullscreen-viewport-overlay fixed inset-0 z-50 flex h-dvh w-dvw flex-col bg-[#06111C] p-3 sm:p-5"
         >
           {/* Optional Compact Live Team Scoreboard Bar in Fullscreen */}
           {teamMode !== 0 && (
@@ -1517,7 +1525,7 @@ export function ProjectorQuizWorkspace({
               isHoveringFsBarRef.current = false;
               scheduleFsAutoHide();
             }}
-            className={`studio-transition fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-white/15 bg-[#0F2437]/92 px-3 py-2 text-white shadow-2xl backdrop-blur-md ${
+            className={`studio-transition safe-bottom-floating fixed left-1/2 z-50 flex max-w-[calc(100dvw-1.5rem)] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-2xl border border-white/15 bg-[#0F2437]/92 px-3 py-2 text-white shadow-2xl backdrop-blur-md ${
               fsControlsVisible
                 ? 'translate-y-0 opacity-100'
                 : 'pointer-events-none translate-y-3 opacity-0'

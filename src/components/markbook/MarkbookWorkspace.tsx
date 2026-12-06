@@ -771,7 +771,7 @@ export function MarkbookWorkspace() {
         </div>
 
         {/* Main Editable Markbook Grid Stage */}
-        <main className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4 sm:py-4 lg:px-6 lg:py-5">
+        <main className="safe-pb-modal min-h-0 flex-1 overflow-y-auto px-3 pt-3 sm:px-4 sm:pt-4 lg:px-6 lg:pt-5">
           <div className="mx-auto max-w-[1440px]">
             <MarkbookGrid
               markbook={activeClass}

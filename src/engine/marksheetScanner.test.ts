@@ -187,7 +187,27 @@ describe('marksheetScanner', () => {
     expect(progressEvents).toContain('failover');
   });
 
-  it('returns a clear user-facing error when all configured keys return 429', async () => {
+  it('cascades across fallback models on 503 and returns a clear error when all keys & fallback models return 429', async () => {
+    const overloadUrls: string[] = [];
+    const overloadFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      overloadUrls.push(url);
+      if (url.includes('gemini-4-hydrogen')) {
+        return mockJsonResponse(503, { error: { message: 'Model overloaded' } });
+      }
+      return mockJsonResponse(200, VALID_GEMINI_PAYLOAD);
+    });
+
+    const cascaded = await scanMarksheetWithGemini({
+      imageBase64: 'IMG_DATA',
+      mimeType: 'image/jpeg',
+      apiKeys: ['KEY_1', 'KEY_2', 'KEY_3'],
+      fetchFn: overloadFetch as unknown as typeof fetch,
+    });
+    expect(overloadUrls).toHaveLength(2);
+    expect(cascaded.modelUsed).toBe('gemini-3.8-flash');
+    expect(cascaded.fallbackFrom).toBe('gemini-4-hydrogen');
+
     const fetchMock = vi.fn(async () =>
       mockJsonResponse(429, { error: { message: 'Resource exhausted' } }),
     );
@@ -201,7 +221,8 @@ describe('marksheetScanner', () => {
       }),
     ).rejects.toThrow(/All 3 configured Gemini API keys failed/i);
 
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    // 3 keys × 3 models in fallback chain (gemini-4-hydrogen -> gemini-3.8-flash -> gemini-3.5-flash-lite)
+    expect(fetchMock).toHaveBeenCalledTimes(9);
   });
 
   it('normalizes dash absences and automatically flags unflagged out-of-range scores', () => {

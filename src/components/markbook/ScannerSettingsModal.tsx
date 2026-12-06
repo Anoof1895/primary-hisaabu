@@ -53,7 +53,7 @@ export function ScannerSettingsModal({
       role="dialog"
       aria-modal="true"
       aria-label="Scanner Settings"
-      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-[1px]"
+      className="no-print safe-pb-modal fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-[1px]"
     >
       <div className="w-full max-w-[560px] rounded-xl border border-border-strong bg-surface-elevated shadow-xl">
         <div className="flex items-center justify-between border-b border-border px-5 py-3.5">

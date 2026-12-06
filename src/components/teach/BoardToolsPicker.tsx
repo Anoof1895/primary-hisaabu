@@ -46,7 +46,7 @@ export function BoardToolsPicker({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6"
+      className="safe-pb-modal fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Board Tools"
@@ -61,7 +61,7 @@ export function BoardToolsPicker({
 
       {/* Dialog Panel */}
       <div
-        className="relative z-10 flex max-h-[88vh] w-full max-w-[900px] flex-col overflow-hidden rounded-2xl border shadow-2xl"
+        className="relative z-10 flex max-h-[88dvh] w-full max-w-[900px] flex-col overflow-hidden rounded-2xl border shadow-2xl"
         style={{
           backgroundColor: tokens.canvasBg,
           borderColor: tokens.borderStrong,

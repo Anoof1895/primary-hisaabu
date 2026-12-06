@@ -273,7 +273,7 @@ export function TeachTopActionBar({
                   <div
                     role="dialog"
                     aria-label="Teach Options"
-                    className="fixed inset-x-3 top-16 z-50 max-h-[80vh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:left-0 sm:mt-2 sm:max-h-[calc(100vh-112px)] sm:w-[300px] sm:shadow-lg"
+                    className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:left-0 sm:mt-2 sm:max-h-[calc(100dvh-112px)] sm:w-[300px] sm:pb-3.5 sm:shadow-lg"
                   >
                     <div>
                       <p className="mb-1.5 text-[11px] font-semibold tracking-[0.04em] text-ink-muted uppercase">

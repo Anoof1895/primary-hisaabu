@@ -12,6 +12,7 @@ export interface A4WorksheetPreviewProps {
   onSchoolNameChange: (name: string) => void;
   onTightenToFitOnePage?: () => void;
   onSwapQuestion?: (index: number) => void;
+  onRemixQuestion?: (index: number) => void;
   onEditQuestionPrompt?: (index: number, prompt: string) => void;
   onResetQuestionPrompt?: (index: number) => void;
   onRemoveQuestion?: (index: number) => void;
@@ -32,6 +33,7 @@ export function A4WorksheetPreview({
   onSchoolNameChange,
   onTightenToFitOnePage,
   onSwapQuestion,
+  onRemixQuestion,
   onEditQuestionPrompt,
   onResetQuestionPrompt,
   onRemoveQuestion,
@@ -144,6 +146,7 @@ export function A4WorksheetPreview({
             onSchoolNameChange={onSchoolNameChange}
             onTightenToFitOnePage={onTightenToFitOnePage}
             onSwapQuestion={onSwapQuestion}
+            onRemixQuestion={onRemixQuestion}
             onEditQuestionPrompt={onEditQuestionPrompt}
             onResetQuestionPrompt={onResetQuestionPrompt}
             onRemoveQuestion={onRemoveQuestion}

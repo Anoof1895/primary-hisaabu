@@ -283,7 +283,7 @@ export function PuzzlesWorkspace({
             className="fixed inset-0 bg-ink/55 backdrop-blur-[1px]"
             onClick={() => setMobileSidebarOpen(false)}
           />
-          <div className="relative z-10 h-full w-[300px] max-w-[85vw]">
+          <div className="safe-pb relative z-10 h-full w-[300px] max-w-[85vw] bg-surface-elevated">
             <PuzzlesSidebar
               grade={grade}
               onGradeChange={handleGradeChange}

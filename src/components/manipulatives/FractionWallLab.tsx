@@ -113,13 +113,18 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
     event.preventDefault();
     isDraggingRef.current = true;
     if (typeof event.currentTarget.setPointerCapture === 'function') {
-      event.currentTarget.setPointerCapture(event.pointerId);
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore pointer capture errors on synthetic or unsupported touch events
+      }
     }
     updateGuideFromClientX(event.clientX);
   };
 
   const handleGuidePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!isDraggingRef.current) return;
+    event.preventDefault();
     updateGuideFromClientX(event.clientX);
   };
 
@@ -301,12 +306,16 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
                   onPointerMove={handleGuidePointerMove}
                   onPointerUp={handleGuidePointerUp}
                   onPointerCancel={handleGuidePointerUp}
+                  onLostPointerCapture={() => {
+                    isDraggingRef.current = false;
+                  }}
                   title="Drag to align equivalent fractions"
-                  className="pointer-events-auto absolute top-0 left-1/2 -translate-x-1/2 rounded-full px-2 py-0.5 text-[11px] font-extrabold tabular-nums leading-tight shadow cursor-ew-resize whitespace-nowrap"
+                  className="pointer-events-auto touch-none absolute top-0 left-1/2 -translate-x-1/2 rounded-full px-2 py-0.5 text-[11px] font-extrabold tabular-nums leading-tight shadow cursor-ew-resize whitespace-nowrap"
                   style={{
                     backgroundColor: tokens.highlightBg,
                     border: `2px solid ${tokens.highlightBorder}`,
                     color: tokens.highlightInk,
+                    touchAction: 'none',
                   }}
                 >
                   {formattedPct}

@@ -32,7 +32,7 @@ export function SlideFilmstrip({
     <nav
       aria-label="Lesson slide filmstrip"
       data-testid="slide-filmstrip"
-      className="no-print shrink-0 border-t border-border bg-surface-elevated px-3 py-2 sm:px-4 sm:py-2.5"
+      className="no-print safe-pb-bar shrink-0 border-t border-border bg-surface-elevated px-3 pt-2 sm:px-4 sm:pt-2.5"
     >
       <div
         role="tablist"

@@ -1,7 +1,7 @@
 /**
- * Shared, runtime-agnostic server-side Gemini Vision proxy for Primary Hisaabu.
+ * Shared, runtime-agnostic server-side Gemini Vision & Text/JSON proxy for Primary Hisaabu.
  *
- * Uses only Web-Standard APIs (fetch, URL, encodeURIComponent) so it runs
+ * Uses only Web-Standard APIs (fetch, URL, encodeURIComponent, TextEncoder) so it runs
  * identically in:
  *  - Vite dev middleware (vite.config.ts)
  *  - Cloudflare Pages Functions (functions/api/scan-marksheet.ts)
@@ -12,11 +12,22 @@
  */
 
 export const DEFAULT_PROXY_MODEL = 'gemini-4-hydrogen';
+export const MODEL_FALLBACK_CHAIN = [
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
+] as const;
 export const MAX_IMAGE_PAYLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_TEXT_PAYLOAD_BYTES = 256 * 1024; // 256 KB
 export const MAX_PROMPT_LENGTH = 20_000;
+export const MAX_TEXT_PROMPT_LENGTH = 180_000;
+export const MAX_SYSTEM_INSTRUCTION_LENGTH = 40_000;
+export const DEFAULT_TEXT_TEMPERATURE = 0.7;
 
 const GEMINI_MODEL_PATTERN = /^gemini-[a-z0-9][a-z0-9._-]{0,63}$/i;
 const IMAGE_MIME_PATTERN = /^image\/[a-z0-9.+-]+$/i;
+
+export type ProxyMode = 'vision' | 'text';
 
 export interface ProxyStatusResponse {
   configured: boolean;
@@ -25,6 +36,7 @@ export interface ProxyStatusResponse {
 }
 
 export interface ScanProxyRequestBody {
+  mode?: 'vision';
   imageBase64: string;
   mimeType: string;
   model?: string;
@@ -32,9 +44,24 @@ export interface ScanProxyRequestBody {
   responseSchema?: Record<string, unknown>;
 }
 
+export interface TextProxyRequestBody {
+  mode: 'text';
+  prompt: string;
+  systemInstruction?: string;
+  model?: string;
+  responseSchema?: Record<string, unknown>;
+  temperature?: number;
+}
+
+export type GeminiProxyRequestBody =
+  | ScanProxyRequestBody
+  | TextProxyRequestBody;
+
 export interface ScanProxySuccessResponse {
   text: string;
   modelUsed: string;
+  usedModel: string;
+  fallbackFrom?: string;
   keyIndexUsed: number;
   totalKeys: number;
 }
@@ -96,6 +123,28 @@ export function isValidGeminiModel(model: string): boolean {
 }
 
 /**
+ * Returns the ordered model fallback cascade starting at `requestedModel`.
+ * - `gemini-4-hydrogen` -> `['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']`
+ * - `gemini-3.8-flash`  -> `['gemini-3.8-flash', 'gemini-3.5-flash-lite']`
+ * - `gemini-3.5-flash-lite` -> `['gemini-3.5-flash-lite']`
+ * - Any other custom `gemini-*` model -> `[requestedModel]`
+ */
+export function getModelFallbackChain(requestedModel: string): string[] {
+  const normalized = requestedModel.trim();
+  const idx = MODEL_FALLBACK_CHAIN.indexOf(
+    normalized as (typeof MODEL_FALLBACK_CHAIN)[number],
+  );
+  if (idx >= 0) {
+    return MODEL_FALLBACK_CHAIN.slice(idx);
+  }
+  return [normalized];
+}
+
+function isModelOverloadStatus(status: number): boolean {
+  return status === 500 || status === 502 || status === 503 || status === 504;
+}
+
+/**
  * Estimates decoded byte size of a base64 string (or raw base64 payload).
  */
 export function estimateBase64Bytes(base64: string): number {
@@ -134,9 +183,16 @@ export function handleProxyGet(
   };
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /**
- * Handles `POST /api/scan-marksheet` vision scan with round-robin rotation
- * and automatic failover on HTTP 429 / 403 across all configured server keys.
+ * Handles `POST /api/scan-marksheet` in either:
+ *  - `mode: 'vision'` (default, 100% backwards-compatible with Markbook scans)
+ *  - `mode: 'text'` (JSON text generation for AI Worksheet Remix & Refine, max 256 KB)
+ * with round-robin rotation and automatic failover on HTTP 429 / 403 across all
+ * configured server keys.
  */
 export async function handleProxyPost(
   input: unknown,
@@ -157,208 +213,385 @@ export async function handleProxyPost(
     };
   }
 
-  if (!input || typeof input !== 'object') {
+  if (!isPlainObject(input)) {
     return {
       status: 400,
       body: { error: 'Invalid JSON request body.' },
     };
   }
 
-  const body = input as Partial<ScanProxyRequestBody>;
-
-  if (typeof body.imageBase64 !== 'string' || body.imageBase64.trim().length === 0) {
+  const rawMode = input.mode;
+  if (rawMode !== undefined && rawMode !== 'vision' && rawMode !== 'text') {
     return {
       status: 400,
-      body: { error: 'Missing required field: imageBase64.' },
+      body: { error: 'Invalid mode. Expected "vision" or "text".' },
     };
   }
 
-  const imageBase64 = body.imageBase64.trim();
-  if (
-    imageBase64.length > MAX_IMAGE_PAYLOAD_BYTES * 1.4 ||
-    estimateBase64Bytes(imageBase64) > MAX_IMAGE_PAYLOAD_BYTES
-  ) {
-    return {
-      status: 413,
-      body: {
-        error: 'Image payload exceeds the 10 MB limit. Resize the photo and try again.',
-      },
-    };
-  }
+  const mode: ProxyMode = rawMode === 'text' ? 'text' : 'vision';
 
-  const mimeType =
-    typeof body.mimeType === 'string' ? body.mimeType.trim() : '';
-  if (!IMAGE_MIME_PATTERN.test(mimeType)) {
-    return {
-      status: 400,
-      body: {
-        error: 'Invalid mimeType. Expected an image/* MIME type (e.g. image/jpeg).',
-      },
-    };
-  }
+  let model: string;
+  let upstreamBody: string;
 
-  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-  if (prompt.length === 0 || prompt.length > MAX_PROMPT_LENGTH) {
-    return {
-      status: 400,
-      body: { error: 'Missing or invalid prompt.' },
-    };
-  }
+  if (mode === 'text') {
+    const body = input as Partial<TextProxyRequestBody>;
 
-  const model =
-    typeof body.model === 'string' && body.model.trim().length > 0
-      ? body.model.trim()
-      : DEFAULT_PROXY_MODEL;
+    const measuredBytes =
+      typeof options.rawByteLength === 'number'
+        ? options.rawByteLength
+        : new TextEncoder().encode(JSON.stringify(input)).byteLength;
 
-  if (!isValidGeminiModel(model)) {
-    return {
-      status: 400,
-      body: {
-        error: 'Invalid model name. Model must match gemini-* format.',
-      },
-    };
-  }
-
-  if (keys.length === 0) {
-    return {
-      status: 503,
-      body: {
-        error:
-          'Gemini API proxy is not configured on the server. Set GEMINI_API_KEYS on the server or configure local keys in Scanner Settings.',
-      },
-    };
-  }
-
-  const generationConfig: Record<string, unknown> = {
-    temperature: 0.1,
-    responseMimeType: 'application/json',
-  };
-  if (body.responseSchema && typeof body.responseSchema === 'object') {
-    generationConfig.responseSchema = body.responseSchema;
-  }
-
-  const upstreamBody = JSON.stringify({
-    contents: [
-      {
-        parts: [
-          { text: prompt },
-          {
-            inline_data: {
-              mime_type: mimeType,
-              data: imageBase64,
-            },
-          },
-        ],
-      },
-    ],
-    generationConfig,
-  });
-
-  const fetchImpl = options.fetchFn ?? globalThis.fetch;
-  const startIdx = roundRobinPointer % keys.length;
-  roundRobinPointer = (startIdx + 1) % keys.length;
-
-  const failoverErrors: string[] = [];
-
-  for (let attempt = 0; attempt < keys.length; attempt += 1) {
-    const keyIdx = (startIdx + attempt) % keys.length;
-    const apiKey = keys[keyIdx];
-    const keyNumber = keyIdx + 1;
-
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-
-    let response: Response;
-    try {
-      response = await fetchImpl(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: upstreamBody,
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Network error';
+    if (measuredBytes > MAX_TEXT_PAYLOAD_BYTES) {
       return {
-        status: 502,
+        status: 413,
         body: {
-          error: maskSecretsInText(
-            `Could not reach Google Gemini API (${msg}). Check server connectivity and try again.`,
-            keys,
-          ),
+          error: 'Text request payload exceeds the 256 KB limit.',
         },
       };
     }
 
-    if (response.status === 429 || response.status === 403) {
-      failoverErrors.push(`Key ${keyNumber}: HTTP ${response.status}`);
-      roundRobinPointer = (keyIdx + 1) % keys.length;
-      continue;
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+    if (prompt.length === 0 || prompt.length > MAX_TEXT_PROMPT_LENGTH) {
+      return {
+        status: 400,
+        body: { error: 'Missing or invalid prompt.' },
+      };
     }
 
-    if (!response.ok) {
-      let detail = `HTTP ${response.status}`;
-      try {
-        const errJson = (await response.json()) as {
-          error?: { message?: string };
+    let systemInstruction: string | undefined;
+    if (body.systemInstruction !== undefined) {
+      if (typeof body.systemInstruction !== 'string') {
+        return {
+          status: 400,
+          body: { error: 'Invalid systemInstruction. Expected a string.' },
         };
-        if (errJson.error?.message) {
-          detail = `${detail}: ${errJson.error.message}`;
-        }
-      } catch {
-        // Ignore error body parse failures
       }
-      return {
-        status: response.status >= 400 && response.status < 600 ? response.status : 502,
-        body: {
-          error: maskSecretsInText(
-            `Gemini API request failed (${detail}).`,
-            keys,
-          ),
-        },
-      };
-    }
-
-    let payload: {
-      candidates?: Array<{
-        content?: {
-          parts?: Array<{ text?: string }>;
+      const trimmedSystem = body.systemInstruction.trim();
+      if (trimmedSystem.length > MAX_SYSTEM_INSTRUCTION_LENGTH) {
+        return {
+          status: 400,
+          body: { error: 'systemInstruction exceeds maximum allowed length.' },
         };
-      }>;
-    };
-    try {
-      payload = (await response.json()) as typeof payload;
-    } catch {
+      }
+      if (trimmedSystem.length > 0) {
+        systemInstruction = trimmedSystem;
+      }
+    }
+
+    let temperature = DEFAULT_TEXT_TEMPERATURE;
+    if (body.temperature !== undefined) {
+      if (
+        typeof body.temperature !== 'number' ||
+        !Number.isFinite(body.temperature) ||
+        body.temperature < 0 ||
+        body.temperature > 2
+      ) {
+        return {
+          status: 400,
+          body: {
+            error: 'Invalid temperature. Expected a number between 0 and 2.',
+          },
+        };
+      }
+      temperature = body.temperature;
+    }
+
+    if (
+      body.responseSchema !== undefined &&
+      !isPlainObject(body.responseSchema)
+    ) {
       return {
-        status: 502,
+        status: 400,
+        body: { error: 'Invalid responseSchema. Expected a JSON object.' },
+      };
+    }
+
+    model =
+      typeof body.model === 'string' && body.model.trim().length > 0
+        ? body.model.trim()
+        : DEFAULT_PROXY_MODEL;
+
+    if (!isValidGeminiModel(model)) {
+      return {
+        status: 400,
         body: {
-          error: 'Could not parse JSON response from Google Gemini API.',
+          error: 'Invalid model name. Model must match gemini-* format.',
         },
       };
     }
 
-    const rawText = payload.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text ?? '')
-      .join('')
-      .trim();
-
-    if (!rawText) {
+    if (keys.length === 0) {
       return {
-        status: 502,
+        status: 503,
         body: {
           error:
-            'Gemini returned an empty response. Try retaking a clearer, well-lit photo of the marksheet.',
+            'Gemini API proxy is not configured on the server. Set GEMINI_API_KEYS on the server or configure local keys in Scanner Settings.',
         },
       };
     }
 
+    const generationConfig: Record<string, unknown> = {
+      temperature,
+      responseMimeType: 'application/json',
+    };
+    if (body.responseSchema) {
+      generationConfig.responseSchema = body.responseSchema;
+    }
+
+    const upstreamPayload: Record<string, unknown> = {
+      contents: [
+        {
+          parts: [{ text: prompt }],
+        },
+      ],
+      generationConfig,
+    };
+
+    if (systemInstruction) {
+      upstreamPayload.systemInstruction = {
+        parts: [{ text: systemInstruction }],
+      };
+    }
+
+    upstreamBody = JSON.stringify(upstreamPayload);
+  } else {
+    const body = input as Partial<ScanProxyRequestBody>;
+
+    if (
+      typeof body.imageBase64 !== 'string' ||
+      body.imageBase64.trim().length === 0
+    ) {
+      return {
+        status: 400,
+        body: { error: 'Missing required field: imageBase64.' },
+      };
+    }
+
+    const imageBase64 = body.imageBase64.trim();
+    if (
+      imageBase64.length > MAX_IMAGE_PAYLOAD_BYTES * 1.4 ||
+      estimateBase64Bytes(imageBase64) > MAX_IMAGE_PAYLOAD_BYTES
+    ) {
+      return {
+        status: 413,
+        body: {
+          error:
+            'Image payload exceeds the 10 MB limit. Resize the photo and try again.',
+        },
+      };
+    }
+
+    const mimeType =
+      typeof body.mimeType === 'string' ? body.mimeType.trim() : '';
+    if (!IMAGE_MIME_PATTERN.test(mimeType)) {
+      return {
+        status: 400,
+        body: {
+          error:
+            'Invalid mimeType. Expected an image/* MIME type (e.g. image/jpeg).',
+        },
+      };
+    }
+
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+    if (prompt.length === 0 || prompt.length > MAX_PROMPT_LENGTH) {
+      return {
+        status: 400,
+        body: { error: 'Missing or invalid prompt.' },
+      };
+    }
+
+    model =
+      typeof body.model === 'string' && body.model.trim().length > 0
+        ? body.model.trim()
+        : DEFAULT_PROXY_MODEL;
+
+    if (!isValidGeminiModel(model)) {
+      return {
+        status: 400,
+        body: {
+          error: 'Invalid model name. Model must match gemini-* format.',
+        },
+      };
+    }
+
+    if (keys.length === 0) {
+      return {
+        status: 503,
+        body: {
+          error:
+            'Gemini API proxy is not configured on the server. Set GEMINI_API_KEYS on the server or configure local keys in Scanner Settings.',
+        },
+      };
+    }
+
+    const generationConfig: Record<string, unknown> = {
+      temperature: 0.1,
+      responseMimeType: 'application/json',
+    };
+    if (isPlainObject(body.responseSchema)) {
+      generationConfig.responseSchema = body.responseSchema;
+    }
+
+    upstreamBody = JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            {
+              inline_data: {
+                mime_type: mimeType,
+                data: imageBase64,
+              },
+            },
+          ],
+        },
+      ],
+      generationConfig,
+    });
+  }
+
+  const fetchImpl = options.fetchFn ?? globalThis.fetch;
+  const modelChain = getModelFallbackChain(model);
+  const failoverErrors: string[] = [];
+  let sawOverload = false;
+  let lastOverloadStatus = 503;
+  let sawQuotaOrAuth = false;
+
+  for (const currentModel of modelChain) {
+    const startIdx = roundRobinPointer % keys.length;
+    roundRobinPointer = (startIdx + 1) % keys.length;
+
+    for (let attempt = 0; attempt < keys.length; attempt += 1) {
+      const keyIdx = (startIdx + attempt) % keys.length;
+      const apiKey = keys[keyIdx];
+      const keyNumber = keyIdx + 1;
+
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(currentModel)}:generateContent`;
+
+      let response: Response;
+      try {
+        response = await fetchImpl(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: upstreamBody,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Network error';
+        return {
+          status: 502,
+          body: {
+            error: maskSecretsInText(
+              `Could not reach Google Gemini API (${msg}). Check server connectivity and try again.`,
+              keys,
+            ),
+          },
+        };
+      }
+
+      if (response.status === 429 || response.status === 403) {
+        sawQuotaOrAuth = true;
+        failoverErrors.push(
+          `${currentModel} Key ${keyNumber}: HTTP ${response.status}`,
+        );
+        roundRobinPointer = (keyIdx + 1) % keys.length;
+        continue;
+      }
+
+      if (isModelOverloadStatus(response.status)) {
+        sawOverload = true;
+        lastOverloadStatus = response.status;
+        failoverErrors.push(`${currentModel}: HTTP ${response.status}`);
+        // Model-wide outage / high demand: cascade immediately to next model without burning remaining keys
+        break;
+      }
+
+      if (!response.ok) {
+        let detail = `HTTP ${response.status}`;
+        try {
+          const errJson = (await response.json()) as {
+            error?: { message?: string };
+          };
+          if (errJson.error?.message) {
+            detail = `${detail}: ${errJson.error.message}`;
+          }
+        } catch {
+          // Ignore error body parse failures
+        }
+        return {
+          status:
+            response.status >= 400 && response.status < 600
+              ? response.status
+              : 502,
+          body: {
+            error: maskSecretsInText(
+              `Gemini API request failed (${detail}).`,
+              keys,
+            ),
+          },
+        };
+      }
+
+      let payload: {
+        candidates?: Array<{
+          content?: {
+            parts?: Array<{ text?: string }>;
+          };
+        }>;
+      };
+      try {
+        payload = (await response.json()) as typeof payload;
+      } catch {
+        return {
+          status: 502,
+          body: {
+            error: 'Could not parse JSON response from Google Gemini API.',
+          },
+        };
+      }
+
+      const rawText = payload.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text ?? '')
+        .join('')
+        .trim();
+
+      if (!rawText) {
+        return {
+          status: 502,
+          body: {
+            error:
+              mode === 'text'
+                ? 'Gemini returned an empty response. Try adjusting your remix instruction and trying again.'
+                : 'Gemini returned an empty response. Try retaking a clearer, well-lit photo of the marksheet.',
+          },
+        };
+      }
+
+      return {
+        status: 200,
+        body: {
+          text: rawText,
+          modelUsed: currentModel,
+          usedModel: currentModel,
+          ...(currentModel !== model ? { fallbackFrom: model } : {}),
+          keyIndexUsed: keyIdx,
+          totalKeys: keys.length,
+        },
+      };
+    }
+  }
+
+  if (sawOverload && !sawQuotaOrAuth) {
     return {
-      status: 200,
+      status: lastOverloadStatus,
       body: {
-        text: rawText,
-        modelUsed: model,
-        keyIndexUsed: keyIdx,
-        totalKeys: keys.length,
+        error: maskSecretsInText(
+          `Gemini models are temporarily busy (${failoverErrors.join(', ')}). Wait a moment and try again.`,
+          keys,
+        ),
       },
     };
   }
@@ -367,7 +600,7 @@ export async function handleProxyPost(
     status: 429,
     body: {
       error: maskSecretsInText(
-        `All ${keys.length} configured server Gemini API ${keys.length === 1 ? 'key' : 'keys'} failed due to rate limits or access errors (${failoverErrors.join(', ')}). Wait a moment and try again.`,
+        `All ${keys.length} configured server Gemini API ${keys.length === 1 ? 'key' : 'keys'} failed due to rate limits or service demand (${failoverErrors.join(', ')}). Wait a moment and try again.`,
         keys,
       ),
     },

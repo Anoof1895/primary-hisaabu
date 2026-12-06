@@ -380,7 +380,7 @@ export function PuzzlesTopActionBar({
                 role="listbox"
                 aria-label="Select puzzle type"
                 data-testid="puzzle-type-menu"
-                className="fixed inset-x-3 top-16 z-50 max-h-[78vh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-2 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:left-0 sm:mt-2 sm:w-[308px] sm:shadow-lg"
+                className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[78dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-2 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:left-0 sm:mt-2 sm:w-[308px] sm:pb-2 sm:shadow-lg"
               >
                 {PUZZLE_GROUPS.map((group, gIdx) => (
                   <div
@@ -508,7 +508,7 @@ export function PuzzlesTopActionBar({
               <div
                 role="dialog"
                 aria-label="Puzzle Options"
-                className="fixed inset-x-3 top-16 z-50 max-h-[80vh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:left-0 sm:mt-2 sm:max-h-[calc(100vh-112px)] sm:w-[308px] sm:shadow-lg"
+                className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:left-0 sm:mt-2 sm:max-h-[calc(100dvh-112px)] sm:w-[308px] sm:pb-3.5 sm:shadow-lg"
               >
                 {hasPuzzleOptions && (
                   <div className="mb-3 border-b border-border pb-3">

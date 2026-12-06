@@ -120,6 +120,49 @@
   background-color: rgba(14, 107, 168, 0.08);
 }
 
+/* Dynamic viewport height with 100vh fallback for iOS Safari collapsible address bar */
+.app-viewport-shell {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.fullscreen-viewport-overlay {
+  height: 100vh;
+  height: 100dvh;
+  width: 100vw;
+  width: 100dvw;
+}
+
+/* iPhone Home Indicator safe-area bottom spacing (0px on desktop browsers) */
+.safe-pb {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.safe-pb-bar {
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.safe-pb-modal {
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+.safe-bottom-floating {
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+.safe-bottom-floating-lg {
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Prevent iOS Safari auto-zoom on form controls on touch phones without affecting A4 print sheets */
+@media (max-width: 640px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not(.a4-sheet *),
+  textarea:not(.a4-sheet *),
+  select:not(.a4-sheet *) {
+    font-size: 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .studio-transition,
   *,
