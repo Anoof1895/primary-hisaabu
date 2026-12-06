@@ -171,6 +171,20 @@ export function toArabicIndic(input: number | string): string {
   return String(input).replace(/[0-9]/g, (digit) => ARABIC_INDIC_DIGITS[Number(digit)]);
 }
 
+const LRM = '\u200E';
+
+/**
+ * Formats a multi-number list of Arabic-Indic numerals with explicit Left-to-Right
+ * isolation (`\u200E`) after each numeral so plain-text renderers (PowerPoint, PDFs,
+ * clipboard) never flip the list order RTL or pull trailing punctuation to the left.
+ */
+export function formatArabicIndicList(
+  values: readonly (number | string)[],
+  separator = ', ',
+): string {
+  return values.map((v) => `${toArabicIndic(v)}${LRM}`).join(separator);
+}
+
 /**
  * Formats an amount in Maldivian Rufiyaa & Laari cleanly (e.g., `MVR 4.25`, `MVR 1,250.00`).
  */

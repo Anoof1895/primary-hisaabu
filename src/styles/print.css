@@ -158,7 +158,15 @@
 
   .question-card,
   .mps-reflection-box,
-  .answer-key-item {
+  .answer-key-item,
+  .puzzle-tile,
+  .riddle-card,
+  .kenken-card,
+  .crossnumber-card,
+  .loop-card,
+  .codebreaker-section,
+  .pyramid-card,
+  .balance-card {
     break-inside: avoid;
     page-break-inside: avoid;
   }
@@ -170,7 +178,8 @@
     page-break-inside: avoid;
   }
 
-  .answer-key-page {
+  .answer-key-page,
+  .puzzle-page-break {
     break-before: page;
     page-break-before: always;
   }

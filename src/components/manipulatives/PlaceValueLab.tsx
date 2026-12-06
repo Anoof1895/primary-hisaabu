@@ -370,19 +370,19 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
 
   return (
     <div
-      className="h-full w-full flex flex-col gap-3 select-none"
+      className="h-full w-full flex flex-col gap-2 select-none"
       style={{ color: tokens.ink }}
       data-testid="place-value-lab"
     >
       {/* Top Toolbar: Mode Switcher + Actions */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2"
+        className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl px-2.5 py-1.5"
         style={{
           backgroundColor: tokens.panelBg,
           border: `1.5px solid ${tokens.border}`,
         }}
       >
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Place value mode">
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Place value mode">
           {MODE_ORDER.map((modeId) => {
             const m = MODE_CONFIGS[modeId];
             const isActive = mode === modeId;
@@ -392,7 +392,7 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => handleModeChange(modeId)}
-                className="min-h-[40px] rounded-lg px-3 text-sm"
+                className="min-h-[34px] rounded-lg px-2.5 text-xs sm:text-sm"
                 style={getLabButtonStyle(theme, isActive ? 'active' : 'secondary')}
               >
                 {m.label}
@@ -401,11 +401,11 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={handleRandom}
-            className="min-h-[40px] rounded-lg px-3 text-sm"
+            className="min-h-[34px] rounded-lg px-2.5 text-xs sm:text-sm"
             style={getLabButtonStyle(theme, 'secondary')}
           >
             Random
@@ -413,7 +413,7 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
           <button
             type="button"
             onClick={handleClear}
-            className="min-h-[40px] rounded-lg px-3 text-sm"
+            className="min-h-[34px] rounded-lg px-2.5 text-xs sm:text-sm"
             style={getLabButtonStyle(theme, 'danger')}
           >
             Clear
@@ -421,7 +421,7 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
           <button
             type="button"
             onClick={revealAllCards}
-            className="min-h-[40px] rounded-lg px-3 text-sm"
+            className="min-h-[34px] rounded-lg px-2.5 text-xs sm:text-sm"
             style={getLabButtonStyle(theme, 'answer')}
           >
             Reveal All
@@ -429,7 +429,7 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
           <button
             type="button"
             onClick={hideAllCards}
-            className="min-h-[40px] rounded-lg px-3 text-sm"
+            className="min-h-[34px] rounded-lg px-2.5 text-xs sm:text-sm"
             style={getLabButtonStyle(theme, 'secondary')}
           >
             Hide All
@@ -439,7 +439,7 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
 
       {/* Place-Value Columns Board + ×10 / ÷10 Shift Bar */}
       <div
-        className="flex flex-col gap-2.5 rounded-xl p-3"
+        className="flex flex-col gap-2 rounded-xl p-2.5"
         style={{
           backgroundColor: tokens.panelAltBg,
           border: `1.5px solid ${tokens.border}`,
@@ -447,12 +447,12 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
       >
         {/* Shift Controls Row */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={handleMultiplyBy10}
               disabled={!canMultiplyBy10}
-              className="min-h-[42px] rounded-lg px-4 text-base font-extrabold tabular-nums disabled:opacity-40"
+              className="min-h-[34px] rounded-lg px-3.5 text-sm font-extrabold tabular-nums disabled:opacity-40"
               style={getLabButtonStyle(theme, 'primary')}
               title={
                 canMultiplyBy10
@@ -466,7 +466,7 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
               type="button"
               onClick={handleDivideBy10}
               disabled={!canDivideBy10}
-              className="min-h-[42px] rounded-lg px-4 text-base font-extrabold tabular-nums disabled:opacity-40"
+              className="min-h-[34px] rounded-lg px-3.5 text-sm font-extrabold tabular-nums disabled:opacity-40"
               style={getLabButtonStyle(theme, 'primary')}
               title={
                 canDivideBy10
@@ -522,14 +522,14 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
                     type="button"
                     aria-label={`Increase ${col.fullLabel}`}
                     onClick={() => stepDigit(idx, 1)}
-                    className="min-h-[40px] w-full rounded-lg text-lg font-extrabold leading-none"
+                    className="min-h-[32px] w-full rounded-lg text-base font-extrabold leading-none"
                     style={getLabButtonStyle(theme, 'secondary')}
                   >
                     +
                   </button>
 
                   <div
-                    className="w-full py-1.5 rounded-lg text-center text-3xl sm:text-4xl font-extrabold tabular-nums leading-none"
+                    className="w-full py-1 rounded-lg text-center text-2xl sm:text-3xl font-extrabold tabular-nums leading-none"
                     style={{
                       backgroundColor: tokens.panelBg,
                       border: `1.5px solid ${tokens.border}`,
@@ -545,7 +545,7 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
                     type="button"
                     aria-label={`Decrease ${col.fullLabel}`}
                     onClick={() => stepDigit(idx, -1)}
-                    className="min-h-[40px] w-full rounded-lg text-lg font-extrabold leading-none"
+                    className="min-h-[32px] w-full rounded-lg text-base font-extrabold leading-none"
                     style={getLabButtonStyle(theme, 'secondary')}
                   >
                     −
@@ -579,7 +579,7 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
           type="button"
           onClick={() => toggleReveal('standard')}
           aria-expanded={revealed.standard}
-          className="min-h-[76px] flex flex-col justify-between rounded-xl px-4 py-2.5 text-left transition-colors"
+          className="min-h-[60px] flex flex-col justify-between rounded-xl px-3.5 py-2 text-left transition-colors"
           style={{
             backgroundColor: revealed.standard ? tokens.answerBg : tokens.panelBg,
             border: `1.5px solid ${revealed.standard ? tokens.answerBorder : tokens.borderStrong}`,
@@ -612,7 +612,7 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
           type="button"
           onClick={() => toggleReveal('expanded')}
           aria-expanded={revealed.expanded}
-          className="min-h-[76px] flex flex-col justify-between rounded-xl px-4 py-2.5 text-left transition-colors"
+          className="min-h-[60px] flex flex-col justify-between rounded-xl px-3.5 py-2 text-left transition-colors"
           style={{
             backgroundColor: revealed.expanded ? tokens.answerBg : tokens.panelBg,
             border: `1.5px solid ${revealed.expanded ? tokens.answerBorder : tokens.borderStrong}`,
@@ -645,7 +645,7 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
           type="button"
           onClick={() => toggleReveal('english')}
           aria-expanded={revealed.english}
-          className="min-h-[76px] flex flex-col justify-between rounded-xl px-4 py-2.5 text-left transition-colors"
+          className="min-h-[60px] flex flex-col justify-between rounded-xl px-3.5 py-2 text-left transition-colors"
           style={{
             backgroundColor: revealed.english ? tokens.answerBg : tokens.panelBg,
             border: `1.5px solid ${revealed.english ? tokens.answerBorder : tokens.borderStrong}`,
@@ -678,7 +678,7 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
           type="button"
           onClick={() => toggleReveal('dhivehi')}
           aria-expanded={revealed.dhivehi}
-          className="min-h-[76px] flex flex-col justify-between rounded-xl px-4 py-2.5 text-left transition-colors"
+          className="min-h-[60px] flex flex-col justify-between rounded-xl px-3.5 py-2 text-left transition-colors"
           style={{
             backgroundColor: revealed.dhivehi ? tokens.answerBg : tokens.panelBg,
             border: `1.5px solid ${revealed.dhivehi ? tokens.answerBorder : tokens.borderStrong}`,

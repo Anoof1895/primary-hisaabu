@@ -77,6 +77,7 @@ export function DecimalPlaceValueSVG({
     return (
       <svg
         viewBox={`0 0 ${viewW} ${viewH}`}
+      preserveAspectRatio="xMidYMid meet"
         width="100%"
         className="block max-w-[320px]"
         role="img"
@@ -284,6 +285,7 @@ export function DecimalPlaceValueSVG({
   return (
     <svg
       viewBox={`0 0 ${viewW} ${viewH}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className="block max-w-[320px]"
       role="img"

@@ -312,11 +312,13 @@ export function ShapeGeometrySVG({
   return (
     <svg
       viewBox={`0 0 ${viewW} ${viewH}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className="block"
       style={{ maxWidth: `${Math.min(viewW, 300)}px` }}
       role="img"
       aria-label={visual.alt}
+      data-visual-type="shape-geometry"
       data-shape={visual.shape}
       data-mode={mode}
     >

@@ -6,7 +6,7 @@ import { FractionWallLab } from './FractionWallLab';
 
 describe('IntegerCountersLab', () => {
   it('mounts with the +4 + (−2) preset and live equation', () => {
-    render(<IntegerCountersLab theme={SLIDE_THEMES.light} />);
+    render(<IntegerCountersLab theme={SLIDE_THEMES['maldives-editorial']} />);
 
     expect(screen.getAllByTestId('pos-counter')).toHaveLength(4);
     expect(screen.getAllByTestId('neg-counter')).toHaveLength(2);
@@ -14,7 +14,7 @@ describe('IntegerCountersLab', () => {
   });
 
   it('supports adding +1 and −1 counters and clicking a counter to remove it', () => {
-    render(<IntegerCountersLab theme={SLIDE_THEMES.warm} />);
+    render(<IntegerCountersLab theme={SLIDE_THEMES['warm-studio']} />);
 
     fireEvent.click(screen.getByRole('button', { name: '+ Add (+1)' }));
     fireEvent.click(screen.getByRole('button', { name: '+ Add (−1)' }));
@@ -30,7 +30,7 @@ describe('IntegerCountersLab', () => {
   });
 
   it('pairs and cancels zero pairs leaving clean net counters', () => {
-    render(<IntegerCountersLab theme={SLIDE_THEMES.light} />);
+    render(<IntegerCountersLab theme={SLIDE_THEMES['maldives-editorial']} />);
 
     const pairBtn = screen.getByRole('button', { name: /Pair Zero Pairs/i });
     const cancelBtn = screen.getByRole('button', { name: /Cancel Zero Pairs/i });
@@ -51,7 +51,7 @@ describe('IntegerCountersLab', () => {
   });
 
   it('handles the +3 + (−3) preset and cancels to an empty 0 mat', () => {
-    render(<IntegerCountersLab theme={SLIDE_THEMES['dark-board']} />);
+    render(<IntegerCountersLab theme={SLIDE_THEMES['midnight-keynote']} />);
 
     fireEvent.click(screen.getByRole('button', { name: '+3 + (−3)' }));
     expect(screen.getAllByTestId('pos-counter')).toHaveLength(3);
@@ -67,7 +67,7 @@ describe('IntegerCountersLab', () => {
   });
 
   it('toggles Show / Hide Net Value on the equation bar', () => {
-    render(<IntegerCountersLab theme={SLIDE_THEMES.light} />);
+    render(<IntegerCountersLab theme={SLIDE_THEMES['maldives-editorial']} />);
 
     expect(screen.getByTestId('integer-equation')).toHaveTextContent('(+4) + (−2) = +2');
 
@@ -83,7 +83,7 @@ describe('FractionWallLab', () => {
   const EXPECTED_DENOMINATORS = [1, 2, 3, 4, 5, 6, 8, 10, 12] as const;
 
   it('renders all 9 NIE denominators with matching tile counts', () => {
-    render(<FractionWallLab theme={SLIDE_THEMES.light} />);
+    render(<FractionWallLab theme={SLIDE_THEMES['maldives-editorial']} />);
 
     for (const denom of EXPECTED_DENOMINATORS) {
       const row = screen.getByTestId(`fraction-row-${denom}`);
@@ -95,7 +95,7 @@ describe('FractionWallLab', () => {
   });
 
   it('toggles tile shading and updates live row totals and Clear Wall', () => {
-    render(<FractionWallLab theme={SLIDE_THEMES['dark-board']} />);
+    render(<FractionWallLab theme={SLIDE_THEMES['midnight-keynote']} />);
 
     const fourthsRow = screen.getByTestId('fraction-row-4');
     const fourthTiles = within(fourthsRow).getAllByRole('button');
@@ -119,7 +119,7 @@ describe('FractionWallLab', () => {
   });
 
   it('updates matching equivalents readout when equivalence guide moves', () => {
-    render(<FractionWallLab theme={SLIDE_THEMES.light} />);
+    render(<FractionWallLab theme={SLIDE_THEMES['maldives-editorial']} />);
 
     // Default guide starts at 50%
     expect(screen.getByTestId('equivalence-readout')).toHaveTextContent(
@@ -146,7 +146,7 @@ describe('FractionWallLab', () => {
   });
 
   it('switches tile label modes between Fractions, Decimals, and Hidden', () => {
-    render(<FractionWallLab theme={SLIDE_THEMES.warm} />);
+    render(<FractionWallLab theme={SLIDE_THEMES['warm-studio']} />);
 
     const halvesRow = screen.getByTestId('fraction-row-2');
     const firstHalf = within(halvesRow).getAllByRole('button')[0];

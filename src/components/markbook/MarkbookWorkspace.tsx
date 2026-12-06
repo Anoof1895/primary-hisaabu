@@ -8,6 +8,7 @@ import {
   Plus,
   Printer,
   Settings,
+  SlidersHorizontal,
   Trash2,
   Upload,
   UserPlus,
@@ -28,10 +29,13 @@ import {
   createBlankClass,
   createMarkbookId,
   createSample4BClass,
+  loadGradingBands,
   loadMarkbookStore,
+  saveGradingBands,
   saveMarkbookStore,
 } from '../../engine/markbookStorage';
 import type {
+  GradingBands,
   MarkbookClass,
   MarkbookGrade,
   MarkbookStore,
@@ -49,6 +53,7 @@ import {
 } from '../../engine/marksheetScanner';
 import { BlankWallRegisterSheet } from './BlankWallRegisterSheet';
 import { BulkPasteModal } from './BulkPasteModal';
+import { GradingBandsModal } from './GradingBandsModal';
 import { MarkbookGrid } from './MarkbookGrid';
 import { NewClassModal } from './NewClassModal';
 import { ScannerSettingsModal } from './ScannerSettingsModal';
@@ -59,6 +64,9 @@ export function MarkbookWorkspace() {
   const [scannerSettings, setScannerSettings] = useState<ScannerSettings>(() =>
     loadScannerSettings(),
   );
+  const [gradingBands, setGradingBands] = useState<GradingBands>(() =>
+    loadGradingBands(),
+  );
   const [proxyStatus, setProxyStatus] = useState<ProxyStatus>(
     UNCONFIGURED_PROXY_STATUS,
   );
@@ -66,6 +74,7 @@ export function MarkbookWorkspace() {
   const [showNewClassModal, setShowNewClassModal] = useState(false);
   const [showBulkPasteModal, setShowBulkPasteModal] = useState(false);
   const [showScannerSettings, setShowScannerSettings] = useState(false);
+  const [showGradingBandsModal, setShowGradingBandsModal] = useState(false);
   const [showScanReview, setShowScanReview] = useState(false);
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -86,6 +95,10 @@ export function MarkbookWorkspace() {
   useEffect(() => {
     saveScannerSettings(scannerSettings);
   }, [scannerSettings]);
+
+  useEffect(() => {
+    saveGradingBands(gradingBands);
+  }, [gradingBands]);
 
   useEffect(() => {
     let cancelled = false;
@@ -134,8 +147,8 @@ export function MarkbookWorkspace() {
   }, [store]);
 
   const summary = useMemo(
-    () => computeClassSummary(activeClass),
-    [activeClass],
+    () => computeClassSummary(activeClass, gradingBands),
+    [activeClass, gradingBands],
   );
 
   const keyPool = useMemo(
@@ -535,7 +548,7 @@ export function MarkbookWorkspace() {
                   aria-label="Class grade"
                   className="inline-flex shrink-0 rounded-lg border border-border bg-surface p-0.5"
                 >
-                  {([4, 5] as const).map((g) => (
+                  {([4, 5, 6] as const).map((g) => (
                     <button
                       key={g}
                       type="button"
@@ -570,7 +583,7 @@ export function MarkbookWorkspace() {
 
               <button
                 type="button"
-                onClick={() => downloadMarkbookExcel(activeClass)}
+                onClick={() => downloadMarkbookExcel(activeClass, gradingBands)}
                 className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 sm:text-[13px]"
               >
                 <FileSpreadsheet className="h-4 w-4 text-ready" />
@@ -623,7 +636,20 @@ export function MarkbookWorkspace() {
                       type="button"
                       role="menuitem"
                       onClick={() => {
-                        downloadMarkbookCsv(activeClass);
+                        setOverflowOpen(false);
+                        setShowGradingBandsModal(true);
+                      }}
+                      className="studio-transition flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-surface"
+                    >
+                      <SlidersHorizontal className="h-4 w-4 text-ink-muted" />
+                      <span>Grading Bands…</span>
+                    </button>
+                    <div className="my-1 border-t border-border" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        downloadMarkbookCsv(activeClass, gradingBands);
                         setOverflowOpen(false);
                       }}
                       className="studio-transition flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-surface"
@@ -721,11 +747,13 @@ export function MarkbookWorkspace() {
             <span>
               {activeClass.students.length} students · {activeClass.tests.length} tests
             </span>
-            <span className="hidden sm:inline">
-              Support: <strong className="font-semibold text-ink">{summary.tierCounts.Support}</strong> · Core:{' '}
-              <strong className="font-semibold text-ink">{summary.tierCounts.Core}</strong> · Challenge:{' '}
-              <strong className="font-semibold text-ink">{summary.tierCounts.Challenge}</strong>
-            </span>
+            {gradingBands.showTierColumn && (
+              <span className="hidden sm:inline">
+                Support: <strong className="font-semibold text-ink">{summary.tierCounts.Support}</strong> · Core:{' '}
+                <strong className="font-semibold text-ink">{summary.tierCounts.Core}</strong> · Challenge:{' '}
+                <strong className="font-semibold text-ink">{summary.tierCounts.Challenge}</strong>
+              </span>
+            )}
             {summary.flaggedCount > 0 && (
               <button
                 type="button"
@@ -757,6 +785,7 @@ export function MarkbookWorkspace() {
               onDeleteTest={handleDeleteTestColumn}
               onAddStudent={handleAddStudent}
               focusCellRequest={focusCellRequest}
+              showTierColumn={gradingBands.showTierColumn}
             />
           </div>
         </main>
@@ -778,6 +807,14 @@ export function MarkbookWorkspace() {
           existingCount={activeClass.students.length}
           onClose={() => setShowBulkPasteModal(false)}
           onApply={handleBulkPasteNames}
+        />
+      )}
+
+      {showGradingBandsModal && (
+        <GradingBandsModal
+          bands={gradingBands}
+          onSave={setGradingBands}
+          onClose={() => setShowGradingBandsModal(false)}
         />
       )}
 

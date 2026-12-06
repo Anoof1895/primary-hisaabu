@@ -12,6 +12,7 @@ import type {
   SyllabusOutcome,
   WorksheetConfig,
 } from '../types';
+import { objectIconFor } from '../visualVariety';
 
 /**
  * NAF417 (Grade 4 — Fractions and decimals (F), NIE p. 34):
@@ -159,6 +160,20 @@ function buildSupportContextClass(qNum: number, rng: Rng): BuiltQuestion {
       id: `naf417-q${qNum}`,
       number: qNum,
       prompt: `A Grade 4 class in ${island.display} has ${total} students. 1/${den} of the students belong to the swimming club. How many students are in the swimming club?`,
+      ...(total <= 24
+        ? {
+            visual: {
+              type: 'fraction-model' as const,
+              style: 'set-objects' as const,
+              denominator: den,
+              shaded: 1,
+              totalObjects: total,
+              objectIcon: 'star' as const,
+              label: `1/${den} of ${total}`,
+              alt: `Set of ${total} star icons with 1/${den} (${unitVal}) shaded and circled.`,
+            },
+          }
+        : {}),
       answerLines: 2,
       answer: `${unitVal} students`,
       workingSteps: [
@@ -174,7 +189,7 @@ function buildSupportContextProduce(qNum: number, rng: Rng): BuiltQuestion {
   const student = rng.pick(MALDIVIAN_STUDENTS);
   const prod = rng.pick(PRODUCE_ITEMS);
   const den = rng.pick([2, 3, 4, 5, 6] as const);
-  const unitVal = rng.int(3, 10);
+  const unitVal = rng.int(2, Math.max(2, Math.floor(24 / den)));
   const total = unitVal * den;
 
   return {
@@ -183,6 +198,20 @@ function buildSupportContextProduce(qNum: number, rng: Rng): BuiltQuestion {
       id: `naf417-q${qNum}`,
       number: qNum,
       prompt: `${student} counts ${total} ${prod.item} in a basket and shares 1/${den} of them with neighbours. How many ${prod.unit} did ${student} share?`,
+      ...(total <= 24
+        ? {
+            visual: {
+              type: 'fraction-model' as const,
+              style: 'set-objects' as const,
+              denominator: den,
+              shaded: 1,
+              totalObjects: total,
+              objectIcon: objectIconFor(prod.item, qNum),
+              label: `1/${den} of ${total}`,
+              alt: `Set of ${total} ${prod.item} icons with 1/${den} (${unitVal}) shaded and circled.`,
+            },
+          }
+        : {}),
       answerLines: 2,
       answer: `${unitVal} ${prod.unit}`,
       workingSteps: [
@@ -356,6 +385,20 @@ function buildCoreContextTunaBasket(qNum: number, rng: Rng): BuiltQuestion {
       id: `naf417-q${qNum}`,
       number: qNum,
       prompt: `A school fair in ${island.display} prepares ${total} ${prod.item}. By midday, ${num}/${den} of them have been distributed. How many ${prod.unit} were distributed?`,
+      ...(total <= 24
+        ? {
+            visual: {
+              type: 'fraction-model' as const,
+              style: 'set-objects' as const,
+              denominator: den,
+              shaded: num,
+              totalObjects: total,
+              objectIcon: objectIconFor(prod.item, qNum),
+              label: `${num}/${den} of ${total}`,
+              alt: `Set of ${total} ${prod.item} icons with ${num}/${den} (${part}) shaded and circled.`,
+            },
+          }
+        : {}),
       answerLines: 2,
       answer: `${part} ${prod.unit}`,
       workingSteps: [

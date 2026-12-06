@@ -226,6 +226,51 @@ describe('Wave 4 Grade 4 Shapes & Position Generators', () => {
         }
       }
     });
+
+    it('never spoils the shape name in Core identification prompts while naming the shape in answers', () => {
+      const outcome = getOutcome('MGS429');
+      const spoilerTerms = [
+        'square',
+        'rectangle',
+        'parallelogram',
+        'rhombus',
+        'trapezium',
+        'kite',
+        'equilateral',
+        'isosceles',
+        'scalene',
+        'right-angled',
+      ];
+
+      for (const seed of SEEDS) {
+        const cfg = makeConfig('MGS429', 'core', 10, seed);
+        const ws = mgs429Generator.generate(cfg, outcome, createRng(cfg.seed));
+
+        const visualQs = ws.questions.filter(
+          (q) => q.visual?.type === 'shape-geometry',
+        );
+        expect(visualQs.length).toBeGreaterThanOrEqual(2);
+
+        for (const q of visualQs) {
+          const lowerPrompt = q.prompt.toLowerCase();
+          for (const term of spoilerTerms) {
+            expect(
+              lowerPrompt,
+              `Core visual prompt "${q.prompt}" must not spoil "${term}"`,
+            ).not.toContain(term);
+          }
+          // Answer must identify the shape AND report the exact symmetry count
+          if (q.visual?.type === 'shape-geometry') {
+            const expectedCount =
+              SHAPE_SYMMETRY_COUNTS[
+                q.visual.shape as keyof typeof SHAPE_SYMMETRY_COUNTS
+              ];
+            expect(q.answer).toContain(String(expectedCount));
+            expect(q.answer).toContain(';');
+          }
+        }
+      }
+    });
   });
 
   describe('MGP430 — Measuring & Naming Angles (Up to 180°) and Turns', () => {

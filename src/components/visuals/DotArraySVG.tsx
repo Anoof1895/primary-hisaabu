@@ -95,6 +95,7 @@ export function DotArraySVG({ visual, mode = 'question' }: DotArraySVGProps) {
   return (
     <svg
       viewBox={`0 0 ${viewW} ${viewH}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className="block"
       style={{ maxWidth: `${Math.min(viewW, MAX_VIEW_W)}px` }}

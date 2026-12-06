@@ -80,7 +80,9 @@ export function ComingSoonPreview({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
           <p className="text-[13px] text-ink-muted">
-            Procedural engine scheduled for Wave 1 hydration.
+            {outcome.grade === 6
+              ? 'Grade 6 NIE syllabus hydrated — procedural generators coming in Steps 2 & 3.'
+              : 'Procedural generator coming soon.'}
           </p>
           <button
             type="button"

@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QuestionVisualRenderer } from '../components/visuals/QuestionVisualRenderer';
 import type { QuestionVisual } from './types';
@@ -35,6 +35,10 @@ export interface PptxRasterizer {
   rasterizeDhivehi(
     text: string,
     options: DhivehiRasterizeOptions,
+  ): Promise<RasterizedImage | null>;
+  rasterizeElement?(
+    element: ReactElement,
+    options?: VisualRasterizeOptions,
   ): Promise<RasterizedImage | null>;
 }
 
@@ -96,6 +100,18 @@ export function prepareStandaloneSvgMarkup(
   return { svgMarkup: svg, width, height };
 }
 
+async function waitForDocumentFonts(): Promise<void> {
+  if (typeof document === 'undefined' || !document.fonts) return;
+  try {
+    const ready = document.fonts.ready;
+    if (ready && typeof ready.then === 'function') {
+      await ready;
+    }
+  } catch {
+    // Proceed gracefully if FontFaceSet rejects in restricted environments
+  }
+}
+
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -107,26 +123,23 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 /**
- * Renders any QuestionVisual React SVG into a crisp 3x high-DPI PNG data URL
- * via an offscreen HTMLCanvasElement for 100% fidelity across PowerPoint & Google Slides.
+ * Renders any standalone React SVG element into a crisp 3x high-DPI PNG data URL
+ * via an offscreen HTMLCanvasElement for PowerPoint & Google Slides fidelity.
  */
-export async function rasterizeQuestionVisual(
-  visual: QuestionVisual,
-  mode: 'question' | 'answer',
+export async function rasterizeSvgElement(
+  element: ReactElement,
   options: VisualRasterizeOptions = {},
 ): Promise<RasterizedImage | null> {
   if (typeof document === 'undefined' || typeof Image === 'undefined') {
     return null;
   }
 
-  const rawMarkup = renderToStaticMarkup(
-    createElement(QuestionVisualRenderer, { visual, mode }),
-  );
+  const rawMarkup = renderToStaticMarkup(element);
   const prepared = prepareStandaloneSvgMarkup(rawMarkup);
   if (!prepared) return null;
 
   const requestedScale = options.scale ?? 3;
-  const maxDim = options.maxDimensionPx ?? 1800;
+  const maxDim = options.maxDimensionPx ?? 2100;
   const pad = options.paddingPx ?? 10;
   const bg = options.backgroundColor ?? '#FFFFFF';
 
@@ -144,6 +157,7 @@ export async function rasterizeQuestionVisual(
   const svgDataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(prepared.svgMarkup)}`;
 
   try {
+    await waitForDocumentFonts();
     const img = await loadImage(svgDataUri);
     const canvas = document.createElement('canvas');
     canvas.width = canvasW;
@@ -173,6 +187,21 @@ export async function rasterizeQuestionVisual(
   } catch {
     return null;
   }
+}
+
+/**
+ * Renders any QuestionVisual React SVG into a crisp 3x high-DPI PNG data URL
+ * via an offscreen HTMLCanvasElement for 100% fidelity across PowerPoint & Google Slides.
+ */
+export async function rasterizeQuestionVisual(
+  visual: QuestionVisual,
+  mode: 'question' | 'answer',
+  options: VisualRasterizeOptions = {},
+): Promise<RasterizedImage | null> {
+  return rasterizeSvgElement(
+    createElement(QuestionVisualRenderer, { visual, mode }),
+    options,
+  );
 }
 
 function wrapRtlLines(
@@ -226,6 +255,7 @@ export async function rasterizeDhivehiText(
   } catch {
     // Proceed gracefully with fallback font if FontFaceSet rejects
   }
+  await waitForDocumentFonts();
 
   const measureCanvas = document.createElement('canvas');
   const measureCtx = measureCanvas.getContext('2d');
@@ -302,4 +332,5 @@ export async function rasterizeDhivehiText(
 export const defaultBrowserRasterizer: PptxRasterizer = {
   rasterizeVisual: rasterizeQuestionVisual,
   rasterizeDhivehi: rasterizeDhivehiText,
+  rasterizeElement: rasterizeSvgElement,
 };

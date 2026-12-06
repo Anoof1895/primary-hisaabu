@@ -12,6 +12,7 @@ import {
 } from './components/StudioSidebar';
 import { TopActionBar } from './components/TopActionBar';
 import { MarkbookWorkspace } from './components/markbook/MarkbookWorkspace';
+import { PuzzlesWorkspace } from './components/puzzles/PuzzlesWorkspace';
 import { TeachWorkspace } from './components/teach/TeachWorkspace';
 import {
   filterOutcomes,
@@ -35,10 +36,15 @@ import {
   saveBlueprint,
 } from './engine/examBuilder';
 import { generateWorksheet } from './engine/generators/registry';
+import {
+  loadSidebarCollapsed,
+  saveSidebarCollapsed,
+} from './engine/layoutPrefs';
 import type { ManipulativeId } from './engine/manipulativeRegistry';
 import { loadPaperOptions, savePaperOptions } from './engine/paperOptions';
 import {
   applyQuestionCustomizations,
+  finalizeQuestionList,
   generateReplacementQuestion,
 } from './engine/questionCustomization';
 import { generateWorksheetSeed } from './engine/rng';
@@ -96,6 +102,11 @@ export function App() {
   const [editedPrompts, setEditedPrompts] = useState<Record<number, string>>(
     {},
   );
+  const [removedSourceIndices, setRemovedSourceIndices] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] =
+    useState<boolean>(() => loadSidebarCollapsed());
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
   const [worksheetMode, setWorksheetMode] =
     useState<WorksheetBuilderMode>('single');
@@ -109,6 +120,10 @@ export function App() {
   useEffect(() => {
     savePaperOptions(paperOptions);
   }, [paperOptions]);
+
+  useEffect(() => {
+    saveSidebarCollapsed(desktopSidebarCollapsed);
+  }, [desktopSidebarCollapsed]);
 
   const outcomeByCode = useMemo(() => {
     const map = new Map<string, SyllabusOutcome>();
@@ -148,11 +163,12 @@ export function App() {
     setCustomTitle(null);
   }, [selectedOutcome.code, worksheetMode, examBlueprint.id]);
 
-  // Automatically clear per-question overrides/swaps when outcome, blueprint, tier, count, or seed changes
+  // Automatically clear per-question overrides/swaps/removals when outcome, blueprint, tier, count, or seed changes
   useEffect(() => {
     setSwappedQuestions({});
     setSwapCounts({});
     setEditedPrompts({});
+    setRemovedSourceIndices(new Set());
   }, [
     selectedOutcome.code,
     worksheetMode,
@@ -194,7 +210,7 @@ export function App() {
     return generateWorksheet(worksheetConfig, selectedOutcome);
   }, [worksheetMode, examBlueprint, worksheetConfig, selectedOutcome]);
 
-  const effectiveWorksheet = useMemo(
+  const customizedWorksheet = useMemo(
     () =>
       generatedWorksheet
         ? applyQuestionCustomizations(
@@ -206,26 +222,48 @@ export function App() {
     [generatedWorksheet, swappedQuestions, editedPrompts],
   );
 
-  const editedQuestionIndices = useMemo(
-    () => new Set(Object.keys(editedPrompts).map(Number)),
-    [editedPrompts],
+  const finalized = useMemo(
+    () =>
+      customizedWorksheet
+        ? finalizeQuestionList(
+            customizedWorksheet,
+            removedSourceIndices,
+            paperOptions.startNumber,
+          )
+        : null,
+    [customizedWorksheet, removedSourceIndices, paperOptions.startNumber],
   );
+
+  const effectiveWorksheet = finalized?.worksheet ?? null;
+  const displayedSourceIndices = finalized?.sourceIndices ?? [];
+
+  const editedQuestionIndices = useMemo(() => {
+    const set = new Set<number>();
+    displayedSourceIndices.forEach((srcIdx, displayIdx) => {
+      if (srcIdx in editedPrompts) {
+        set.add(displayIdx);
+      }
+    });
+    return set;
+  }, [displayedSourceIndices, editedPrompts]);
 
   const effectiveTitle =
     customTitle !== null ? customTitle : (effectiveWorksheet?.title ?? '');
 
-  const handleSwapQuestion = (index: number) => {
-    if (!effectiveWorksheet) return;
-    const nextSwapCount = (swapCounts[index] ?? 0) + 1;
+  const handleSwapQuestion = (displayIndex: number) => {
+    if (!customizedWorksheet || !effectiveWorksheet) return;
+    const sourceIndex = displayedSourceIndices[displayIndex];
+    if (sourceIndex === undefined) return;
+    const nextSwapCount = (swapCounts[sourceIndex] ?? 0) + 1;
     const existingPrompts = new Set(
       effectiveWorksheet.questions.map((q) => q.prompt.trim().replace(/\s+/g, ' ')),
     );
     const replacement =
       worksheetMode === 'exam'
         ? generateMultiTopicReplacementQuestion(
-            effectiveWorksheet,
+            customizedWorksheet,
             worksheetConfig,
-            index,
+            sourceIndex,
             nextSwapCount,
             existingPrompts,
             SYLLABUS_OUTCOMES,
@@ -233,31 +271,46 @@ export function App() {
         : generateReplacementQuestion(
             worksheetConfig,
             selectedOutcome,
-            index,
+            sourceIndex,
             nextSwapCount,
             existingPrompts,
           );
     if (!replacement) return;
 
-    setSwappedQuestions((prev) => ({ ...prev, [index]: replacement }));
-    setSwapCounts((prev) => ({ ...prev, [index]: nextSwapCount }));
+    setSwappedQuestions((prev) => ({ ...prev, [sourceIndex]: replacement }));
+    setSwapCounts((prev) => ({ ...prev, [sourceIndex]: nextSwapCount }));
     setEditedPrompts((prev) => {
-      if (!(index in prev)) return prev;
+      if (!(sourceIndex in prev)) return prev;
       const next = { ...prev };
-      delete next[index];
+      delete next[sourceIndex];
       return next;
     });
   };
 
-  const handleEditQuestionPrompt = (index: number, prompt: string) => {
-    setEditedPrompts((prev) => ({ ...prev, [index]: prompt }));
+  const handleEditQuestionPrompt = (displayIndex: number, prompt: string) => {
+    const sourceIndex = displayedSourceIndices[displayIndex];
+    if (sourceIndex === undefined) return;
+    setEditedPrompts((prev) => ({ ...prev, [sourceIndex]: prompt }));
   };
 
-  const handleResetQuestionPrompt = (index: number) => {
+  const handleResetQuestionPrompt = (displayIndex: number) => {
+    const sourceIndex = displayedSourceIndices[displayIndex];
+    if (sourceIndex === undefined) return;
     setEditedPrompts((prev) => {
-      if (!(index in prev)) return prev;
+      if (!(sourceIndex in prev)) return prev;
       const next = { ...prev };
-      delete next[index];
+      delete next[sourceIndex];
+      return next;
+    });
+  };
+
+  const handleRemoveQuestion = (displayIndex: number) => {
+    if (!effectiveWorksheet || effectiveWorksheet.questions.length <= 1) return;
+    const sourceIndex = displayedSourceIndices[displayIndex];
+    if (sourceIndex === undefined) return;
+    setRemovedSourceIndices((prev) => {
+      const next = new Set(prev);
+      next.add(sourceIndex);
       return next;
     });
   };
@@ -433,6 +486,15 @@ export function App() {
 
       {studioMode === 'markbook' ? (
         <MarkbookWorkspace />
+      ) : studioMode === 'puzzles' ? (
+        <PuzzlesWorkspace
+          grade={grade}
+          onGradeChange={handleGradeChange}
+          fontFamily={paperOptions.fontFamily}
+          schoolName={paperOptions.schoolName}
+          sidebarCollapsed={desktopSidebarCollapsed}
+          onToggleSidebar={() => setDesktopSidebarCollapsed((v) => !v)}
+        />
       ) : studioMode === 'teach' ? (
         <TeachWorkspace
           grade={grade}
@@ -449,29 +511,36 @@ export function App() {
           onRegenerateSeed={() => setTeachSeed(generateWorksheetSeed())}
           schoolName={paperOptions.schoolName}
           initialLabId={initialLabId}
+          sidebarCollapsed={desktopSidebarCollapsed}
+          onToggleSidebar={() => setDesktopSidebarCollapsed((v) => !v)}
         />
       ) : (
         <div className="studio-shell flex min-h-0 flex-1 w-full overflow-hidden">
           {/* Desktop Left Sidebar */}
-          <div className="no-print hidden h-full w-[296px] shrink-0 lg:block">
-            <StudioSidebar
-              grade={grade}
-              onGradeChange={handleGradeChange}
-              strandId={strandId}
-              onStrandChange={setStrandId}
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              outcomes={filteredOutcomes}
-              selectedOutcomeCode={selectedOutcome.code}
-              onSelectOutcome={setSelectedOutcomeCode}
-              hideDesktopMasthead
-              worksheetMode={worksheetMode}
-              onWorksheetModeChange={setWorksheetMode}
-              examBlueprint={examBlueprint}
-              onToggleBlueprintOutcome={handleToggleBlueprintOutcome}
-              examPanel={examPanelNode}
-            />
-          </div>
+          {!desktopSidebarCollapsed && (
+            <div
+              data-testid="desktop-sidebar-panel"
+              className="no-print hidden h-full w-[296px] shrink-0 lg:block"
+            >
+              <StudioSidebar
+                grade={grade}
+                onGradeChange={handleGradeChange}
+                strandId={strandId}
+                onStrandChange={setStrandId}
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                outcomes={filteredOutcomes}
+                selectedOutcomeCode={selectedOutcome.code}
+                onSelectOutcome={setSelectedOutcomeCode}
+                hideDesktopMasthead
+                worksheetMode={worksheetMode}
+                onWorksheetModeChange={setWorksheetMode}
+                examBlueprint={examBlueprint}
+                onToggleBlueprintOutcome={handleToggleBlueprintOutcome}
+                examPanel={examPanelNode}
+              />
+            </div>
+          )}
 
           {/* Mobile Sidebar Drawer */}
           {mobileSidebarOpen && (
@@ -524,6 +593,8 @@ export function App() {
               canPrint={generatedWorksheet !== null}
               onPrint={() => window.print()}
               onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+              sidebarCollapsed={desktopSidebarCollapsed}
+              onToggleSidebar={() => setDesktopSidebarCollapsed((v) => !v)}
               isExamBuilder={worksheetMode === 'exam'}
               examQuestionCount={examTotalQuestions}
               examTopicCount={examBlueprint.items.length}
@@ -541,6 +612,8 @@ export function App() {
                   onSwapQuestion={handleSwapQuestion}
                   onEditQuestionPrompt={handleEditQuestionPrompt}
                   onResetQuestionPrompt={handleResetQuestionPrompt}
+                  onRemoveQuestion={handleRemoveQuestion}
+                  canRemoveQuestion={effectiveWorksheet.questions.length > 1}
                   editedQuestionIndices={editedQuestionIndices}
                 />
               ) : worksheetMode === 'exam' ? (
@@ -549,20 +622,24 @@ export function App() {
                     Build a Multi-Topic Unit Test
                   </h2>
                   <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-muted">
-                    Select one or more Grade {grade} NIE outcomes from the left sidebar to add sections, or load one of the built-in Unit Test Presets.
+                    {gradePresets.length > 0
+                      ? `Select one or more Grade ${grade} NIE outcomes from the left sidebar to add sections, or load one of the built-in Unit Test Presets.`
+                      : `Grade ${grade} procedural generators are coming in Steps 2 & 3. Switch to Grade 4 or Grade 5 to build a live Multi-Topic Unit Test now.`}
                   </p>
-                  <div className="mt-4 flex flex-wrap justify-center gap-2">
-                    {gradePresets.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => handleLoadBlueprint(preset)}
-                        className="studio-transition rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-accent-hover"
-                      >
-                        {preset.title}
-                      </button>
-                    ))}
-                  </div>
+                  {gradePresets.length > 0 && (
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      {gradePresets.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => handleLoadBlueprint(preset)}
+                          className="studio-transition rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-accent-hover"
+                        >
+                          {preset.title}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <ComingSoonPreview

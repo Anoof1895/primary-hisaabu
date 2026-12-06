@@ -1,7 +1,6 @@
 import {
   Blocks,
   Check,
-  CheckCircle2,
   Eye,
   EyeOff,
   RefreshCw,
@@ -19,7 +18,12 @@ import {
   getManipulativeForOutcome,
   type ManipulativeId,
 } from '../../engine/manipulativeRegistry';
+import {
+  getSlideFontFamilyCss,
+  type SlideFontFamily,
+} from '../../engine/teachOptions';
 import type { DifficultyTier, QuestionItem } from '../../engine/types';
+import { ArabicIndicText } from '../puzzles/MathText';
 import { QuestionVisualRenderer } from '../visuals/QuestionVisualRenderer';
 import { ClassroomTimer } from './ClassroomTimer';
 
@@ -53,32 +57,101 @@ export interface SlideCanvasProps {
   onToggleExit: () => void;
   onLaunchManipulative?: (id: ManipulativeId) => void;
   onOpenBoardTools?: () => void;
+  slideFont?: SlideFontFamily;
+  slidePosition?: number;
+  slideTotal?: number;
 }
 
+/**
+ * Subtle coastal wave & architectural grid geometry rendered behind the Slide 1
+ * asymmetric left cover spine. Crisp, restrained, zero visual noise.
+ */
+function CoverGeometricArt({
+  stroke,
+  accent,
+}: {
+  stroke: string;
+  accent: string;
+}) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 400 720"
+      preserveAspectRatio="xMidYMid slice"
+      className="pointer-events-none absolute inset-0 h-full w-full"
+    >
+      {/* Delicate architectural grid lines */}
+      <g stroke={stroke} strokeWidth="1" opacity="0.55">
+        <line x1="56" y1="0" x2="56" y2="720" />
+        <line x1="176" y1="0" x2="176" y2="720" />
+        <line x1="296" y1="0" x2="296" y2="720" />
+        <line x1="0" y1="168" x2="400" y2="168" />
+        <line x1="0" y1="496" x2="400" y2="496" />
+      </g>
+      {/* Subtle Maldivian atoll wave arcs along lower spine */}
+      <g fill="none" stroke={stroke} strokeWidth="1.5" opacity="0.75">
+        <path d="M -30 570 Q 100 520 215 572 T 430 564" />
+        <path d="M -30 608 Q 115 562 230 612 T 430 604" />
+        <path d="M -30 646 Q 130 604 245 650 T 430 644" />
+      </g>
+      {/* Minimal geometric compass arc in upper-right corner of cover panel */}
+      <circle
+        cx="388"
+        cy="64"
+        r="112"
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.25"
+        opacity="0.6"
+      />
+      <circle
+        cx="388"
+        cy="64"
+        r="64"
+        fill="none"
+        stroke={accent}
+        strokeWidth="1.25"
+        opacity="0.35"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Floating light-paper visual plate ensuring monochrome black diagrams, protractors,
+ * and grids stay 100% crisp and legible from the back row even on dark themes.
+ */
 function SlideDiagramPlate({
   question,
   mode,
   theme,
   heightClass,
+  paddingClass = 'p-5',
 }: {
   question: QuestionItem;
   mode: 'question' | 'answer';
   theme: SlideThemeSpec;
   heightClass: string;
+  paddingClass?: string;
 }) {
   if (!question.visual) return null;
   return (
     <div
-      className={`slide-visual-host flex w-full items-center justify-center overflow-hidden rounded-xl border p-4 shadow-xs ${heightClass}`}
+      data-testid="slide-diagram-plate"
+      className={`slide-visual-host flex w-full min-h-0 items-center justify-center overflow-hidden rounded-2xl border ${paddingClass} ${heightClass}`}
       style={{
         backgroundColor: theme.diagramBg,
         borderColor: theme.diagramBorder,
+        boxShadow: theme.isDark
+          ? '0 14px 32px rgba(0, 0, 0, 0.38)'
+          : '0 8px 24px rgba(11, 31, 58, 0.06)',
       }}
     >
       <QuestionVisualRenderer
         visual={question.visual}
         mode={mode}
         spacing="spacious"
+        fitContainer
       />
     </div>
   );
@@ -96,10 +169,10 @@ function DhivehiCallout({
   if (!text) return null;
   return (
     <div
-      className={`w-full rounded-xl border px-5 ${compact ? 'py-2.5' : 'py-3.5'}`}
+      className={`w-full border-r-[4px] pr-5 pl-3 ${compact ? 'py-2' : 'py-3'}`}
       style={{
         backgroundColor: theme.surfaceAlt,
-        borderColor: theme.border,
+        borderColor: theme.accent,
       }}
     >
       <p
@@ -123,6 +196,7 @@ function AutoGrowPromptTextarea({
   className,
   color,
   minRows,
+  charsPerLine = 40,
 }: {
   value: string;
   onChange: (nextValue: string) => void;
@@ -130,6 +204,7 @@ function AutoGrowPromptTextarea({
   className: string;
   color: string;
   minRows: number;
+  charsPerLine?: number;
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -144,7 +219,7 @@ function AutoGrowPromptTextarea({
 
   const fallbackRows = Math.max(
     minRows,
-    Math.ceil(value.length / 40),
+    Math.ceil(value.length / charsPerLine),
   );
 
   return (
@@ -152,9 +227,10 @@ function AutoGrowPromptTextarea({
       ref={textareaRef}
       value={value}
       rows={fallbackRows}
+      spellCheck={false}
       onChange={(e) => onChange(e.target.value)}
       aria-label={ariaLabel}
-      className={`slide-inline-editable shrink-0 w-full resize-none px-1.5 py-0.5 -ml-1.5 ${className}`}
+      className={`slide-inline-editable shrink-0 w-full resize-none overflow-hidden px-1.5 py-0.5 -ml-1.5 ${className}`}
       style={{ color }}
     />
   );
@@ -179,6 +255,9 @@ export function SlideCanvas({
   onToggleExit,
   onLaunchManipulative,
   onOpenBoardTools,
+  slideFont = 'ibm-plex',
+  slidePosition,
+  slideTotal,
 }: SlideCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number>(0.72);
@@ -212,22 +291,38 @@ export function SlideCanvas({
     titleText: string,
     slideId: LessonSlideId,
     className: string,
+    color = theme.ink,
+    multiline = false,
   ) => {
     if (!editable || !onEditTitle) {
       return (
-        <h2 className={className} style={{ color: theme.ink }}>
-          {titleText}
+        <h2 className={className} style={{ color }}>
+          <ArabicIndicText text={titleText} />
         </h2>
+      );
+    }
+    if (multiline) {
+      return (
+        <AutoGrowPromptTextarea
+          value={titleText}
+          onChange={(nextValue) => onEditTitle(slideId, nextValue)}
+          ariaLabel={`Edit slide ${slide.slideNumber} title`}
+          className={className}
+          color={color}
+          minRows={2}
+          charsPerLine={18}
+        />
       );
     }
     return (
       <input
         type="text"
         value={titleText}
+        spellCheck={false}
         onChange={(e) => onEditTitle(slideId, e.target.value)}
         aria-label={`Edit slide ${slide.slideNumber} title`}
         className={`slide-inline-editable w-full px-1.5 py-0.5 -ml-1.5 ${className}`}
-        style={{ color: theme.ink }}
+        style={{ color }}
       />
     );
   };
@@ -238,11 +333,12 @@ export function SlideCanvas({
     className: string,
     rows = 2,
     color = theme.ink,
+    charsPerLine = 42,
   ) => {
     if (!editable || !onEditPrompt) {
       return (
         <p className={`shrink-0 ${className}`} style={{ color }}>
-          {promptText}
+          <ArabicIndicText text={promptText} />
         </p>
       );
     }
@@ -254,6 +350,7 @@ export function SlideCanvas({
         className={className}
         color={color}
         minRows={rows}
+        charsPerLine={charsPerLine}
       />
     );
   };
@@ -264,12 +361,18 @@ export function SlideCanvas({
       style={{ borderColor: theme.border }}
     >
       <div className="min-w-0 flex-1">
-        <p
-          className="tabular-nums text-[15px] font-semibold tracking-tight"
-          style={{ color: theme.accent }}
-        >
-          {slide.phaseLabel} · {deck.outcome.code} · Grade {deck.outcome.grade}
-        </p>
+        <div className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight">
+          <span
+            aria-hidden="true"
+            className="inline-block h-2.5 w-2.5 rounded-full"
+            style={{ backgroundColor: theme.accent }}
+          />
+          <span style={{ color: theme.accent }}>{slide.phaseLabel}</span>
+          <span style={{ color: theme.borderStrong }}>·</span>
+          <span className="tabular-nums" style={{ color: theme.inkMuted }}>
+            {deck.outcome.code} · Grade {deck.outcome.grade}
+          </span>
+        </div>
         <div className="mt-1">
           {renderEditableTitle(
             slide.title,
@@ -278,107 +381,166 @@ export function SlideCanvas({
           )}
         </div>
       </div>
-      {rightSlot && <div className="flex shrink-0 items-center gap-2.5">{rightSlot}</div>}
+      {rightSlot && (
+        <div className="flex shrink-0 items-center gap-2.5">{rightSlot}</div>
+      )}
     </div>
   );
 
   const renderFooter = () => (
     <footer
-      className="mt-auto flex shrink-0 items-center justify-end pt-3 text-[14px]"
+      className="mt-auto flex shrink-0 items-center justify-end pt-3 text-[13.5px]"
       style={{ color: theme.inkMuted }}
     >
-      <span className="tabular-nums font-semibold">
-        Slide {slide.slideNumber} / 6
+      <span className="tabular-nums font-medium tracking-tight">
+        Slide {slidePosition ?? slide.slideNumber} / {slideTotal ?? 6}
       </span>
     </footer>
   );
 
   const renderSlideBody = () => {
     // -----------------------------------------------------------------------
-    // SLIDE 1: Title & Learning Intention
+    // SLIDE 1: Hero Editorial Cover — Asymmetric Split Layout (31% / 69%)
     // -----------------------------------------------------------------------
     if (slide.kind === 'title') {
       return (
-        <div className="relative flex h-full w-full flex-col pl-16 pr-14 pt-12 pb-7">
-          <div
-            aria-hidden="true"
-            className="absolute top-0 bottom-0 left-0 w-[18px]"
-            style={{ backgroundColor: theme.accent }}
-          />
-
-          <p
-            className="tabular-nums text-[18px] font-semibold"
-            style={{ color: theme.accent }}
-          >
-            {slide.schoolName ? `${slide.schoolName} · ` : ''}
-            {slide.subtitle}
-          </p>
-
-          <div className="mt-3">
-            {renderEditableTitle(
-              slide.title,
-              slide.id,
-              'text-[48px] font-bold leading-[1.08] tracking-[-0.03em]',
-            )}
-          </div>
-
-          <div
-            className="mt-7 rounded-2xl border px-7 py-5"
+        <div className="flex h-full w-full overflow-hidden">
+          {/* Left Full-Bleed Editorial Cover Panel (~31%) */}
+          <aside
+            data-testid="slide-cover-spine"
+            className="relative flex w-[400px] shrink-0 flex-col justify-between overflow-hidden px-11 py-12"
             style={{
-              backgroundColor: theme.surfaceAlt,
-              borderColor: theme.accent,
+              backgroundColor: theme.coverBg,
+              color: theme.coverInk,
             }}
           >
-            <p
-              className="text-[15px] font-semibold"
-              style={{ color: theme.accent }}
-            >
-              Learning Intention
-            </p>
-            <div className="mt-1.5">
-              {renderEditablePrompt(
-                slide.learningIntention,
-                slide.id,
-                `font-semibold leading-snug ${
-                  slide.learningIntention.length > 110 ? 'text-[21px]' : 'text-[24px]'
-                }`,
-                2,
-                theme.ink,
-              )}
-            </div>
-          </div>
+            <CoverGeometricArt
+              stroke={theme.coverPatternStroke}
+              accent={theme.coverAccent}
+            />
 
-          <div className="mt-7 flex-1">
-            <p
-              className="text-[18px] font-bold"
-              style={{ color: theme.ink }}
-            >
-              Success Criteria
-            </p>
-            <ul className="mt-3.5 space-y-3">
-              {slide.successCriteria.map((criterion, idx) => (
-                <li
-                  key={idx}
-                  className="flex items-start gap-3.5 text-[20px] leading-snug"
-                  style={{ color: theme.ink }}
+            <div className="relative z-10">
+              <div className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-[3px] w-7"
+                  style={{ backgroundColor: theme.coverAccent }}
+                />
+                <span
+                  className="tabular-nums text-[15px] font-semibold tracking-tight"
+                  style={{ color: theme.coverAccent }}
                 >
-                  <CheckCircle2
-                    className="mt-0.5 h-6 w-6 shrink-0"
-                    style={{ color: theme.accent }}
-                  />
-                  <span>{criterion}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+                  Grade {deck.outcome.grade} · {deck.outcome.code}
+                </span>
+              </div>
+              <p
+                className="mt-2 text-[15px] font-medium"
+                style={{ color: theme.coverInkMuted }}
+              >
+                {deck.outcome.strandName}
+              </p>
 
-          {renderFooter()}
+              <div className="mt-8">
+                {renderEditableTitle(
+                  slide.title,
+                  slide.id,
+                  `font-bold leading-[1.08] tracking-[-0.03em] ${
+                    slide.title.length > 36 ? 'text-[36px]' : 'text-[42px]'
+                  }`,
+                  theme.coverInk,
+                  true,
+                )}
+              </div>
+            </div>
+
+            <div
+              className="relative z-10 border-t pt-4"
+              style={{ borderColor: theme.coverPatternStroke }}
+            >
+              <p
+                className="text-[14px] font-medium"
+                style={{ color: theme.coverInkMuted }}
+              >
+                {slide.schoolName
+                  ? `${slide.schoolName} · Key Stage 2 Mathematics`
+                  : 'NIE Key Stage 2 Mathematics'}
+              </p>
+            </div>
+          </aside>
+
+          {/* Right Open Editorial Stage (~69%) */}
+          <div className="flex min-w-0 flex-1 flex-col px-14 pt-12 pb-7">
+            {/* Learning Intention: Accent Left-Rule Editorial Callout (No SaaS Alert Box) */}
+            <div
+              className="border-l-[4px] pl-6"
+              style={{ borderColor: theme.accent }}
+            >
+              <p
+                className="text-[15px] font-semibold tracking-tight"
+                style={{ color: theme.accent }}
+              >
+                Learning Intention
+              </p>
+              <div className="mt-2">
+                {renderEditablePrompt(
+                  slide.learningIntention,
+                  slide.id,
+                  `font-semibold leading-[1.28] tracking-[-0.02em] ${
+                    slide.learningIntention.length > 120
+                      ? 'text-[22px]'
+                      : 'text-[26px]'
+                  }`,
+                  2,
+                  theme.ink,
+                  46,
+                )}
+              </div>
+            </div>
+
+            {/* Clean Typographic Rule */}
+            <div
+              aria-hidden="true"
+              className="my-7 h-px w-full shrink-0"
+              style={{ backgroundColor: theme.border }}
+            />
+
+            {/* Spacious Numbered Success Criteria */}
+            <div className="min-h-0 flex-1">
+              <p
+                className="text-[17px] font-bold tracking-tight"
+                style={{ color: theme.ink }}
+              >
+                Success Criteria
+              </p>
+              <ol className="mt-4 space-y-3.5">
+                {slide.successCriteria.map((criterion, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-baseline gap-4 text-[19.5px] leading-[1.4]"
+                    style={{ color: theme.ink }}
+                  >
+                    <span
+                      className="tabular-nums w-6 shrink-0 text-[18px] font-bold"
+                      style={{ color: theme.accent }}
+                    >
+                      {idx + 1}.
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <ArabicIndicText text={criterion} />
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            {renderFooter()}
+          </div>
         </div>
       );
     }
 
     // -----------------------------------------------------------------------
-    // SLIDE 2: Warm-Up Starter (2 Support questions)
+    // SLIDE 2: Warm-Up Starter (Two Open Editorial Columns + Vertical Hairline)
     // -----------------------------------------------------------------------
     if (slide.kind === 'warmup') {
       const bothRevealed =
@@ -410,32 +572,32 @@ export function SlideCanvas({
             </button>,
           )}
 
-          <div className="mt-3.5">
+          <div className="mt-3">
             {renderEditablePrompt(
               slide.prompt,
               slide.id,
-              'text-[19px] leading-snug',
+              'text-[18px] leading-snug',
               1,
               theme.inkMuted,
+              75,
             )}
           </div>
 
-          <div className="mt-4 grid min-h-0 flex-1 grid-cols-2 gap-6">
+          <div className="mt-5 grid min-h-0 flex-1 grid-cols-2">
             {slide.questions.map((q, idx) => {
               const revealed = interactive.warmupRevealed[idx as 0 | 1];
               return (
                 <article
                   key={q.id}
-                  className="flex min-h-0 flex-col justify-between rounded-2xl border p-6"
-                  style={{
-                    backgroundColor: theme.surface,
-                    borderColor: theme.border,
-                  }}
+                  className={`flex min-h-0 flex-col justify-between ${
+                    idx === 0 ? 'border-r pr-9' : 'pl-9'
+                  }`}
+                  style={{ borderColor: theme.border }}
                 >
-                  <div className="flex min-h-0 flex-1 flex-col gap-3.5">
+                  <div className="flex min-h-0 flex-1 flex-col gap-4">
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className="tabular-nums text-[16px] font-bold"
+                        className="tabular-nums text-[16px] font-bold tracking-tight"
                         style={{ color: theme.accent }}
                       >
                         Starter {idx + 1}
@@ -447,7 +609,7 @@ export function SlideCanvas({
                         style={{
                           backgroundColor: revealed
                             ? theme.answerBg
-                            : theme.bg,
+                            : theme.surface,
                           borderColor: revealed
                             ? theme.answerBorder
                             : theme.borderStrong,
@@ -469,16 +631,16 @@ export function SlideCanvas({
                     </div>
 
                     <p
-                      className={`tabular-nums leading-snug font-medium ${
+                      className={`tabular-nums font-semibold leading-[1.32] tracking-[-0.015em] ${
                         q.prompt.length > 165
-                          ? 'text-[17px]'
+                          ? 'text-[18px]'
                           : q.prompt.length > 110
-                            ? 'text-[19px]'
-                            : 'text-[22px]'
+                            ? 'text-[21px]'
+                            : 'text-[24px]'
                       }`}
                       style={{ color: theme.ink }}
                     >
-                      {q.prompt}
+                      <ArabicIndicText text={q.prompt} />
                     </p>
 
                     {q.dhivehiText && (
@@ -486,12 +648,17 @@ export function SlideCanvas({
                     )}
 
                     {q.visual && (
-                      <div className="min-h-0 flex-1">
+                      <div className="flex min-h-0 flex-1 w-full">
                         <SlideDiagramPlate
                           question={q}
                           mode={revealed ? 'answer' : 'question'}
                           theme={theme}
-                          heightClass={revealed ? 'max-h-[168px]' : 'max-h-[225px]'}
+                          heightClass={
+                            revealed
+                              ? 'h-full max-h-[185px]'
+                              : 'h-full max-h-[245px]'
+                          }
+                          paddingClass="p-3.5"
                         />
                       </div>
                     )}
@@ -500,29 +667,29 @@ export function SlideCanvas({
                   {revealed ? (
                     <div
                       data-testid={`warmup-answer-${idx}`}
-                      className="mt-4 rounded-xl border px-4 py-3"
+                      className="mt-5 border-l-[4px] px-5 py-3.5"
                       style={{
                         backgroundColor: theme.answerBg,
                         borderColor: theme.answerBorder,
                       }}
                     >
                       <p
-                        className="tabular-nums text-[19px] font-bold leading-snug"
+                        className="tabular-nums text-[20px] font-bold leading-snug"
                         style={{ color: theme.answerInk }}
                       >
-                        Answer: {q.answer}
+                        Answer: <ArabicIndicText text={q.answer} />
                       </p>
                     </div>
                   ) : (
-                    <div
-                      className="mt-4 rounded-xl border border-dashed px-4 py-3 text-[15px]"
+                    <p
+                      className="mt-5 border-t pt-3 text-[14.5px]"
                       style={{
-                        borderColor: theme.borderStrong,
+                        borderColor: theme.border,
                         color: theme.inkMuted,
                       }}
                     >
                       Answer hidden · Click Reveal Answer when pairs are ready
-                    </div>
+                    </p>
                   )}
                 </article>
               );
@@ -535,7 +702,7 @@ export function SlideCanvas({
     }
 
     // -----------------------------------------------------------------------
-    // SLIDE 3: Concept & Worked Example ("I Do")
+    // SLIDE 3: Concept & Worked Example ("I Do") — Open Editorial Hierarchy
     // -----------------------------------------------------------------------
     if (slide.kind === 'worked-example') {
       const totalSteps = slide.steps.length;
@@ -586,108 +753,94 @@ export function SlideCanvas({
           )}
 
           {hasVisual ? (
-            <div className="mt-5 grid min-h-0 flex-1 grid-cols-12 gap-7">
-              {/* Left: Problem Statement + Visual Diagram */}
-              <div className="col-span-6 flex min-h-0 flex-col gap-4">
-                {renderEditablePrompt(
-                  slide.prompt,
-                  slide.id,
-                  `tabular-nums font-semibold leading-snug ${
-                    slide.prompt.length > 190
-                      ? 'text-[17px]'
-                      : slide.prompt.length > 110
+            <div className="mt-6 grid min-h-0 flex-1 grid-cols-12 gap-9">
+              {/* Left: Open Editorial Prompt + Step-by-Step Working */}
+              <div className="col-span-6 flex min-h-0 flex-col justify-between gap-4">
+                <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                  {renderEditablePrompt(
+                    slide.prompt,
+                    slide.id,
+                    `tabular-nums font-bold leading-[1.28] tracking-[-0.02em] ${
+                      slide.prompt.length > 180
                         ? 'text-[19px]'
-                        : 'text-[23px]'
-                  }`,
-                  2,
-                  theme.ink,
-                )}
-                {slide.question.dhivehiText && (
-                  <DhivehiCallout text={slide.question.dhivehiText} theme={theme} />
-                )}
-                <div className="min-h-0 flex-1">
-                  <SlideDiagramPlate
-                    question={slide.question}
-                    mode={showFinalAnswer ? 'answer' : 'question'}
-                    theme={theme}
-                    heightClass="h-full max-h-[360px]"
-                  />
-                </div>
-              </div>
+                        : slide.prompt.length > 110
+                          ? 'text-[22px]'
+                          : 'text-[26px]'
+                    }`,
+                    2,
+                    theme.ink,
+                    38,
+                  )}
 
-              {/* Right: Step-by-step Reveal Panel */}
-              <div
-                className="col-span-6 flex min-h-0 flex-col justify-between rounded-2xl border p-6"
-                style={{
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                }}
-              >
-                <div className="min-h-0 flex-1 overflow-y-auto">
-                  <div className="flex items-center justify-between">
-                    <h3
-                      className="text-[18px] font-bold"
-                      style={{ color: theme.accent }}
-                    >
-                      Worked Steps
-                    </h3>
-                    <span
-                      className="tabular-nums text-[14px] font-medium"
-                      style={{ color: theme.inkMuted }}
-                    >
-                      {Math.min(revealedCount, totalSteps)} / {totalSteps} steps
-                    </span>
-                  </div>
+                  {slide.question.dhivehiText && (
+                    <div className="mt-3">
+                      <DhivehiCallout
+                        text={slide.question.dhivehiText}
+                        theme={theme}
+                      />
+                    </div>
+                  )}
 
-                  {revealedCount === 0 ? (
-                    <div
-                      className="mt-6 rounded-xl border border-dashed px-5 py-7 text-center"
-                      style={{ borderColor: theme.borderStrong }}
-                    >
-                      <p
-                        className="text-[19px] font-medium"
+                  <div
+                    className="mt-5 border-t pt-4"
+                    style={{ borderColor: theme.border }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <h3
+                        className="text-[16px] font-bold tracking-tight"
+                        style={{ color: theme.accent }}
+                      >
+                        Worked Steps
+                      </h3>
+                      <span
+                        className="tabular-nums text-[14px] font-medium"
                         style={{ color: theme.inkMuted }}
                       >
-                        Press Spacebar or click Reveal Step 1 to walk through the solution.
-                      </p>
+                        {Math.min(revealedCount, totalSteps)} / {totalSteps}{' '}
+                        steps
+                      </span>
                     </div>
-                  ) : (
-                    <ol className="mt-4 space-y-3">
-                      {slide.steps.slice(0, revealedCount).map((step, idx) => (
-                        <li
-                          key={idx}
-                          data-testid={`worked-step-${idx}`}
-                          className="flex items-start gap-3 rounded-xl border px-4 py-3"
-                          style={{
-                            backgroundColor: theme.bg,
-                            borderColor: theme.border,
-                          }}
-                        >
-                          <span
-                            className="tabular-nums mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[14px] font-bold"
-                            style={{
-                              backgroundColor: theme.accent,
-                              color: theme.accentInk,
-                            }}
+
+                    {revealedCount === 0 ? (
+                      <p
+                        className="mt-4 text-[18px] leading-relaxed"
+                        style={{ color: theme.inkMuted }}
+                      >
+                        Press Spacebar or click Reveal Step 1 to walk through
+                        the solution together.
+                      </p>
+                    ) : (
+                      <ol className="mt-3 divide-y" style={{ borderColor: theme.border }}>
+                        {slide.steps.slice(0, revealedCount).map((step, idx) => (
+                          <li
+                            key={idx}
+                            data-testid={`worked-step-${idx}`}
+                            className="flex items-baseline gap-3.5 py-2.5"
+                            style={{ borderColor: theme.border }}
                           >
-                            {idx + 1}
-                          </span>
-                          <span
-                            className="tabular-nums text-[19px] leading-snug"
-                            style={{ color: theme.ink }}
-                          >
-                            {step}
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                  )}
+                            <span
+                              className="tabular-nums w-6 shrink-0 text-[16px] font-bold"
+                              style={{ color: theme.accent }}
+                            >
+                              {idx + 1}.
+                            </span>
+                            <span
+                              className="tabular-nums text-[18.5px] leading-snug"
+                              style={{ color: theme.ink }}
+                            >
+                              <ArabicIndicText text={step} />
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
                 </div>
 
                 {showFinalAnswer && (
                   <div
                     data-testid="worked-final-answer"
-                    className="mt-4 flex items-center gap-3 rounded-xl border-2 px-5 py-3.5"
+                    className="flex items-center gap-3 border-l-[5px] px-5 py-3.5"
                     style={{
                       backgroundColor: theme.answerBg,
                       borderColor: theme.answerBorder,
@@ -701,108 +854,117 @@ export function SlideCanvas({
                       className="tabular-nums text-[21px] font-bold leading-snug"
                       style={{ color: theme.answerInk }}
                     >
-                      Final Answer: {slide.question.answer}
+                      Final Answer: <ArabicIndicText text={slide.question.answer} />
                     </p>
                   </div>
                 )}
+              </div>
+
+              {/* Right: Elevated Floating Light-Paper Visual Frame */}
+              <div className="col-span-6 flex min-h-0 items-center justify-center">
+                <SlideDiagramPlate
+                  question={slide.question}
+                  mode={showFinalAnswer ? 'answer' : 'question'}
+                  theme={theme}
+                  heightClass="h-full max-h-[450px]"
+                  paddingClass="p-6"
+                />
               </div>
             </div>
           ) : (
-            <div className="mt-5 flex min-h-0 flex-1 flex-col gap-5">
-              <div
-                className="rounded-2xl border px-7 py-5"
-                style={{
-                  backgroundColor: theme.surfaceAlt,
-                  borderColor: theme.border,
-                }}
-              >
-                {renderEditablePrompt(
-                  slide.prompt,
-                  slide.id,
-                  `tabular-nums font-semibold leading-snug ${
-                    slide.prompt.length > 190
-                      ? 'text-[20px]'
-                      : slide.prompt.length > 110
-                        ? 'text-[22px]'
-                        : 'text-[25px]'
-                  }`,
-                  2,
-                  theme.ink,
-                )}
+            /* Open Typographic Text-Forward Layout (Zero Gray Box Around Prompt!) */
+            <div className="mt-7 flex min-h-0 flex-1 flex-col justify-between">
+              <div className="min-h-0 flex-1">
+                <div
+                  className="border-l-[4px] pl-6"
+                  style={{ borderColor: theme.accent }}
+                >
+                  {renderEditablePrompt(
+                    slide.prompt,
+                    slide.id,
+                    `tabular-nums font-bold leading-[1.24] tracking-[-0.025em] ${
+                      slide.prompt.length > 180
+                        ? 'text-[23px]'
+                        : slide.prompt.length > 100
+                          ? 'text-[27px]'
+                          : 'text-[32px]'
+                    }`,
+                    2,
+                    theme.ink,
+                    58,
+                  )}
+                </div>
+
                 {slide.question.dhivehiText && (
-                  <div className="mt-3">
-                    <DhivehiCallout text={slide.question.dhivehiText} theme={theme} />
+                  <div className="mt-4">
+                    <DhivehiCallout
+                      text={slide.question.dhivehiText}
+                      theme={theme}
+                    />
                   </div>
                 )}
-              </div>
 
-              <div className="flex min-h-0 flex-1 flex-col justify-between">
-                {revealedCount === 0 ? (
-                  <div
-                    className="flex flex-1 items-center justify-center rounded-2xl border border-dashed p-6"
-                    style={{ borderColor: theme.borderStrong }}
-                  >
+                <div
+                  className="mt-7 border-t pt-5"
+                  style={{ borderColor: theme.border }}
+                >
+                  {revealedCount === 0 ? (
                     <p
-                      className="text-[21px] font-medium"
+                      className="text-[20px] leading-relaxed"
                       style={{ color: theme.inkMuted }}
                     >
-                      Press Spacebar or click Reveal Step 1 to model the worked solution.
+                      Press Spacebar or click Reveal Step 1 to model the worked
+                      solution step by step.
                     </p>
-                  </div>
-                ) : (
-                  <ol className="space-y-3">
-                    {slide.steps.slice(0, revealedCount).map((step, idx) => (
-                      <li
-                        key={idx}
-                        data-testid={`worked-step-${idx}`}
-                        className="flex items-start gap-3.5 rounded-xl border px-5 py-3.5"
-                        style={{
-                          backgroundColor: theme.surface,
-                          borderColor: theme.border,
-                        }}
-                      >
-                        <span
-                          className="tabular-nums mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[15px] font-bold"
-                          style={{
-                            backgroundColor: theme.accent,
-                            color: theme.accentInk,
-                          }}
+                  ) : (
+                    <ol className="divide-y" style={{ borderColor: theme.border }}>
+                      {slide.steps.slice(0, revealedCount).map((step, idx) => (
+                        <li
+                          key={idx}
+                          data-testid={`worked-step-${idx}`}
+                          className="flex items-baseline gap-4 py-3"
+                          style={{ borderColor: theme.border }}
                         >
-                          {idx + 1}
-                        </span>
-                        <span
-                          className="tabular-nums text-[21px] leading-snug"
-                          style={{ color: theme.ink }}
-                        >
-                          {step}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-
-                {showFinalAnswer && (
-                  <div
-                    data-testid="worked-final-answer"
-                    className="mt-4 flex items-center gap-3 rounded-xl border-2 px-6 py-4"
-                    style={{
-                      backgroundColor: theme.answerBg,
-                      borderColor: theme.answerBorder,
-                    }}
-                  >
-                    <Check
-                      className="h-6 w-6 shrink-0"
-                      style={{ color: theme.answerInk }}
-                    />
-                    <p
-                      className="tabular-nums text-[23px] font-bold leading-snug"
-                      style={{ color: theme.answerInk }}
-                    >
-                      Final Answer: {slide.question.answer}
-                    </p>
-                  </div>
-                )}
+                          <span
+                            className="tabular-nums w-7 shrink-0 text-[18px] font-bold"
+                            style={{ color: theme.accent }}
+                          >
+                            {idx + 1}.
+                          </span>
+                          <span
+                            className="tabular-nums text-[21px] leading-snug"
+                            style={{ color: theme.ink }}
+                          >
+                            <ArabicIndicText text={step} />
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
               </div>
+
+              {showFinalAnswer && (
+                <div
+                  data-testid="worked-final-answer"
+                  className="mt-5 flex items-center gap-3 border-l-[5px] px-6 py-4"
+                  style={{
+                    backgroundColor: theme.answerBg,
+                    borderColor: theme.answerBorder,
+                  }}
+                >
+                  <Check
+                    className="h-6 w-6 shrink-0"
+                    style={{ color: theme.answerInk }}
+                  />
+                  <p
+                    className="tabular-nums text-[24px] font-bold leading-snug"
+                    style={{ color: theme.answerInk }}
+                  >
+                    Final Answer: <ArabicIndicText text={slide.question.answer} />
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -812,14 +974,14 @@ export function SlideCanvas({
     }
 
     // -----------------------------------------------------------------------
-    // SLIDE 4: Guided Practice ("We Do")
+    // SLIDE 4: Guided Practice ("We Do") — Open Editorial Split + Compact Lab Strip
     // -----------------------------------------------------------------------
     if (slide.kind === 'guided-practice') {
       const revealed = interactive.guidedRevealed;
       const hasVisual = Boolean(slide.question.visual);
 
       return (
-        <div className="flex h-full w-full flex-col px-14 pt-9 pb-7">
+        <div className="flex h-full w-full flex-col px-14 pt-9 pb-6">
           {renderStandardHeader(
             <>
               <button
@@ -860,132 +1022,235 @@ export function SlideCanvas({
             </>,
           )}
 
-          <div className="mt-5 grid min-h-0 flex-1 grid-cols-12 gap-7">
-            {/* Left / Main Question */}
-            <div
-              className={`${
-                hasVisual ? 'col-span-6' : 'col-span-7'
-              } flex min-h-0 flex-col gap-4`}
-            >
-              {renderEditablePrompt(
-                slide.prompt,
-                slide.id,
-                `tabular-nums font-semibold leading-snug ${
-                  slide.prompt.length > 190
-                    ? 'text-[17px]'
-                    : slide.prompt.length > 110
-                      ? 'text-[19px]'
-                      : 'text-[23px]'
-                }`,
-                2,
-                theme.ink,
-              )}
+          {hasVisual ? (
+            <div className="mt-5 grid min-h-0 flex-1 grid-cols-12 gap-9">
+              {/* Left: Open Question + Class Solution */}
+              <div className="col-span-6 flex min-h-0 flex-col justify-between gap-4">
+                <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                  {renderEditablePrompt(
+                    slide.prompt,
+                    slide.id,
+                    `tabular-nums font-bold leading-[1.28] tracking-[-0.02em] ${
+                      slide.prompt.length > 180
+                        ? 'text-[18px]'
+                        : slide.prompt.length > 110
+                          ? 'text-[21px]'
+                          : 'text-[25px]'
+                    }`,
+                    2,
+                    theme.ink,
+                    38,
+                  )}
 
-              {slide.question.dhivehiText && (
-                <DhivehiCallout text={slide.question.dhivehiText} theme={theme} />
-              )}
-
-              {hasVisual && (
-                <div className="min-h-0 flex-1">
-                  <SlideDiagramPlate
-                    question={slide.question}
-                    mode={revealed ? 'answer' : 'question'}
-                    theme={theme}
-                    heightClass="h-full max-h-[310px]"
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Right: Collaborative Board Area / Revealed Solution */}
-            <div
-              className={`${
-                hasVisual ? 'col-span-6' : 'col-span-5'
-              } flex min-h-0 flex-col justify-between rounded-2xl border p-6`}
-              style={{
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-              }}
-            >
-              {revealed ? (
-                <div className="flex min-h-0 flex-1 flex-col justify-between">
-                  <div>
-                    <h3
-                      className="text-[18px] font-bold"
-                      style={{ color: theme.accent }}
-                    >
-                      Class Solution
-                    </h3>
-                    <ol className="mt-3.5 space-y-2.5">
-                      {slide.steps.slice(0, 4).map((step, idx) => (
-                        <li
-                          key={idx}
-                          className="tabular-nums rounded-xl border px-4 py-2.5 text-[18px] leading-snug"
-                          style={{
-                            backgroundColor: theme.bg,
-                            borderColor: theme.border,
-                            color: theme.ink,
-                          }}
-                        >
-                          <span
-                            className="mr-2 font-bold"
-                            style={{ color: theme.accent }}
-                          >
-                            {idx + 1}.
-                          </span>
-                          {step}
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
+                  {slide.question.dhivehiText && (
+                    <div className="mt-3">
+                      <DhivehiCallout
+                        text={slide.question.dhivehiText}
+                        theme={theme}
+                      />
+                    </div>
+                  )}
 
                   <div
+                    className="mt-4 border-t pt-4"
+                    style={{ borderColor: theme.border }}
+                  >
+                    {revealed ? (
+                      <>
+                        <h3
+                          className="text-[16px] font-bold tracking-tight"
+                          style={{ color: theme.accent }}
+                        >
+                          Class Solution
+                        </h3>
+                        <ol className="mt-2.5 divide-y" style={{ borderColor: theme.border }}>
+                          {slide.steps.slice(0, 4).map((step, idx) => (
+                            <li
+                              key={idx}
+                              className="tabular-nums flex items-baseline gap-3 py-2 text-[17.5px] leading-snug"
+                              style={{
+                                borderColor: theme.border,
+                                color: theme.ink,
+                              }}
+                            >
+                              <span
+                                className="w-5 shrink-0 font-bold"
+                                style={{ color: theme.accent }}
+                              >
+                                {idx + 1}.
+                              </span>
+                              <span>
+                                <ArabicIndicText text={step} />
+                              </span>
+                            </li>
+                          ))}
+                        </ol>
+                      </>
+                    ) : (
+                      <div className="space-y-2.5">
+                        <h3
+                          className="text-[17px] font-bold"
+                          style={{ color: theme.accent }}
+                        >
+                          Solve Together on the Board
+                        </h3>
+                        <ul
+                          className="space-y-2 text-[17px] leading-snug"
+                          style={{ color: theme.inkMuted }}
+                        >
+                          <li>1. Ask a student to read the problem and spot key values.</li>
+                          <li>2. Build the first step together before writing the rest.</li>
+                          <li>3. Press Space or click Reveal Solution to check.</li>
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {revealed && (
+                  <div
                     data-testid="guided-solution-answer"
-                    className="mt-4 rounded-xl border-2 px-5 py-3.5"
+                    className="border-l-[5px] px-5 py-3"
                     style={{
                       backgroundColor: theme.answerBg,
                       borderColor: theme.answerBorder,
                     }}
                   >
                     <p
-                      className="tabular-nums text-[21px] font-bold leading-snug"
+                      className="tabular-nums text-[20px] font-bold leading-snug"
                       style={{ color: theme.answerInk }}
                     >
-                      Answer: {slide.question.answer}
+                      Answer: <ArabicIndicText text={slide.question.answer} />
                     </p>
                   </div>
-                </div>
-              ) : (
-                <div className="flex flex-1 flex-col justify-center gap-4 px-2">
-                  <h3
-                    className="text-[22px] font-bold"
-                    style={{ color: theme.accent }}
-                  >
-                    Solve Together on the Board
-                  </h3>
-                  <ul
-                    className="space-y-3 text-[19px] leading-snug"
-                    style={{ color: theme.inkMuted }}
-                  >
-                    <li>1. Ask a student to read the problem and spot key values.</li>
-                    <li>2. Build the first step together before writing the rest.</li>
-                    <li>3. Click Reveal Solution or press Space to check the class answer.</li>
-                  </ul>
-                </div>
-              )}
-            </div>
-          </div>
+                )}
+              </div>
 
-          {/* Phase 2B Interactive Manipulative Slot Bar */}
+              {/* Right: Elevated Floating Visual Frame */}
+              <div className="col-span-6 flex min-h-0 items-center justify-center">
+                <SlideDiagramPlate
+                  question={slide.question}
+                  mode={revealed ? 'answer' : 'question'}
+                  theme={theme}
+                  heightClass="h-full max-h-[395px]"
+                  paddingClass="p-5"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="mt-6 grid min-h-0 flex-1 grid-cols-12 gap-9">
+              {/* Left: Generous Open Display Prompt */}
+              <div className="col-span-7 flex min-h-0 flex-col justify-center gap-4 border-r pr-8" style={{ borderColor: theme.border }}>
+                <div
+                  className="border-l-[4px] pl-6"
+                  style={{ borderColor: theme.accent }}
+                >
+                  {renderEditablePrompt(
+                    slide.prompt,
+                    slide.id,
+                    `tabular-nums font-bold leading-[1.25] tracking-[-0.025em] ${
+                      slide.prompt.length > 180
+                        ? 'text-[22px]'
+                        : slide.prompt.length > 100
+                          ? 'text-[26px]'
+                          : 'text-[31px]'
+                    }`,
+                    2,
+                    theme.ink,
+                    40,
+                  )}
+                </div>
+
+                {slide.question.dhivehiText && (
+                  <DhivehiCallout
+                    text={slide.question.dhivehiText}
+                    theme={theme}
+                  />
+                )}
+              </div>
+
+              {/* Right: Open Class Solution / Discussion Guide */}
+              <div className="col-span-5 flex min-h-0 flex-col justify-between py-2">
+                {revealed ? (
+                  <>
+                    <div>
+                      <h3
+                        className="text-[17px] font-bold tracking-tight"
+                        style={{ color: theme.accent }}
+                      >
+                        Class Solution
+                      </h3>
+                      <ol className="mt-3 divide-y" style={{ borderColor: theme.border }}>
+                        {slide.steps.slice(0, 4).map((step, idx) => (
+                          <li
+                            key={idx}
+                            className="tabular-nums flex items-baseline gap-3 py-2.5 text-[18px] leading-snug"
+                            style={{
+                              borderColor: theme.border,
+                              color: theme.ink,
+                            }}
+                          >
+                            <span
+                              className="w-5 shrink-0 font-bold"
+                              style={{ color: theme.accent }}
+                            >
+                              {idx + 1}.
+                            </span>
+                            <span>
+                              <ArabicIndicText text={step} />
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+
+                    <div
+                      data-testid="guided-solution-answer"
+                      className="mt-4 border-l-[5px] px-5 py-3.5"
+                      style={{
+                        backgroundColor: theme.answerBg,
+                        borderColor: theme.answerBorder,
+                      }}
+                    >
+                      <p
+                        className="tabular-nums text-[21px] font-bold leading-snug"
+                        style={{ color: theme.answerInk }}
+                      >
+                        Answer: <ArabicIndicText text={slide.question.answer} />
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-1 flex-col justify-center gap-4">
+                    <h3
+                      className="text-[20px] font-bold tracking-tight"
+                      style={{ color: theme.accent }}
+                    >
+                      Solve Together on the Board
+                    </h3>
+                    <ul
+                      className="space-y-3 text-[18px] leading-snug"
+                      style={{ color: theme.inkMuted }}
+                    >
+                      <li>1. Ask a student to read the problem and spot key values.</li>
+                      <li>2. Build the first step together before writing the rest.</li>
+                      <li>3. Click Reveal Solution or press Space to check the class answer.</li>
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Sleek Hairline Interactive Manipulative Bar */}
           {(() => {
             const matchedTool = getManipulativeForOutcome(deck.outcome.code);
             return (
               <div
                 data-testid="phase-2b-manipulative-slot"
-                className="mt-4 flex shrink-0 items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-[14px]"
+                className="mt-4 flex shrink-0 items-center justify-between gap-3 border-t pt-3 text-[14px]"
                 style={{
-                  backgroundColor: theme.surface,
-                  borderColor: matchedTool ? theme.accent : theme.borderStrong,
+                  borderColor: theme.border,
                   color: theme.inkMuted,
                 }}
               >
@@ -1007,7 +1272,7 @@ export function SlideCanvas({
                       onClick={() => onOpenBoardTools?.()}
                       className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition-opacity hover:opacity-85"
                       style={{
-                        backgroundColor: theme.bg,
+                        backgroundColor: theme.surface,
                         borderColor: theme.borderStrong,
                         color: theme.ink,
                       }}
@@ -1035,7 +1300,7 @@ export function SlideCanvas({
                     onClick={() => onOpenBoardTools?.()}
                     className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-[13px] font-semibold transition-opacity hover:opacity-85"
                     style={{
-                      backgroundColor: theme.bg,
+                      backgroundColor: theme.surface,
                       borderColor: theme.borderStrong,
                       color: theme.ink,
                     }}
@@ -1058,11 +1323,12 @@ export function SlideCanvas({
     }
 
     // -----------------------------------------------------------------------
-    // SLIDE 5: Mini-Whiteboard Challenge ("You Do")
+    // SLIDE 5: Mini-Whiteboard Challenge ("You Do") — 3 Refined Tinted Editorial Columns
     // -----------------------------------------------------------------------
     if (slide.kind === 'whiteboard-challenge') {
       const tiers: readonly {
         id: DifficultyTier;
+        tierNumber: 1 | 2 | 3;
         label: string;
         item: QuestionItem;
         cardBg: string;
@@ -1070,6 +1336,7 @@ export function SlideCanvas({
       }[] = [
         {
           id: 'support',
+          tierNumber: 1,
           label: 'Support',
           item: slide.tiers.support,
           cardBg: theme.tierSupportBg,
@@ -1077,6 +1344,7 @@ export function SlideCanvas({
         },
         {
           id: 'core',
+          tierNumber: 2,
           label: 'Core',
           item: slide.tiers.core,
           cardBg: theme.tierCoreBg,
@@ -1084,6 +1352,7 @@ export function SlideCanvas({
         },
         {
           id: 'challenge',
+          tierNumber: 3,
           label: 'Challenge',
           item: slide.tiers.challenge,
           cardBg: theme.tierChallengeBg,
@@ -1128,42 +1397,47 @@ export function SlideCanvas({
             <ClassroomTimer variant="slide" theme={theme} defaultMinutes={2} />
           </div>
 
-          {/* 3 Side-by-Side Differentiated Cards */}
-          <div className="mt-4 grid min-h-0 flex-1 grid-cols-3 gap-5">
+          {/* 3 Cleanly Spaced Tinted Editorial Columns (No Generic Bootstrap Top Borders) */}
+          <div className="mt-5 grid min-h-0 flex-1 grid-cols-3 gap-6">
             {tiers.map((tier) => {
               const revealed = interactive.whiteboardRevealed[tier.id];
               return (
                 <article
                   key={tier.id}
                   data-testid={`whiteboard-card-${tier.id}`}
-                  className="relative flex min-h-0 flex-col justify-between overflow-hidden rounded-2xl border p-5"
+                  className="flex min-h-0 flex-col justify-between rounded-2xl px-6 py-5"
                   style={{
                     backgroundColor: tier.cardBg,
-                    borderColor: theme.border,
                   }}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0 right-0 left-0 h-[5px]"
-                    style={{ backgroundColor: tier.accentColor }}
-                  />
-
-                  <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden pt-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3
-                        className="text-[19px] font-bold"
-                        style={{ color: tier.accentColor }}
-                      >
-                        {tier.label}
-                      </h3>
+                  <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-hidden">
+                    <div
+                      className="flex items-center justify-between gap-2 border-b pb-3"
+                      style={{ borderColor: theme.border }}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="tabular-nums flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[14px] font-bold"
+                          style={{
+                            backgroundColor: tier.accentColor,
+                            color: theme.isDark ? '#0B1612' : '#FFFFFF',
+                          }}
+                        >
+                          {tier.tierNumber}
+                        </span>
+                        <h3
+                          className="text-[19px] font-bold tracking-tight"
+                          style={{ color: tier.accentColor }}
+                        >
+                          {tier.label}
+                        </h3>
+                      </div>
                       <button
                         type="button"
                         onClick={() => onToggleWhiteboardTier(tier.id)}
                         className="studio-transition inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[13px] font-semibold"
                         style={{
-                          backgroundColor: revealed
-                            ? theme.answerBg
-                            : theme.bg,
+                          backgroundColor: revealed ? theme.answerBg : theme.bg,
                           borderColor: revealed
                             ? theme.answerBorder
                             : theme.borderStrong,
@@ -1175,16 +1449,16 @@ export function SlideCanvas({
                     </div>
 
                     <p
-                      className={`tabular-nums leading-snug font-medium ${
+                      className={`tabular-nums leading-[1.35] font-medium ${
                         tier.item.prompt.length > 155
-                          ? 'text-[15px]'
+                          ? 'text-[16px]'
                           : tier.item.prompt.length > 110
-                            ? 'text-[16px]'
-                            : 'text-[18px]'
+                            ? 'text-[17.5px]'
+                            : 'text-[19.5px]'
                       }`}
                       style={{ color: theme.ink }}
                     >
-                      {tier.item.prompt}
+                      <ArabicIndicText text={tier.item.prompt} />
                     </p>
 
                     {tier.item.dhivehiText && (
@@ -1196,12 +1470,17 @@ export function SlideCanvas({
                     )}
 
                     {tier.item.visual && (
-                      <div className="min-h-0 flex-1">
+                      <div className="flex min-h-0 flex-1 w-full">
                         <SlideDiagramPlate
                           question={tier.item}
                           mode={revealed ? 'answer' : 'question'}
                           theme={theme}
-                          heightClass={revealed ? 'max-h-[120px]' : 'max-h-[168px]'}
+                          heightClass={
+                            revealed
+                              ? 'h-full max-h-[138px]'
+                              : 'h-full max-h-[192px]'
+                          }
+                          paddingClass="p-2.5"
                         />
                       </div>
                     )}
@@ -1210,17 +1489,17 @@ export function SlideCanvas({
                   {revealed && (
                     <div
                       data-testid={`whiteboard-answer-${tier.id}`}
-                      className="mt-3 rounded-xl border px-3.5 py-2.5"
+                      className="mt-3.5 border-l-[4px] px-4 py-2.5"
                       style={{
                         backgroundColor: theme.answerBg,
                         borderColor: theme.answerBorder,
                       }}
                     >
                       <p
-                        className="tabular-nums text-[16px] font-bold leading-snug"
+                        className="tabular-nums text-[17px] font-bold leading-snug"
                         style={{ color: theme.answerInk }}
                       >
-                        {tier.item.answer}
+                        <ArabicIndicText text={tier.item.answer} />
                       </p>
                     </div>
                   )}
@@ -1235,7 +1514,7 @@ export function SlideCanvas({
     }
 
     // -----------------------------------------------------------------------
-    // SLIDE 6: Exit Ticket & NIE Reflection
+    // SLIDE 6: Exit Ticket & NIE Reflection — Open Asymmetric Split
     // -----------------------------------------------------------------------
     const exitRevealed = interactive.exitRevealed;
     return (
@@ -1267,18 +1546,12 @@ export function SlideCanvas({
           </button>,
         )}
 
-        <div className="mt-5 grid min-h-0 flex-1 grid-cols-12 gap-7">
-          {/* Left: Quick Exit Ticket */}
-          <div
-            className="col-span-6 flex min-h-0 flex-col justify-between rounded-2xl border p-6"
-            style={{
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            }}
-          >
+        <div className="mt-6 grid min-h-0 flex-1 grid-cols-12 gap-9">
+          {/* Left: Open Editorial Exit Ticket */}
+          <div className="col-span-6 flex min-h-0 flex-col justify-between py-1">
             <div className="flex min-h-0 flex-1 flex-col gap-4">
               <h3
-                className="text-[20px] font-bold"
+                className="text-[17px] font-bold tracking-tight"
                 style={{ color: theme.accent }}
               >
                 Quick Exit Ticket
@@ -1287,15 +1560,16 @@ export function SlideCanvas({
               {renderEditablePrompt(
                 slide.prompt,
                 slide.id,
-                `tabular-nums font-medium leading-snug ${
+                `tabular-nums font-semibold leading-[1.3] tracking-[-0.02em] ${
                   slide.prompt.length > 170
-                    ? 'text-[18px]'
+                    ? 'text-[19px]'
                     : slide.prompt.length > 110
-                      ? 'text-[19px]'
-                      : 'text-[22px]'
+                      ? 'text-[22px]'
+                      : 'text-[25px]'
                 }`,
                 2,
                 theme.ink,
+                38,
               )}
 
               {slide.exitQuestion.dhivehiText && (
@@ -1306,12 +1580,13 @@ export function SlideCanvas({
               )}
 
               {slide.exitQuestion.visual && (
-                <div className="min-h-0 flex-1">
+                <div className="flex min-h-0 flex-1 w-full">
                   <SlideDiagramPlate
                     question={slide.exitQuestion}
                     mode={exitRevealed ? 'answer' : 'question'}
                     theme={theme}
-                    heightClass="h-full max-h-[210px]"
+                    heightClass="h-full max-h-[225px]"
+                    paddingClass="p-3.5"
                   />
                 </div>
               )}
@@ -1320,53 +1595,50 @@ export function SlideCanvas({
             {exitRevealed && (
               <div
                 data-testid="exit-ticket-answer"
-                className="mt-4 rounded-xl border-2 px-4 py-3"
+                className="mt-4 border-l-[5px] px-5 py-3.5"
                 style={{
                   backgroundColor: theme.answerBg,
                   borderColor: theme.answerBorder,
                 }}
               >
                 <p
-                  className="tabular-nums text-[19px] font-bold leading-snug"
+                  className="tabular-nums text-[20px] font-bold leading-snug"
                   style={{ color: theme.answerInk }}
                 >
-                  Check: {slide.exitQuestion.answer}
+                  Check: <ArabicIndicText text={slide.exitQuestion.answer} />
                 </p>
               </div>
             )}
           </div>
 
-          {/* Right: NIE Reflection Starters */}
+          {/* Right: Softly Tinted Reflection Column (No Nested Card Cages) */}
           <div
-            className="col-span-6 flex min-h-0 flex-col justify-between rounded-2xl border p-6"
+            className="col-span-6 flex min-h-0 flex-col justify-between rounded-2xl px-8 py-7"
             style={{
-              backgroundColor: theme.surfaceAlt,
-              borderColor: theme.accent,
+              backgroundColor: theme.surface,
             }}
           >
             <div>
               <h3
-                className="text-[20px] font-bold"
+                className="text-[18px] font-bold tracking-tight"
                 style={{ color: theme.accent }}
               >
                 NIE Lesson Reflection
               </h3>
               <p
-                className="mt-1.5 text-[16px]"
+                className="mt-1.5 text-[15.5px]"
                 style={{ color: theme.inkMuted }}
               >
-                Choose one starter and share with your partner or write in your notebook:
+                Choose one starter to share with your partner or write in your
+                notebook:
               </p>
 
-              <div className="mt-5 space-y-4">
+              <div className="mt-6 space-y-5">
                 {slide.reflectionStarters.map((starter, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border px-5 py-4"
-                    style={{
-                      backgroundColor: theme.bg,
-                      borderColor: theme.border,
-                    }}
+                    className="border-l-[3px] pl-5 py-1"
+                    style={{ borderColor: theme.accent }}
                   >
                     <p
                       className="text-[20px] font-medium italic leading-snug"
@@ -1380,8 +1652,11 @@ export function SlideCanvas({
             </div>
 
             <p
-              className="mt-4 text-[14px]"
-              style={{ color: theme.inkMuted }}
+              className="mt-5 border-t pt-3.5 text-[13.5px]"
+              style={{
+                borderColor: theme.border,
+                color: theme.inkMuted,
+              }}
             >
               NIE Key Stage 2 · Mathematical Process Skills Reflection
             </p>
@@ -1410,7 +1685,8 @@ export function SlideCanvas({
           aria-label={`Slide ${slide.slideNumber}: ${slide.title}`}
           data-testid="lesson-slide-canvas"
           data-slide-theme={theme.id}
-          data-slide-number={slide.slideNumber}
+          data-slide-font={slideFont}
+          data-slide-number={slidePosition ?? slide.slideNumber}
           className="overflow-hidden rounded-xl border shadow-lg"
           style={{
             width: `${VIRTUAL_SLIDE_W}px`,
@@ -1420,16 +1696,10 @@ export function SlideCanvas({
             backgroundColor: theme.bg,
             borderColor: theme.border,
             color: theme.ink,
+            fontFamily: getSlideFontFamilyCss(slideFont),
           }}
         >
-          {slide.kind !== 'title' && (
-            <div
-              aria-hidden="true"
-              className="h-[6px] w-full shrink-0"
-              style={{ backgroundColor: theme.accent }}
-            />
-          )}
-          <div className="h-[calc(100%-6px)] w-full">{renderSlideBody()}</div>
+          <div className="h-full w-full">{renderSlideBody()}</div>
         </section>
       </div>
     </div>

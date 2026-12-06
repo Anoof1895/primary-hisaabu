@@ -5,34 +5,53 @@ export interface SlideFilmstripProps {
   activeSlideIndex: number;
   onSelectSlide: (index: number) => void;
   theme: SlideThemeSpec;
+  visibleSlideIndices?: readonly number[];
 }
+
+const GRID_COLS_CLASS: Record<number, string> = {
+  3: 'sm:grid-cols-3',
+  4: 'sm:grid-cols-4',
+  5: 'sm:grid-cols-5',
+  6: 'sm:grid-cols-6',
+};
 
 export function SlideFilmstrip({
   deck,
   activeSlideIndex,
   onSelectSlide,
   theme,
+  visibleSlideIndices,
 }: SlideFilmstripProps) {
+  const indices =
+    visibleSlideIndices && visibleSlideIndices.length > 0
+      ? visibleSlideIndices
+      : deck.slides.map((_, idx) => idx);
+  const gridColsClass = GRID_COLS_CLASS[indices.length] ?? 'sm:grid-cols-6';
+
   return (
     <nav
       aria-label="Lesson slide filmstrip"
+      data-testid="slide-filmstrip"
       className="no-print shrink-0 border-t border-border bg-surface-elevated px-3 py-2 sm:px-4 sm:py-2.5"
     >
       <div
         role="tablist"
         aria-label="Lesson slides"
-        className="mx-auto flex max-w-[1080px] gap-2 overflow-x-auto pb-0.5 sm:grid sm:grid-cols-6 sm:overflow-visible sm:pb-0"
+        className={`mx-auto flex max-w-[1080px] gap-2 overflow-x-auto pb-0.5 sm:grid ${gridColsClass} sm:overflow-visible sm:pb-0`}
       >
-        {deck.slides.map((slide, index) => {
-          const active = index === activeSlideIndex;
+        {indices.map((deckIndex, displayPos) => {
+          const slide = deck.slides[deckIndex];
+          if (!slide) return null;
+          const active = deckIndex === activeSlideIndex;
+          const displayNumber = displayPos + 1;
           return (
             <button
               key={slide.id}
               type="button"
               role="tab"
               aria-selected={active}
-              aria-label={`Slide ${slide.slideNumber}: ${slide.navLabel}`}
-              onClick={() => onSelectSlide(index)}
+              aria-label={`Slide ${displayNumber}: ${slide.navLabel}`}
+              onClick={() => onSelectSlide(deckIndex)}
               className={`studio-transition group relative flex w-[124px] shrink-0 flex-col justify-between overflow-hidden rounded-lg border px-2.5 py-2 text-left sm:w-auto sm:shrink ${
                 active
                   ? 'border-accent ring-2 ring-accent/25 shadow-xs'
@@ -57,7 +76,7 @@ export function SlideFilmstrip({
                   className="tabular-nums text-[13px] font-bold leading-none"
                   style={{ color: active ? theme.accent : theme.inkMuted }}
                 >
-                  {slide.slideNumber}
+                  {displayNumber}
                 </span>
                 <span
                   className="truncate text-[13px] font-semibold leading-none"

@@ -5,11 +5,14 @@ import type {
   SyllabusOutcome,
   WorksheetConfig,
 } from '../types';
+import { cdc630Generator } from './CDC630';
 import { cdh432Generator } from './CDH432';
 import { cdh433Generator } from './CDH433';
 import { cdh533Generator } from './CDH533';
 import { cdh534Generator } from './CDH534';
 import { cdh535Generator } from './CDH535';
+import { cdh631Generator } from './CDH631';
+import { cdh632Generator } from './CDH632';
 import { mgm422Generator } from './MGM422';
 import { mgm423Generator } from './MGM423';
 import { mgm424Generator } from './MGM424';
@@ -18,14 +21,23 @@ import { mgm525Generator } from './MGM525';
 import { mgm526Generator } from './MGM526';
 import { mgm527Generator } from './MGM527';
 import { mgm528Generator } from './MGM528';
+import { mgm626Generator } from './MGM626';
+import { mgm627Generator } from './MGM627';
+import { mgm628Generator } from './MGM628';
+import { mgm629Generator } from './MGM629';
 import { mgp430Generator } from './MGP430';
 import { mgp431Generator } from './MGP431';
 import { mgp531Generator } from './MGP531';
 import { mgp532Generator } from './MGP532';
+import { mgp623Generator } from './MGP623';
+import { mgp624Generator } from './MGP624';
+import { mgp625Generator } from './MGP625';
 import { mgs428Generator } from './MGS428';
 import { mgs429Generator } from './MGS429';
 import { mgs529Generator } from './MGS529';
 import { mgs530Generator } from './MGS530';
+import { mgs621Generator } from './MGS621';
+import { mgs622Generator } from './MGS622';
 import { mgt425Generator } from './MGT425';
 import { mgt426Generator } from './MGT426';
 import { mps401Generator } from './MPS401';
@@ -34,6 +46,13 @@ import { mps403Generator } from './MPS403';
 import { mps501Generator } from './MPS501';
 import { mps502Generator } from './MPS502';
 import { mps503Generator } from './MPS503';
+import { mps601Generator } from './MPS601';
+import { mps602Generator } from './MPS602';
+import { mps603Generator } from './MPS603';
+import { naa605Generator } from './NAA605';
+import { naa606Generator } from './NAA606';
+import { naa607Generator } from './NAA607';
+import { naa608Generator } from './NAA608';
 import { naf413Generator } from './NAF413';
 import { naf414Generator } from './NAF414';
 import { naf415Generator } from './NAF415';
@@ -51,6 +70,13 @@ import { naf521Generator } from './NAF521';
 import { naf522Generator } from './NAF522';
 import { naf523Generator } from './NAF523';
 import { naf524Generator } from './NAF524';
+import { naf612Generator } from './NAF612';
+import { naf613Generator } from './NAF613';
+import { naf614Generator } from './NAF614';
+import { naf615Generator } from './NAF615';
+import { naf616Generator } from './NAF616';
+import { naf617Generator } from './NAF617';
+import { naf618Generator } from './NAF618';
 import { nan404Generator } from './NAN404';
 import { nan405Generator } from './NAN405';
 import { nan406Generator } from './NAN406';
@@ -64,6 +90,7 @@ import { nan508Generator } from './NAN508';
 import { nan509Generator } from './NAN509';
 import { nan510Generator } from './NAN510';
 import { nan511Generator } from './NAN511';
+import { nan604Generator } from './NAN604';
 import { nao409Generator } from './NAO409';
 import { nao410Generator } from './NAO410';
 import { nao411Generator } from './NAO411';
@@ -73,6 +100,11 @@ import { nao513Generator } from './NAO513';
 import { nao514Generator } from './NAO514';
 import { nao515Generator } from './NAO515';
 import { nao516Generator } from './NAO516';
+import { nao609Generator } from './NAO609';
+import { nao610Generator } from './NAO610';
+import { nao611Generator } from './NAO611';
+import { nar619Generator } from './NAR619';
+import { nar620Generator } from './NAR620';
 
 const generatorRegistry = new Map<string, GeneratorModule>();
 
@@ -203,3 +235,46 @@ registerGenerator(mps403Generator);
 registerGenerator(mps501Generator);
 registerGenerator(mps502Generator);
 registerGenerator(mps503Generator);
+
+// Register Grade 6 Wave A curriculum generators (17 — Strand 2 Number & Algebra: 85/100 outcomes)
+// Grade 6 Number Concept & Algebra (5)
+registerGenerator(nan604Generator);
+registerGenerator(naa605Generator);
+registerGenerator(naa606Generator);
+registerGenerator(naa607Generator);
+registerGenerator(naa608Generator);
+// Grade 6 Four Operations & Financial Literacy (3)
+registerGenerator(nao609Generator);
+registerGenerator(nao610Generator);
+registerGenerator(nao611Generator);
+// Grade 6 Fractions, Decimals & Percentages (7)
+registerGenerator(naf612Generator);
+registerGenerator(naf613Generator);
+registerGenerator(naf614Generator);
+registerGenerator(naf615Generator);
+registerGenerator(naf616Generator);
+registerGenerator(naf617Generator);
+registerGenerator(naf618Generator);
+// Grade 6 Ratio (2)
+registerGenerator(nar619Generator);
+registerGenerator(nar620Generator);
+
+// Register Grade 6 Wave B curriculum generators (15 — completes 100/100 KS2 outcomes)
+// Grade 6 Measurement & Geometry (9)
+registerGenerator(mgs621Generator);
+registerGenerator(mgs622Generator);
+registerGenerator(mgp623Generator);
+registerGenerator(mgp624Generator);
+registerGenerator(mgp625Generator);
+registerGenerator(mgm626Generator);
+registerGenerator(mgm627Generator);
+registerGenerator(mgm628Generator);
+registerGenerator(mgm629Generator);
+// Grade 6 Chance & Handling Data (3)
+registerGenerator(cdc630Generator);
+registerGenerator(cdh631Generator);
+registerGenerator(cdh632Generator);
+// Grade 6 Mathematical Process Skills (3)
+registerGenerator(mps601Generator);
+registerGenerator(mps602Generator);
+registerGenerator(mps603Generator);

@@ -36,6 +36,7 @@ export function DecimalGridSVG({
     return (
       <svg
         viewBox={`0 0 ${totalW} ${totalH}`}
+        preserveAspectRatio="xMidYMid meet"
         width="100%"
         className="block max-w-[260px]"
         role="img"
@@ -121,6 +122,7 @@ export function DecimalGridSVG({
   return (
     <svg
       viewBox={`0 0 ${totalW} ${totalH}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className="block max-w-[196px]"
       role="img"
@@ -187,58 +189,147 @@ export function DecimalGridSVG({
   );
 }
 
-function bondFontSize(label: string): number {
-  if (label.length <= 4) return 14;
-  if (label.length <= 6) return 12;
-  return 10.5;
+/**
+ * Splits a part-whole bond label cleanly onto at most 2 centered lines when it
+ * exceeds 7 characters, preferring natural semantic boundaries (parentheses,
+ * colons, operators, or balanced word breaks).
+ */
+export function splitBondLabel(rawLabel: string): string[] {
+  const label = rawLabel.trim();
+  if (label.length <= 7) return [label];
+
+  // 1. Parenthetical split: e.g. "Larger (□ + 13)" -> ["Larger", "(□ + 13)"]
+  const parenMatch = /^(.+?)\s+(\(.+\))$/.exec(label);
+  if (parenMatch) {
+    return [parenMatch[1].trim(), parenMatch[2].trim()];
+  }
+
+  // 2. Colon split: e.g. "Aisha: 3 × □" -> ["Aisha:", "3 × □"]
+  const colonMatch = /^(.+?:)\s+(.+)$/.exec(label);
+  if (colonMatch) {
+    return [colonMatch[1].trim(), colonMatch[2].trim()];
+  }
+
+  // 3. Currency/operator split: e.g. "4 × MVR 15.50" -> ["4 ×", "MVR 15.50"]
+  const opCurrencyMatch = /^(\d+\s*[×+\-−])\s+(MVR\s+.+)$/i.exec(label);
+  if (opCurrencyMatch) {
+    return [opCurrencyMatch[1].trim(), opCurrencyMatch[2].trim()];
+  }
+
+  // 4. Plain currency split: e.g. "MVR 125.50" -> ["MVR", "125.50"]
+  const mvrMatch = /^(MVR)\s+(.+)$/i.exec(label);
+  if (mvrMatch) {
+    return [mvrMatch[1].trim(), mvrMatch[2].trim()];
+  }
+
+  // 5. General balanced space split
+  const spaces: number[] = [];
+  for (let i = 0; i < label.length; i++) {
+    if (label[i] === ' ') spaces.push(i);
+  }
+  if (spaces.length > 0) {
+    let bestIdx = spaces[0];
+    let bestMax = Infinity;
+    for (const sp of spaces) {
+      const l1 = label.slice(0, sp).trim();
+      const l2 = label.slice(sp + 1).trim();
+      if (!l1 || !l2) continue;
+      const maxL = Math.max(l1.length, l2.length);
+      if (maxL < bestMax) {
+        bestMax = maxL;
+        bestIdx = sp;
+      }
+    }
+    const line1 = label.slice(0, bestIdx).trim();
+    const line2 = label.slice(bestIdx + 1).trim();
+    if (line1 && line2) {
+      return [line1, line2];
+    }
+  }
+
+  return [label];
+}
+
+function bondFontSize(lines: readonly string[], radius: number): number {
+  const maxLen = Math.max(...lines.map((l) => l.length), 1);
+  if (lines.length === 1) {
+    if (maxLen <= 4) return 14;
+    if (maxLen <= 6) return 12;
+    if (maxLen <= 8) return 10;
+    const fitted = (radius * 1.52) / (maxLen * 0.58);
+    return Math.max(7.4, Number(fitted.toFixed(1)));
+  }
+
+  // 2-line wrapped text: fit comfortably inside horizontal chord at y = cy ± 6
+  const baseCap = maxLen <= 6 ? 10.5 : maxLen <= 8 ? 9.5 : 8.6;
+  const chordUsable = radius * 1.62;
+  const fitted = chordUsable / (maxLen * 0.58);
+  return Math.max(7.2, Number(Math.min(baseCap, fitted).toFixed(1)));
 }
 
 /**
  * Monochrome print-safe 3-circle part-whole number bond diagram.
  * Displays `?` inside the `missingSlot` circle in question/interactive modes,
  * and reveals the full value highlighted in answer mode.
+ * Automatically wraps long labels (>7 chars) onto 2 centered lines with scaled
+ * typography and widened bubbles so text never spills outside its circle.
  */
 export function PartWholeBondSVG({
   visual,
   mode = 'question',
 }: PartWholeBondSVGProps) {
-  const totalW = 228;
-  const totalH = 138;
-  const radius = 28;
+  const hasLongLabel = [visual.whole, visual.leftPart, visual.rightPart].some(
+    (val) => val.trim().length > 7,
+  );
+
+  const totalW = hasLongLabel ? 264 : 232;
+  const totalH = hasLongLabel ? 166 : 142;
+  const radius = hasLongLabel ? 37 : 30;
 
   const nodes: Array<{
     slot: 'whole' | 'left' | 'right';
     cx: number;
     cy: number;
     value: string;
-  }> = [
-    { slot: 'whole', cx: 114, cy: 34, value: visual.whole },
-    { slot: 'left', cx: 52, cy: 102, value: visual.leftPart },
-    { slot: 'right', cx: 176, cy: 102, value: visual.rightPart },
-  ];
+  }> = hasLongLabel
+    ? [
+        { slot: 'whole', cx: 132, cy: 43, value: visual.whole },
+        { slot: 'left', cx: 58, cy: 121, value: visual.leftPart },
+        { slot: 'right', cx: 206, cy: 121, value: visual.rightPart },
+      ]
+    : [
+        { slot: 'whole', cx: 116, cy: 36, value: visual.whole },
+        { slot: 'left', cx: 54, cy: 104, value: visual.leftPart },
+        { slot: 'right', cx: 178, cy: 104, value: visual.rightPart },
+      ];
+
+  const wholeNode = nodes[0];
+  const leftNode = nodes[1];
+  const rightNode = nodes[2];
 
   return (
     <svg
       viewBox={`0 0 ${totalW} ${totalH}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
-      className="block max-w-[230px]"
+      className={hasLongLabel ? 'block max-w-[264px]' : 'block max-w-[232px]'}
       role="img"
       aria-label={visual.alt}
     >
       {/* Connector lines from top whole to bottom parts */}
       <line
-        x1={114}
-        y1={34}
-        x2={52}
-        y2={102}
+        x1={wholeNode.cx}
+        y1={wholeNode.cy}
+        x2={leftNode.cx}
+        y2={leftNode.cy}
         stroke="#111111"
         strokeWidth={1.5}
       />
       <line
-        x1={114}
-        y1={34}
-        x2={176}
-        y2={102}
+        x1={wholeNode.cx}
+        y1={wholeNode.cy}
+        x2={rightNode.cx}
+        y2={rightNode.cy}
         stroke="#111111"
         strokeWidth={1.5}
       />
@@ -255,6 +346,10 @@ export function PartWholeBondSVG({
             ? '#E6E6E6'
             : '#FFFFFF';
 
+        const lines = hideValue ? ['?'] : splitBondLabel(displayText);
+        const fontSize = hideValue ? 16 : bondFontSize(lines, radius);
+        const lineStep = fontSize * 1.24;
+
         return (
           <g
             key={node.slot}
@@ -270,17 +365,38 @@ export function PartWholeBondSVG({
               strokeWidth={isRevealedAnswer ? 2 : 1.5}
               strokeDasharray={hideValue ? '4 2.5' : undefined}
             />
-            <text
-              x={node.cx}
-              y={node.cy + 5}
-              textAnchor="middle"
-              fontSize={hideValue ? 16 : bondFontSize(displayText)}
-              fontWeight={isMissing ? 700 : 600}
-              fill="#111111"
-              fontFamily="IBM Plex Sans, sans-serif"
-            >
-              {displayText}
-            </text>
+            {lines.length === 1 ? (
+              <text
+                x={node.cx}
+                y={node.cy}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize={fontSize}
+                fontWeight={isMissing ? 700 : 600}
+                fill="#111111"
+                fontFamily="IBM Plex Sans, sans-serif"
+              >
+                {lines[0]}
+              </text>
+            ) : (
+              <text
+                x={node.cx}
+                y={node.cy}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize={fontSize}
+                fontWeight={isMissing ? 700 : 600}
+                fill="#111111"
+                fontFamily="IBM Plex Sans, sans-serif"
+              >
+                <tspan x={node.cx} y={node.cy - lineStep / 2}>
+                  {lines[0]}
+                </tspan>
+                <tspan x={node.cx} y={node.cy + lineStep / 2}>
+                  {lines[1]}
+                </tspan>
+              </text>
+            )}
           </g>
         );
       })}

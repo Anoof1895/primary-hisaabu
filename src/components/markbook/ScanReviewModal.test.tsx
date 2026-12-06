@@ -91,7 +91,7 @@ describe('ScanReviewModal clipboard paste & mobile camera support', () => {
 
     expect(
       screen.getByText(
-        'Drop, paste (Ctrl+V), or click to choose a marksheet photo',
+        /Drop, paste \((Cmd\/Ctrl\+V|⌘V)\), or click to choose a marksheet photo/,
       ),
     ).toBeInTheDocument();
     expect(
@@ -200,13 +200,45 @@ describe('ScanReviewModal clipboard paste & mobile camera support', () => {
       );
 
       expect(
-        await screen.findByText('Press Ctrl+V (or Cmd+V) to paste'),
+        await screen.findByText(/Press (Cmd\/Ctrl\+V|⌘V) to paste/),
       ).toBeInTheDocument();
     } finally {
       Object.defineProperty(navigator, 'clipboard', {
         configurable: true,
         value: originalClipboard,
       });
+    }
+  });
+
+  it('displays native ⌘V paste shortcut copy on macOS platforms', () => {
+    const platformDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      'platform',
+    );
+    Object.defineProperty(navigator, 'platform', {
+      configurable: true,
+      value: 'MacIntel',
+    });
+
+    try {
+      render(
+        <ScanReviewModal
+          settings={defaultSettings}
+          onOpenSettings={vi.fn()}
+          onLoadIntoMarkbook={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      );
+
+      expect(
+        screen.getByText(
+          'Drop, paste (⌘V), or click to choose a marksheet photo',
+        ),
+      ).toBeInTheDocument();
+    } finally {
+      if (platformDescriptor) {
+        Object.defineProperty(navigator, 'platform', platformDescriptor);
+      }
     }
   });
 });

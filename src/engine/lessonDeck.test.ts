@@ -2,16 +2,28 @@ import { describe, expect, it } from 'vitest';
 import { getOutcomeByCode, SYLLABUS_OUTCOMES } from '../data/syllabus';
 import {
   applyLessonDeckEdits,
+  DEFAULT_SLIDE_THEME_ID,
   generateLessonDeck,
+  loadSlideThemeId,
+  migrateSlideThemeId,
   NIE_REFLECTION_STARTERS,
   normalizeQuestionKey,
   rerollGuidedPracticeQuestion,
+  saveSlideThemeId,
+  SLIDE_THEME_LIST,
+  SLIDE_THEME_STORAGE_KEY,
   toStudentLearningIntention,
 } from './lessonDeck';
 
-describe('lessonDeck engine (68-outcome NIE coverage)', () => {
-  it('deterministically generates valid 6-slide lesson decks across ALL 68 NIE outcomes', () => {
-    expect(SYLLABUS_OUTCOMES).toHaveLength(68);
+describe('lessonDeck engine (100/100 KS2 NIE curriculum coverage)', () => {
+  it('deterministically generates valid 6-slide lesson decks across ALL 100 KS2 outcomes (0 coming_soon)', () => {
+    expect(SYLLABUS_OUTCOMES).toHaveLength(100);
+    const readyOutcomes = SYLLABUS_OUTCOMES.filter((o) => o.status === 'ready');
+    const comingSoonOutcomes = SYLLABUS_OUTCOMES.filter(
+      (o) => o.status === 'coming_soon',
+    );
+    expect(readyOutcomes).toHaveLength(100);
+    expect(comingSoonOutcomes).toHaveLength(0);
 
     for (const outcome of SYLLABUS_OUTCOMES) {
       const deck1 = generateLessonDeck(outcome, 'MV-4K9P', 'FAEC');
@@ -136,12 +148,62 @@ describe('lessonDeck engine (68-outcome NIE coverage)', () => {
     expect(base.slides[0].title).toBe(outcome.shortTitle);
   });
 
-  it('normalizes 3rd-person syllabus verbs cleanly into student learning intentions', () => {
+  it('normalizes 3rd-person syllabus verbs cleanly into student learning intentions and success criteria', () => {
     expect(
       toStudentLearningIntention('Gathers and organizes data in appropriate graphs.'),
     ).toBe('We are learning to gather and organize data in appropriate graphs.');
     expect(
       toStudentLearningIntention('Measures, estimates and compares lengths in cm and m.'),
     ).toBe('We are learning to measure, estimate and compare lengths in cm and m.');
+
+    // NAN404.a regression check: coordinated "and writes" -> "and write"
+    const nan404 = getOutcomeByCode('NAN404')!;
+    const deck = generateLessonDeck(nan404, 'MV-4K9P', 'FAEC');
+    expect(deck.slides[0].successCriteria[0]).toBe(
+      'I can identify the patterns of number names and write numbers in figures and words in English and Dhivehi.',
+    );
+
+    // MPS401.b regression check: plural noun "procedures" stays intact while "explains" -> "explain"
+    expect(
+      toStudentLearningIntention(
+        'Uses appropriate procedures and explains reasoning clearly.',
+      ),
+    ).toBe('We are learning to use appropriate procedures and explain reasoning clearly.');
+
+    // Audit ALL 100 outcomes for zero leftover coordinated 3rd-person verbs after "and"
+    const forbiddenThirdPerson =
+      /\band (writes|reads|explains|demonstrates|uses|discusses|draws|solves|orders|identifies|compares|estimates|records|measures|constructs|calculates|represents|finds|describes)\b/i;
+    for (const outcome of SYLLABUS_OUTCOMES) {
+      const d = generateLessonDeck(outcome, 'MV-4K9P', 'FAEC');
+      expect(
+        d.slides[0].learningIntention,
+        `${outcome.code} learning intention`,
+      ).not.toMatch(forbiddenThirdPerson);
+      for (const sc of d.slides[0].successCriteria) {
+        expect(sc, `${outcome.code} success criterion`).not.toMatch(
+          forbiddenThirdPerson,
+        );
+      }
+    }
+  });
+
+  it('migrates legacy slide theme IDs cleanly and persists all 4 Studio Themes', () => {
+    expect(SLIDE_THEME_LIST).toHaveLength(4);
+    expect(DEFAULT_SLIDE_THEME_ID).toBe('maldives-editorial');
+
+    expect(migrateSlideThemeId('light')).toBe('maldives-editorial');
+    expect(migrateSlideThemeId('warm')).toBe('warm-studio');
+    expect(migrateSlideThemeId('dark')).toBe('midnight-keynote');
+    expect(migrateSlideThemeId('dark-board')).toBe('midnight-keynote');
+    expect(migrateSlideThemeId('unknown-theme')).toBe('maldives-editorial');
+    expect(migrateSlideThemeId(null)).toBe('maldives-editorial');
+
+    // Persists & reloads cleanly via localStorage
+    localStorage.setItem(SLIDE_THEME_STORAGE_KEY, 'dark-board');
+    expect(loadSlideThemeId()).toBe('midnight-keynote');
+
+    saveSlideThemeId('chalkboard-botanical');
+    expect(loadSlideThemeId()).toBe('chalkboard-botanical');
+    localStorage.removeItem(SLIDE_THEME_STORAGE_KEY);
   });
 });

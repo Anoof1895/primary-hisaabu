@@ -189,25 +189,25 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
 
   return (
     <div
-      className="h-full w-full flex flex-col gap-3 select-none"
+      className="h-full w-full flex flex-col gap-2 select-none"
       style={{ color: tokens.ink }}
       data-testid="area-model-lab"
     >
       {/* Top Control Bar */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2"
+        className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl px-2.5 py-1.5"
         style={{
           backgroundColor: tokens.panelBg,
           border: `1.5px solid ${tokens.border}`,
         }}
       >
         {/* Factor Inputs */}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Factor A */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <label
               htmlFor="area-factor-a"
-              className="text-xs font-bold uppercase tracking-wider"
+              className="text-[11px] font-bold uppercase tracking-wider"
               style={{ color: tokens.inkMuted }}
             >
               Factor A
@@ -217,7 +217,7 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
               aria-label="Decrease Factor A"
               onClick={() => handleFactorAChange(factorA - 1)}
               disabled={factorA <= FACTOR_A_MIN}
-              className="min-h-[40px] min-w-[40px] rounded-lg px-2 text-lg leading-none disabled:opacity-40"
+              className="min-h-[34px] min-w-[34px] rounded-lg px-2 text-base leading-none disabled:opacity-40"
               style={getLabButtonStyle(theme, 'secondary')}
             >
               −
@@ -234,7 +234,7 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
                   handleFactorAChange(parsed);
                 }
               }}
-              className="min-h-[40px] w-24 rounded-lg px-2 text-center text-lg font-bold tabular-nums"
+              className="min-h-[34px] w-20 rounded-lg px-2 text-center text-base font-bold tabular-nums"
               style={{
                 backgroundColor: tokens.cardBg,
                 border: `1.5px solid ${tokens.borderStrong}`,
@@ -246,7 +246,7 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
               aria-label="Increase Factor A"
               onClick={() => handleFactorAChange(factorA + 1)}
               disabled={factorA >= FACTOR_A_MAX}
-              className="min-h-[40px] min-w-[40px] rounded-lg px-2 text-lg leading-none disabled:opacity-40"
+              className="min-h-[34px] min-w-[34px] rounded-lg px-2 text-base leading-none disabled:opacity-40"
               style={getLabButtonStyle(theme, 'secondary')}
             >
               +
@@ -254,7 +254,7 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
           </div>
 
           <span
-            className="text-xl font-extrabold"
+            className="text-lg font-extrabold"
             style={{ color: tokens.accent }}
             aria-hidden="true"
           >
@@ -262,10 +262,10 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
           </span>
 
           {/* Factor B */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <label
               htmlFor="area-factor-b"
-              className="text-xs font-bold uppercase tracking-wider"
+              className="text-[11px] font-bold uppercase tracking-wider"
               style={{ color: tokens.inkMuted }}
             >
               Factor B
@@ -275,7 +275,7 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
               aria-label="Decrease Factor B"
               onClick={() => handleFactorBChange(factorB - 1)}
               disabled={factorB <= FACTOR_B_MIN}
-              className="min-h-[40px] min-w-[40px] rounded-lg px-2 text-lg leading-none disabled:opacity-40"
+              className="min-h-[34px] min-w-[34px] rounded-lg px-2 text-base leading-none disabled:opacity-40"
               style={getLabButtonStyle(theme, 'secondary')}
             >
               −
@@ -292,7 +292,7 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
                   handleFactorBChange(parsed);
                 }
               }}
-              className="min-h-[40px] w-20 rounded-lg px-2 text-center text-lg font-bold tabular-nums"
+              className="min-h-[34px] w-16 rounded-lg px-2 text-center text-base font-bold tabular-nums"
               style={{
                 backgroundColor: tokens.cardBg,
                 border: `1.5px solid ${tokens.borderStrong}`,
@@ -304,7 +304,7 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
               aria-label="Increase Factor B"
               onClick={() => handleFactorBChange(factorB + 1)}
               disabled={factorB >= FACTOR_B_MAX}
-              className="min-h-[40px] min-w-[40px] rounded-lg px-2 text-lg leading-none disabled:opacity-40"
+              className="min-h-[34px] min-w-[34px] rounded-lg px-2 text-base leading-none disabled:opacity-40"
               style={getLabButtonStyle(theme, 'secondary')}
             >
               +
@@ -313,7 +313,7 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
         </div>
 
         {/* Presets & Reveal Controls */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           {PRESETS.map((preset) => {
             const isActive = factorA === preset.factorA && factorB === preset.factorB;
             return (
@@ -321,7 +321,7 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
                 key={preset.label}
                 type="button"
                 onClick={() => updateFactors(preset.factorA, preset.factorB)}
-                className="min-h-[40px] rounded-lg px-2.5 text-sm tabular-nums"
+                className="min-h-[34px] rounded-lg px-2.5 text-xs sm:text-sm tabular-nums"
                 style={getLabButtonStyle(theme, isActive ? 'active' : 'secondary')}
               >
                 {preset.label}
@@ -331,7 +331,7 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
           <button
             type="button"
             onClick={handleRandom}
-            className="min-h-[40px] rounded-lg px-2.5 text-sm"
+            className="min-h-[34px] rounded-lg px-2.5 text-xs sm:text-sm"
             style={getLabButtonStyle(theme, 'secondary')}
           >
             Random
@@ -339,7 +339,7 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
           <button
             type="button"
             onClick={revealAll}
-            className="min-h-[40px] rounded-lg px-3 text-sm"
+            className="min-h-[34px] rounded-lg px-2.5 text-xs sm:text-sm"
             style={getLabButtonStyle(theme, 'answer')}
           >
             Reveal All
@@ -347,7 +347,7 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
           <button
             type="button"
             onClick={hideAll}
-            className="min-h-[40px] rounded-lg px-3 text-sm"
+            className="min-h-[34px] rounded-lg px-2.5 text-xs sm:text-sm"
             style={getLabButtonStyle(theme, 'secondary')}
           >
             Hide All
@@ -357,7 +357,7 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
 
       {/* Main SVG Area Model Canvas */}
       <div
-        className="flex-1 min-h-0 flex items-center justify-center rounded-xl p-2"
+        className="flex-1 min-h-[240px] flex items-center justify-center rounded-xl p-2"
         style={{
           backgroundColor: tokens.svgBg,
           border: `1.5px solid ${tokens.border}`,
@@ -551,7 +551,7 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
 
       {/* Live Running Sum Bar */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2.5"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2"
         style={{
           backgroundColor: allRevealed ? tokens.answerBg : tokens.panelBg,
           border: `1.5px solid ${allRevealed ? tokens.answerBorder : tokens.border}`,

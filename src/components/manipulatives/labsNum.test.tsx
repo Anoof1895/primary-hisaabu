@@ -7,7 +7,7 @@ import { PlaceValueLab } from './PlaceValueLab';
 
 describe('AreaModelLab', () => {
   it('renders default 34 × 13 grid and toggles a cell on click and keyboard', () => {
-    render(<AreaModelLab theme={SLIDE_THEMES.light} />);
+    render(<AreaModelLab theme={SLIDE_THEMES['maldives-editorial']} />);
 
     const cell00 = screen.getByTestId('area-cell-0-0');
     expect(cell00).toHaveTextContent('30 × 10');
@@ -26,7 +26,7 @@ describe('AreaModelLab', () => {
   });
 
   it('reveals all partial products (442) and hides all', () => {
-    render(<AreaModelLab theme={SLIDE_THEMES['dark-board']} />);
+    render(<AreaModelLab theme={SLIDE_THEMES['chalkboard-botanical']} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Reveal All' }));
     const sumBar = screen.getByTestId('area-sum-bar');
@@ -39,7 +39,7 @@ describe('AreaModelLab', () => {
   });
 
   it('switches to 1,234 × 6 preset, resets revealed cells, and reveals 7,404', () => {
-    render(<AreaModelLab theme={SLIDE_THEMES.warm} />);
+    render(<AreaModelLab theme={SLIDE_THEMES['warm-studio']} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Reveal All' }));
     expect(screen.getByTestId('area-sum-bar')).toHaveTextContent('442');
@@ -59,7 +59,7 @@ describe('AreaModelLab', () => {
 describe('PlaceValueLab', () => {
   it('auto-selects initial mode from outcomeCode', () => {
     const { unmount } = render(
-      <PlaceValueLab theme={SLIDE_THEMES.light} outcomeCode="NAN504" />,
+      <PlaceValueLab theme={SLIDE_THEMES['maldives-editorial']} outcomeCode="NAN504" />,
     );
     expect(screen.getByRole('button', { name: 'Grade 5 (8-Digit)' })).toHaveAttribute(
       'aria-pressed',
@@ -68,7 +68,7 @@ describe('PlaceValueLab', () => {
     expect(screen.getByTestId('reveal-card-standard')).toHaveTextContent('3,412,650');
     unmount();
 
-    render(<PlaceValueLab theme={SLIDE_THEMES.light} outcomeCode="NAF521" />);
+    render(<PlaceValueLab theme={SLIDE_THEMES['maldives-editorial']} outcomeCode="NAF521" />);
     expect(
       screen.getByRole('button', { name: 'Decimals (H T O . t h th)' }),
     ).toHaveAttribute('aria-pressed', 'true');
@@ -76,7 +76,7 @@ describe('PlaceValueLab', () => {
   });
 
   it('switches modes, steps column digits, and shifts × 10 / ÷ 10 with overflow/underflow guards', () => {
-    render(<PlaceValueLab theme={SLIDE_THEMES['dark-board']} />);
+    render(<PlaceValueLab theme={SLIDE_THEMES['chalkboard-botanical']} />);
 
     // Default Grade 4 = 42,580
     expect(screen.getByTestId('reveal-card-standard')).toHaveTextContent('42,580');
@@ -113,7 +113,7 @@ describe('PlaceValueLab', () => {
   });
 
   it('toggles all 4 reveal cards including Dhivehi Words with .dhivehi class and Thaana output', () => {
-    render(<PlaceValueLab theme={SLIDE_THEMES.warm} />);
+    render(<PlaceValueLab theme={SLIDE_THEMES['warm-studio']} />);
 
     const standardCard = screen.getByTestId('reveal-card-standard');
     const expandedCard = screen.getByTestId('reveal-card-expanded');
@@ -150,7 +150,7 @@ describe('PlaceValueLab', () => {
   });
 
   it('renders full non-truncated place-value column sublabels across Grade 4, Grade 5, and Decimals modes', () => {
-    render(<PlaceValueLab theme={SLIDE_THEMES.light} />);
+    render(<PlaceValueLab theme={SLIDE_THEMES['maldives-editorial']} />);
 
     const assertNoTruncate = (testId: string, expectedText: string) => {
       const el = screen.getByTestId(testId);

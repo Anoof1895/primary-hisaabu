@@ -17,6 +17,7 @@ import type {
   SyllabusOutcome,
   WorksheetConfig,
 } from '../types';
+import { fractionModelStyleFor } from '../visualVariety';
 
 /**
  * NAF517 (Grade 5 — Fractions and decimals (F), NIE p. 48):
@@ -267,6 +268,14 @@ function buildSupportDailyLife(qNum: number, rng: Rng): BuiltQuestion {
       id: `naf517-q${qNum}`,
       number: qNum,
       prompt: `${student} buys ${sc.whole} ${sc.rem}/${sc.den} ${sc.unit} of ${sc.item}. Write this daily-life measurement as an improper fraction (in ${unitWordPlural(sc.den)} of a ${sc.unit === 'litres' ? 'litre' : 'kg'}).`,
+      visual: {
+        type: 'fraction-model',
+        style: 'pizza',
+        denominator: sc.den,
+        shaded: num,
+        label: `${sc.whole} ${sc.rem}/${sc.den}`,
+        alt: `Multi-whole pizza fraction model showing ${sc.whole} full wholes and ${sc.rem}/${sc.den} shaded (${num}/${sc.den}).`,
+      },
       answerLines: 2,
       answer: `${num}/${sc.den} ${sc.unit}`,
       workingSteps: [
@@ -295,11 +304,14 @@ function buildSupportBarFromMixed(qNum: number, rng: Rng): BuiltQuestion {
     question: {
       id: `naf517-q${qNum}`,
       number: qNum,
-      prompt: `The diagram below models the mixed number ${whole} ${rem}/${den}. How many ${unitWord(den)}-sized parts are shaded in total? Write your answer as an improper fraction.`,
+      prompt: `The ${fractionModelStyleFor(den, qNum) === 'pizza' ? 'pizza' : 'pie'} diagram below models the mixed number ${whole} ${rem}/${den}. How many ${unitWord(den)}-sized parts are shaded in total? Write your answer as an improper fraction.`,
       visual: {
-        type: 'fraction-bar',
-        bars: [{ denominator: den, shaded: num, label: `${whole} ${rem}/${den}` }],
-        alt: `Fraction bars showing ${whole} ${rem}/${den} shaded in ${unitWordPlural(den)}.`,
+        type: 'fraction-model',
+        style: fractionModelStyleFor(den, qNum) === 'pizza' ? 'pizza' : 'pie',
+        denominator: den,
+        shaded: num,
+        label: `${whole} ${rem}/${den}`,
+        alt: `Fraction model showing ${whole} ${rem}/${den} shaded in ${unitWordPlural(den)}.`,
       },
       answerLines: 1,
       answer: `${num}/${den}`,

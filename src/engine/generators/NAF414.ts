@@ -12,6 +12,7 @@ import type {
   SyllabusOutcome,
   WorksheetConfig,
 } from '../types';
+import { fractionModelStyleFor } from '../visualVariety';
 
 /**
  * NAF414 (Grade 4 — Fractions and decimals (F), NIE p. 33):
@@ -202,6 +203,7 @@ function buildSupportMissingNumerator(qNum: number, rng: Rng): BuiltQuestion {
   const base = family.base;
   const target = rng.pick(family.members.slice(1));
   const scale = target.den / base.den;
+  const modelStyle = fractionModelStyleFor(target.den, qNum);
 
   return {
     signature: `sup-miss-num:${fmtFrac(base)}=?/${target.den}`,
@@ -209,6 +211,20 @@ function buildSupportMissingNumerator(qNum: number, rng: Rng): BuiltQuestion {
       id: `naf414-q${qNum}`,
       number: qNum,
       prompt: `Find the missing numerator to make the fractions equivalent: ${fmtFrac(base)} = ___ / ${target.den}`,
+      visual: {
+        type: 'fraction-model',
+        style: modelStyle,
+        denominator: base.den,
+        shaded: base.num,
+        label: fmtFrac(base),
+        compareWith: {
+          denominator: target.den,
+          shaded: target.num,
+          label: fmtFrac(target),
+          hideLabel: true,
+        },
+        alt: `Two equal ${modelStyle} fraction models showing ${fmtFrac(base)} and an equivalent shaded amount divided into ${target.den} equal parts.`,
+      },
       answerLines: 1,
       answer: `${target.num} (${fmtFrac(target)})`,
       workingSteps: [
@@ -294,6 +310,20 @@ function buildSupportContextRoshi(qNum: number, rng: Rng): BuiltQuestion {
       id: `naf414-q${qNum}`,
       number: qNum,
       prompt: `${studentA} cuts a ${food} into ${base.den} equal pieces and eats ${base.num} (${fmtFrac(base)}). ${studentB} cuts an identical ${food} into ${target.den} equal pieces. How many pieces must ${studentB} eat to have the same amount?`,
+      visual: {
+        type: 'fraction-model',
+        style: 'pie',
+        denominator: base.den,
+        shaded: base.num,
+        label: fmtFrac(base),
+        compareWith: {
+          denominator: target.den,
+          shaded: target.num,
+          label: fmtFrac(target),
+          hideLabel: true,
+        },
+        alt: `Two pie models comparing ${fmtFrac(base)} with an equivalent fraction in ${target.den} equal pieces.`,
+      },
       answerLines: 2,
       answer: `${target.num} pieces (${fmtFrac(target)})`,
       workingSteps: [

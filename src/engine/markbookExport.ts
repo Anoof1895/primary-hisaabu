@@ -1,7 +1,15 @@
 import * as XLSX from 'xlsx';
-import { computeClassSummary } from './markbookCalc';
+import {
+  computeClassSummary,
+  DEFAULT_GRADING_BANDS,
+  sanitizeGradingBands,
+} from './markbookCalc';
 import { sanitizeMarkbookStore } from './markbookStorage';
-import type { MarkbookClass, MarkbookStore } from './markbookTypes';
+import type {
+  GradingBands,
+  MarkbookClass,
+  MarkbookStore,
+} from './markbookTypes';
 
 /**
  * Converts a 0-based column index into an Excel column letter (0 -> A, 25 -> Z, 26 -> AA).
@@ -39,8 +47,12 @@ export function buildExportFilename(
  *    (`=SUM(...)`, `=COUNT(...)`, `=IF(..., ROUND(..., 1), 0)`), and bottom `Class Average` row.
  * 2. `Summary`: Per-test statistics (`Attended`, `Class Avg`, `Highest`, `Lowest`) and Tier breakdown.
  */
-export function buildMarkbookWorkbook(cls: MarkbookClass): XLSX.WorkBook {
-  const summary = computeClassSummary(cls);
+export function buildMarkbookWorkbook(
+  cls: MarkbookClass,
+  bands: GradingBands = DEFAULT_GRADING_BANDS,
+): XLSX.WorkBook {
+  const safeBands = sanitizeGradingBands(bands);
+  const summary = computeClassSummary(cls, safeBands);
   const testCount = cls.tests.length;
   const studentCount = cls.students.length;
 
@@ -274,36 +286,45 @@ export function buildMarkbookWorkbook(cls: MarkbookClass): XLSX.WorkBook {
         tStats?.lowest ?? '-',
       ];
     }),
-    [],
-    ['Tier Breakdown'],
-    ['Tier', 'Score Range', 'Student Count', 'Students'],
-    [
-      'Support',
-      '< 50%',
-      summary.tierCounts.Support,
-      summary.tierStudents.Support.join(', ') || '-',
-    ],
-    [
-      'Core',
-      '50% - 84%',
-      summary.tierCounts.Core,
-      summary.tierStudents.Core.join(', ') || '-',
-    ],
-    [
-      'Challenge',
-      '>= 85%',
-      summary.tierCounts.Challenge,
-      summary.tierStudents.Challenge.join(', ') || '-',
-    ],
   ];
 
-  if (summary.tierCounts.Unassessed > 0) {
-    summaryRows.push([
-      'Not Yet Assessed',
-      '0 tests attended',
-      summary.tierCounts.Unassessed,
-      summary.tierStudents.Unassessed.join(', '),
-    ]);
+  if (safeBands.showTierColumn) {
+    const coreUpper = Math.max(
+      safeBands.supportMaxPct,
+      safeBands.challengeMinPct - 1,
+    );
+    summaryRows.push(
+      [],
+      ['Tier Breakdown'],
+      ['Tier', 'Score Range', 'Student Count', 'Students'],
+      [
+        'Support',
+        `< ${safeBands.supportMaxPct}%`,
+        summary.tierCounts.Support,
+        summary.tierStudents.Support.join(', ') || '-',
+      ],
+      [
+        'Core',
+        `${safeBands.supportMaxPct}% - ${coreUpper}%`,
+        summary.tierCounts.Core,
+        summary.tierStudents.Core.join(', ') || '-',
+      ],
+      [
+        'Challenge',
+        `>= ${safeBands.challengeMinPct}%`,
+        summary.tierCounts.Challenge,
+        summary.tierStudents.Challenge.join(', ') || '-',
+      ],
+    );
+
+    if (summary.tierCounts.Unassessed > 0) {
+      summaryRows.push([
+        'Not Yet Assessed',
+        '0 tests attended',
+        summary.tierCounts.Unassessed,
+        summary.tierStudents.Unassessed.join(', '),
+      ]);
+    }
   }
 
   const summarySheet = XLSX.utils.aoa_to_sheet(summaryRows);
@@ -323,8 +344,11 @@ export function buildMarkbookWorkbook(cls: MarkbookClass): XLSX.WorkBook {
   return wb;
 }
 
-export function downloadMarkbookExcel(cls: MarkbookClass): void {
-  const wb = buildMarkbookWorkbook(cls);
+export function downloadMarkbookExcel(
+  cls: MarkbookClass,
+  bands: GradingBands = DEFAULT_GRADING_BANDS,
+): void {
+  const wb = buildMarkbookWorkbook(cls, bands);
   XLSX.writeFile(wb, buildExportFilename(cls, 'xlsx'));
 }
 
@@ -336,8 +360,13 @@ function escapeCsvCell(value: string | number): string {
   return str;
 }
 
-export function buildMarkbookCsv(cls: MarkbookClass): string {
-  const summary = computeClassSummary(cls);
+export function buildMarkbookCsv(
+  cls: MarkbookClass,
+  bands: GradingBands = DEFAULT_GRADING_BANDS,
+): string {
+  const safeBands = sanitizeGradingBands(bands);
+  const summary = computeClassSummary(cls, safeBands);
+  const includeTier = safeBands.showTierColumn;
   const rows: Array<Array<string | number>> = [
     [
       'No.',
@@ -347,7 +376,7 @@ export function buildMarkbookCsv(cls: MarkbookClass): string {
       'Tests Attended',
       'Avg (Attended)',
       '%',
-      'Tier',
+      ...(includeTier ? ['Tier'] : []),
     ],
     [
       '',
@@ -357,7 +386,7 @@ export function buildMarkbookCsv(cls: MarkbookClass): string {
       cls.tests.length,
       '',
       '',
-      '',
+      ...(includeTier ? [''] : []),
     ],
     ...cls.students.map((student) => {
       const stats = summary.studentStatsById[student.id];
@@ -372,7 +401,7 @@ export function buildMarkbookCsv(cls: MarkbookClass): string {
         stats?.testsAttempted ?? 0,
         stats?.avgAttended ?? '-',
         stats?.percentage ?? '-',
-        stats?.tier ?? '-',
+        ...(includeTier ? [stats?.tier ?? '-'] : []),
       ];
     }),
   ];
@@ -396,8 +425,11 @@ function triggerTextDownload(
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function downloadMarkbookCsv(cls: MarkbookClass): void {
-  const csv = buildMarkbookCsv(cls);
+export function downloadMarkbookCsv(
+  cls: MarkbookClass,
+  bands: GradingBands = DEFAULT_GRADING_BANDS,
+): void {
+  const csv = buildMarkbookCsv(cls, bands);
   triggerTextDownload(
     csv,
     buildExportFilename(cls, 'csv'),

@@ -4,7 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { QuestionVisualRenderer } from '../components/visuals/QuestionVisualRenderer';
 import { getOutcomeByCode } from '../data/syllabus';
-import { generateLessonDeck, type SlideThemeId } from './lessonDeck';
+import {
+  generateLessonDeck,
+  SLIDE_THEME_LIST,
+  type SlideThemeId,
+} from './lessonDeck';
 import type { ManipulativeId } from './manipulativeRegistry';
 import {
   buildLessonPptxFilename,
@@ -94,7 +98,7 @@ describe('pptxExport & svgToPng', () => {
     const { rasterizer, visualCalls, dhivehiCalls } = createMockRasterizer();
 
     const buffer = await generateLessonPptxBuffer(deck, {
-      themeId: 'light',
+      themeId: 'maldives-editorial',
       rasterizer,
     });
 
@@ -154,49 +158,49 @@ describe('pptxExport & svgToPng', () => {
       {
         code: 'NAF414',
         labId: 'fraction-wall',
-        themeId: 'light',
+        themeId: 'maldives-editorial',
         expectedBoardToken: '1/12',
       },
       {
         code: 'CDH535',
         labId: 'carroll-diagram',
-        themeId: 'warm',
+        themeId: 'warm-studio',
         expectedBoardToken: 'Multiple of 5',
       },
       {
         code: 'NAO515',
         labId: 'integer-counters',
-        themeId: 'dark-board',
+        themeId: 'chalkboard-botanical',
         expectedBoardToken: 'Counter Supply Tray',
       },
       {
         code: 'NAO410',
         labId: 'area-model',
-        themeId: 'light',
+        themeId: 'midnight-keynote',
         expectedBoardToken: 'Partition and multiply',
       },
       {
         code: 'NAN404',
         labId: 'place-value',
-        themeId: 'warm',
+        themeId: 'warm-studio',
         expectedBoardToken: 'Movable Digit Tiles',
       },
       {
         code: 'MGP532',
         labId: 'cartesian-q1',
-        themeId: 'light',
+        themeId: 'maldives-editorial',
         expectedBoardToken: 'Draggable Points',
       },
       {
         code: 'MGP531',
         labId: 'protractor',
-        themeId: 'dark-board',
+        themeId: 'chalkboard-botanical',
         expectedBoardToken: 'Reflex',
       },
       {
         code: 'MGM526',
         labId: 'cube-volume',
-        themeId: 'light',
+        themeId: 'midnight-keynote',
         expectedBoardToken: 'Total Volume',
       },
     ];
@@ -254,7 +258,7 @@ describe('pptxExport & svgToPng', () => {
     const { rasterizer, visualCalls } = createMockRasterizer();
 
     const buffer = await generateLessonPptxBuffer(deck, {
-      themeId: 'dark-board',
+      themeId: 'chalkboard-botanical',
       rasterizer,
     });
 
@@ -265,5 +269,26 @@ describe('pptxExport & svgToPng', () => {
     expect(slideFiles).toHaveLength(10);
     expect(visualCalls.length).toBeGreaterThanOrEqual(4);
     await assertNoBrandingOrSeedOnAnySlide(zip);
+  });
+
+  it('exports all 4 Studio Themes with matching cover spine hex colors and zero branding clutter', async () => {
+    const outcome = getOutcomeByCode('NAN404')!;
+    const deck = generateLessonDeck(outcome, 'MV-4K9P', 'FAEC');
+
+    for (const theme of SLIDE_THEME_LIST) {
+      const { rasterizer } = createMockRasterizer();
+      const buffer = await generateLessonPptxBuffer(deck, {
+        themeId: theme.id,
+        rasterizer,
+      });
+      const zip = await JSZip.loadAsync(buffer);
+      await assertNoBrandingOrSeedOnAnySlide(zip);
+
+      const slide1Xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
+      // Asymmetric editorial cover spine uses exact coverBg color hex (without #)
+      expect(slide1Xml.toUpperCase()).toContain(
+        theme.coverBg.replace('#', '').toUpperCase(),
+      );
+    }
   });
 });

@@ -203,6 +203,7 @@ export function VennDiagramSVG({
   return (
     <svg
       viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className="block max-w-[270px]"
       role="img"

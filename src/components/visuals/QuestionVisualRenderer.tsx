@@ -2,21 +2,29 @@ import type { PaperSpacing, QuestionVisual } from '../../engine/types';
 import { AreaModelSVG } from './AreaModelSVG';
 import { BarChartSVG } from './BarChartSVG';
 import { CarrollDiagramSVG } from './CarrollDiagramSVG';
+import { Cartesian4QSVG } from './Cartesian4QSVG';
 import { CartesianQ1SVG } from './CartesianQ1SVG';
 import { CompassGridSVG } from './CompassGridSVG';
 import { CompositeGridSVG } from './CompositeGridSVG';
 import { DecimalPlaceValueSVG } from './DecimalPlaceValueSVG';
 import { DecimalGridSVG, PartWholeBondSVG } from './DecimalVisualsSVG';
+import { DisplacementCylinderSVG } from './DisplacementCylinderSVG';
 import { DotArraySVG } from './DotArraySVG';
+import { DoubleNumberLineSVG } from './DoubleNumberLineSVG';
 import { FractionBarSVG } from './FractionBarSVG';
+import { FractionModelSVG } from './FractionModelSVG';
 import { IntegerCountersSVG } from './IntegerCountersSVG';
 import { IsometricCubesSVG } from './IsometricCubesSVG';
 import { LikelihoodScaleSVG } from './LikelihoodScaleSVG';
 import { LineGraphSVG } from './LineGraphSVG';
+import { MvrMoneySVG } from './MvrMoneySVG';
 import { NumberLineSVG } from './NumberLineSVG';
+import { PieChartSVG } from './PieChartSVG';
 import { PlaceValueChartSVG } from './PlaceValueChartSVG';
+import { Prism3DSVG } from './Prism3DSVG';
 import { ProtractorAngleSVG } from './ProtractorAngleSVG';
 import { ShapeGeometrySVG } from './ShapeGeometrySVG';
+import { SolidNetSVG } from './SolidNetSVG';
 import { TimelineSVG } from './TimelineSVG';
 import { VennDiagramSVG } from './VennDiagramSVG';
 
@@ -27,6 +35,7 @@ export interface QuestionVisualRendererProps {
   mode?: VisualRenderMode;
   spacing?: PaperSpacing;
   compact?: boolean;
+  fitContainer?: boolean;
   onColumnSelect?: (index: number) => void;
 }
 
@@ -35,6 +44,7 @@ export function QuestionVisualRenderer({
   mode = 'question',
   spacing,
   compact = false,
+  fitContainer = false,
   onColumnSelect,
 }: QuestionVisualRendererProps) {
   let content;
@@ -108,6 +118,30 @@ export function QuestionVisualRenderer({
     case 'likelihood-scale':
       content = <LikelihoodScaleSVG visual={visual} mode={mode} />;
       break;
+    case 'fraction-model':
+      content = <FractionModelSVG visual={visual} mode={mode} />;
+      break;
+    case 'mvr-money':
+      content = <MvrMoneySVG visual={visual} mode={mode} />;
+      break;
+    case 'cartesian-4q':
+      content = <Cartesian4QSVG visual={visual} mode={mode} />;
+      break;
+    case 'double-number-line':
+      content = <DoubleNumberLineSVG visual={visual} mode={mode} />;
+      break;
+    case 'solid-net':
+      content = <SolidNetSVG visual={visual} mode={mode} />;
+      break;
+    case 'prism-3d':
+      content = <Prism3DSVG visual={visual} mode={mode} />;
+      break;
+    case 'displacement-cylinder':
+      content = <DisplacementCylinderSVG visual={visual} mode={mode} />;
+      break;
+    case 'pie-chart':
+      content = <PieChartSVG visual={visual} mode={mode} />;
+      break;
   }
 
   const effectiveSpacing: PaperSpacing =
@@ -127,7 +161,9 @@ export function QuestionVisualRenderer({
           ? '[&>svg]:max-h-[165px]'
           : '[&>svg]:max-h-[145px]';
 
-  const constraintClass = `flex max-w-full items-start [&>svg]:h-auto ${maxHeightClass} [&>svg]:w-auto [&>svg]:max-w-full`;
+  const constraintClass = fitContainer
+    ? 'flex h-full w-full min-h-0 min-w-0 items-center justify-center [&>svg]:block [&>svg]:h-full [&>svg]:w-full [&>svg]:max-h-full [&>svg]:max-w-full'
+    : `flex max-w-full items-start [&>svg]:h-auto ${maxHeightClass} [&>svg]:w-auto [&>svg]:max-w-full`;
 
   return <div className={constraintClass}>{content}</div>;
 }

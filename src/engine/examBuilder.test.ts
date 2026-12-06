@@ -125,10 +125,11 @@ describe('examBuilder', () => {
     expect(customized.questions[targetIndex - 1]).toEqual(sheet.questions[targetIndex - 1]);
   });
 
-  it('generates valid non-empty exam papers for all 4 built-in Unit Test presets (Grade 4 & Grade 5)', () => {
-    expect(UNIT_TEST_PRESETS).toHaveLength(4);
+  it('generates valid non-empty exam papers for all 6 built-in Unit Test presets (Grades 4, 5 & 6)', () => {
+    expect(UNIT_TEST_PRESETS).toHaveLength(6);
     expect(getPresetsForGrade(4)).toHaveLength(2);
     expect(getPresetsForGrade(5)).toHaveLength(2);
+    expect(getPresetsForGrade(6)).toHaveLength(2);
 
     for (const preset of UNIT_TEST_PRESETS) {
       const sheet = generateMultiTopicWorksheet(
@@ -143,6 +144,34 @@ describe('examBuilder', () => {
       expect(sheet!.includedOutcomes).toHaveLength(preset.items.length);
       const totalMarks = sheet!.questions.reduce((sum, q) => sum + (q.marks ?? 1), 0);
       expect(totalMarks).toBeGreaterThanOrEqual(expectedTotal);
+      for (const q of sheet!.questions) {
+        expect(q.prompt.trim().length).toBeGreaterThan(0);
+        expect(q.answer.trim().length).toBeGreaterThan(0);
+        expect(q.sectionTitle).toMatch(/^Part [A-Z]+:/);
+      }
+    }
+  });
+
+  it('generates complete Grade 6 multi-topic unit tests with section headers and valid answers', () => {
+    const g6Presets = getPresetsForGrade(6);
+    expect(g6Presets).toHaveLength(2);
+    expect(g6Presets.map((p) => p.title)).toEqual([
+      'G6 Algebra, Integers & Fractions Unit Test',
+      'G6 Percentages, Ratios, Geometry & Data Assessment',
+    ]);
+
+    for (const preset of g6Presets) {
+      const sheet = generateMultiTopicWorksheet(
+        preset,
+        makeConfig('MV-G6EXAM'),
+        SYLLABUS_OUTCOMES,
+      );
+      expect(sheet).not.toBeNull();
+      expect(sheet!.isMultiTopic).toBe(true);
+      expect(sheet!.outcome.grade).toBe(6);
+      expect(sheet!.includedOutcomes?.every((o) => o.grade === 6)).toBe(true);
+      expect(sheet!.questions[0].sectionTitle).toMatch(/^Part A:/);
+      expect(sheet!.questions.every((q) => q.answer.trim().length > 0)).toBe(true);
     }
   });
 

@@ -337,6 +337,7 @@ export function NumberLineSVG({
   return (
     <svg
       viewBox={`0 0 ${VIEW_W} ${viewH}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className="block max-w-[320px]"
       role="img"

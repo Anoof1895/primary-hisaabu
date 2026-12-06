@@ -2,7 +2,7 @@ import {
   HIJRI_OBSERVANCES,
   MALDIVIAN_STUDENTS,
 } from '../../data/maldivesContext';
-import { toArabicIndic } from '../dhivehi';
+import { formatArabicIndicList, toArabicIndic } from '../dhivehi';
 import type { Rng } from '../rng';
 import type {
   DifficultyTier,
@@ -73,6 +73,15 @@ export function isValidNan406Number(n: number): boolean {
   return Number.isInteger(n) && n >= 0 && n <= 30;
 }
 
+function aiList(values: readonly number[]): string {
+  for (const n of values) {
+    if (!isValidNan406Number(n)) {
+      throw new RangeError(`NAN406 numeral must be between 0 and 30 (received ${n}).`);
+    }
+  }
+  return formatArabicIndicList(values);
+}
+
 function ai(n: number): string {
   if (!isValidNan406Number(n)) {
     throw new RangeError(`NAN406 numeral must be between 0 and 30 (received ${n}).`);
@@ -137,7 +146,7 @@ function buildSupportArabicTripleConvert(
   rng: Rng,
 ): BuiltQuestion {
   const nums = rng.uniqueInts(3, 0, 20);
-  const arabicList = nums.map(ai).join(', ');
+  const arabicList = aiList(nums);
   const westernList = nums.join(', ');
 
   return {
@@ -162,7 +171,7 @@ function buildSupportWesternTripleConvert(
 ): BuiltQuestion {
   const nums = rng.uniqueInts(3, 0, 20);
   const westernList = nums.join(', ');
-  const arabicList = nums.map(ai).join(', ');
+  const arabicList = aiList(nums);
 
   return {
     signature: `sup-w2a-3:${nums.join('-')}`,
@@ -238,7 +247,7 @@ function buildCoreArabicToWesternList(qNum: number, rng: Rng): BuiltQuestion {
     question: {
       id: `nan406-q${qNum}`,
       number: qNum,
-      prompt: `Write these Arabic-Indic numerals as Western numerals: ${nums.map(ai).join(', ')}.`,
+      prompt: `Write these Arabic-Indic numerals as Western numerals: ${aiList(nums)}.`,
       answerLines: 1,
       answer: nums.join(', '),
       workingSteps: [
@@ -263,7 +272,7 @@ function buildCoreWesternToArabicList(qNum: number, rng: Rng): BuiltQuestion {
       number: qNum,
       prompt: `Write these Western numerals in Arabic-Indic numerals: ${nums.join(', ')}.`,
       answerLines: 1,
-      answer: nums.map(ai).join(', '),
+      answer: aiList(nums),
       workingSteps: [
         `Convert each digit using ٠–٩: ${nums.map((v) => `${v} = ${ai(v)}`).join('; ')}.`,
       ],
@@ -327,12 +336,12 @@ function buildCoreOrderArabicIndic(qNum: number, rng: Rng): BuiltQuestion {
     question: {
       id: `nan406-q${qNum}`,
       number: qNum,
-      prompt: `Order these Arabic-Indic numerals from ${ascending ? 'smallest to largest' : 'largest to smallest'}: ${nums.map(ai).join(', ')}.`,
+      prompt: `Order these Arabic-Indic numerals from ${ascending ? 'smallest to largest' : 'largest to smallest'}: ${aiList(nums)}.`,
       answerLines: 1,
-      answer: `${sorted.map(ai).join(', ')} (${sorted.join(', ')})`,
+      answer: `${aiList(sorted)} (${sorted.join(', ')})`,
       workingSteps: [
         `Convert to Western values: ${nums.map((v) => `${ai(v)}=${v}`).join(', ')}.`,
-        `Order ${ascending ? 'ascending' : 'descending'}: ${sorted.map(ai).join(', ')}.`,
+        `Order ${ascending ? 'ascending' : 'descending'}: ${aiList(sorted)}.`,
       ],
       marks: 2,
     },
@@ -524,7 +533,7 @@ function buildChallengeArabicIndicSequence(
     terms = [start, start + step, start + step * 2, start + step * 3, start + step * 4];
   }
 
-  const shown = terms.slice(0, 3).map(ai).join(', ');
+  const shown = aiList(terms.slice(0, 3));
   const missing = terms.slice(3);
 
   return {
@@ -534,10 +543,10 @@ function buildChallengeArabicIndicSequence(
       number: qNum,
       prompt: `Continue this Arabic-Indic number pattern by writing the next two numerals: ${shown}, ___, ___.`,
       answerLines: 1,
-      answer: `${missing.map(ai).join(', ')} (${missing.join(', ')})`,
+      answer: `${aiList(missing)} (${missing.join(', ')})`,
       workingSteps: [
         `Convert the first three terms: ${terms.slice(0, 3).join(', ')} (rule: ${descending ? `subtract ${step}` : `add ${step}`}).`,
-        `Next two terms: ${missing.join(', ')} → ${missing.map(ai).join(', ')}.`,
+        `Next two terms: ${missing.join(', ')} → ${aiList(missing)}.`,
       ],
       marks: 2,
     },

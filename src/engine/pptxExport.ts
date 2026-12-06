@@ -1,6 +1,7 @@
 import PptxGenJS from 'pptxgenjs';
 import { buildLiveLabUrl } from './deepLink';
 import {
+  migrateSlideThemeId,
   SLIDE_THEMES,
   type LessonDeck,
   type SlideThemeId,
@@ -17,16 +18,24 @@ import {
   type PptxRasterizer,
   type RasterizedImage,
 } from './svgToPng';
+import {
+  buildPptxSlidePlan,
+  DEFAULT_TEACH_OPTIONS,
+  getSlideFontPptxFace,
+  sanitizeTeachOptions,
+  type PptxSlidePlanKey,
+  type TeachOptions,
+} from './teachOptions';
 import type { QuestionItem, QuestionVisual, SyllabusOutcome } from './types';
 
 export interface PptxExportOptions {
   themeId: SlideThemeId;
+  teachOptions?: Partial<TeachOptions>;
   rasterizer?: PptxRasterizer;
 }
 
-const SLIDE_W = 13.333;
 const SLIDE_H = 7.5;
-const FONT_FACE = 'IBM Plex Sans';
+let FONT_FACE = 'IBM Plex Sans';
 
 function hex(color: string): string {
   return color.replace(/^#/, '').toUpperCase();
@@ -80,28 +89,31 @@ function addSlideHeader(
   title: string,
   subtitleRight?: string,
 ): void {
-  // Clean top accent rule
-  slide.addShape('rect', {
-    x: 0,
-    y: 0,
-    w: SLIDE_W,
-    h: 0.09,
+  // Subtle accent indicator dot + phase metadata (clean borderless masthead)
+  slide.addShape('ellipse', {
+    x: 0.65,
+    y: 0.36,
+    w: 0.11,
+    h: 0.11,
     fill: { color: hex(theme.accent) },
     line: { type: 'none' },
   });
 
-  // Left: Phase + NIE Code metadata
   slide.addText(
-    `${phaseLabel}  ·  ${deck.outcome.code}  ·  Grade ${deck.outcome.grade}`,
+    [
+      { text: `${phaseLabel}  `, options: { color: hex(theme.accent), bold: true } },
+      {
+        text: `·  ${deck.outcome.code}  ·  Grade ${deck.outcome.grade}`,
+        options: { color: hex(theme.inkMuted), bold: false },
+      },
+    ],
     {
-      x: 0.65,
-      y: 0.28,
-      w: 7.5,
+      x: 0.84,
+      y: 0.25,
+      w: 7.4,
       h: 0.34,
       fontFace: FONT_FACE,
       fontSize: 12,
-      bold: true,
-      color: hex(theme.accent),
       margin: 0,
     },
   );
@@ -110,11 +122,11 @@ function addSlideHeader(
   if (subtitleRight) {
     slide.addText(subtitleRight, {
       x: 8.4,
-      y: 0.28,
+      y: 0.25,
       w: 4.28,
       h: 0.34,
       fontFace: FONT_FACE,
-      fontSize: 12,
+      fontSize: 11.5,
       bold: true,
       color: hex(theme.inkMuted),
       align: 'right',
@@ -125,7 +137,7 @@ function addSlideHeader(
   // Main slide title
   slide.addText(title, {
     x: 0.65,
-    y: 0.6,
+    y: 0.57,
     w: 12.03,
     h: 0.56,
     fontFace: FONT_FACE,
@@ -138,7 +150,7 @@ function addSlideHeader(
   // Crisp 1px divider
   slide.addShape('line', {
     x: 0.65,
-    y: 1.24,
+    y: 1.22,
     w: 12.03,
     h: 0,
     line: { color: hex(theme.border), pt: 1 },
@@ -219,9 +231,12 @@ function addManipulativeBoardSlide(
   boardVisualImg: RasterizedImage | null,
   pptxNum: number,
   totalSlides: number,
+  includeLiveLabLink: boolean,
 ): void {
   const tokens = getManipulativeThemeTokens(theme);
-  const liveUrl = buildLiveLabUrl(deck.outcome.code, lab.id);
+  const liveUrl = includeLiveLabLink
+    ? buildLiveLabUrl(deck.outcome.code, lab.id)
+    : 'Offline mode (live link disabled)';
 
   addSlideHeader(
     slide,
@@ -1017,7 +1032,9 @@ function addManipulativeBoardSlide(
     }
   }
 
-  addLiveLabLinkBadge(slide, theme, deck.outcome.code, lab);
+  if (includeLiveLabLink) {
+    addLiveLabLinkBadge(slide, theme, deck.outcome.code, lab);
+  }
   addSlideFooter(slide, theme, pptxNum, totalSlides);
 }
 
@@ -1025,12 +1042,13 @@ async function renderVisualSafe(
   rasterizer: PptxRasterizer,
   question: QuestionItem,
   mode: 'question' | 'answer',
+  bgHex = '#FCFBF8',
 ): Promise<RasterizedImage | null> {
   if (!question.visual) return null;
   try {
     return await rasterizer.rasterizeVisual(question.visual, mode, {
       scale: 3,
-      backgroundColor: '#FFFFFF',
+      backgroundColor: bgHex,
       paddingPx: 10,
     });
   } catch {
@@ -1059,6 +1077,43 @@ async function renderDhivehiSafe(
   }
 }
 
+function addAnswerRevealBand(
+  slide: PptxGenJS.Slide,
+  theme: SlideThemeSpec,
+  box: BoxRect,
+  text: string,
+  fontSize: number,
+): void {
+  slide.addShape('rect', {
+    x: box.x,
+    y: box.y,
+    w: box.w,
+    h: box.h,
+    fill: { color: hex(theme.answerBg) },
+    line: { type: 'none' },
+  });
+  slide.addShape('rect', {
+    x: box.x,
+    y: box.y,
+    w: 0.08,
+    h: box.h,
+    fill: { color: hex(theme.answerBorder) },
+    line: { type: 'none' },
+  });
+  slide.addText(text, {
+    x: box.x + 0.24,
+    y: box.y + 0.06,
+    w: box.w - 0.38,
+    h: box.h - 0.12,
+    fontFace: FONT_FACE,
+    fontSize,
+    bold: true,
+    color: hex(theme.answerInk),
+    valign: 'middle',
+    margin: 0,
+  });
+}
+
 function addDiagramCard(
   slide: PptxGenJS.Slide,
   theme: SlideThemeSpec,
@@ -1071,12 +1126,20 @@ function addDiagramCard(
     y: box.y,
     w: box.w,
     h: box.h,
-    rectRadius: 0.08,
+    rectRadius: 0.12,
     fill: { color: hex(theme.diagramBg) },
-    line: { color: hex(theme.diagramBorder), pt: 1 },
+    line: { color: hex(theme.diagramBorder), pt: 1.1 },
+    shadow: {
+      type: 'outer',
+      blur: 8,
+      offset: 3,
+      angle: 90,
+      opacity: theme.isDark ? 0.35 : 0.1,
+      color: '000000',
+    },
   });
 
-  const pad = 0.14;
+  const pad = 0.16;
   const fitted = fitImageBox(
     box.x + pad,
     box.y + pad,
@@ -1147,7 +1210,7 @@ export async function generateLessonPptxBuffer(
   deck: LessonDeck,
   options: PptxExportOptions,
 ): Promise<ArrayBuffer> {
-  const theme = SLIDE_THEMES[options.themeId];
+  const theme = SLIDE_THEMES[migrateSlideThemeId(options.themeId)];
   const rasterizer = options.rasterizer ?? defaultBrowserRasterizer;
   const pptx = new PptxGenJS();
 
@@ -1158,43 +1221,56 @@ export async function generateLessonPptxBuffer(
   pptx.title = `${deck.outcome.code}: ${deck.slides[0].title}`;
 
   const [s1, s2, s3, s4, s5, s6] = deck.slides;
+  const resolvedTeachOptions = sanitizeTeachOptions({
+    ...DEFAULT_TEACH_OPTIONS,
+    ...options.teachOptions,
+  });
   const matchedLab = getManipulativeForOutcome(deck.outcome.code);
-  const totalPptxSlides = matchedLab ? 11 : 10;
+  const plan = buildPptxSlidePlan(resolvedTeachOptions, Boolean(matchedLab));
+  const hasPlanSlide = (key: PptxSlidePlanKey) => plan.includes(key);
+  const slideNumOf = (key: PptxSlidePlanKey) => plan.indexOf(key) + 1;
+  const totalPptxSlides = plan.length;
+  const includeBoardSlide = hasPlanSlide('board');
+  const includeWarmup = hasPlanSlide('warmup-q');
+  const includeWhiteboard = hasPlanSlide('youdo-q');
+  const includeExitTicket = hasPlanSlide('exit');
+  const includeLiveLabLink = resolvedTeachOptions.includeLiveLabLink;
 
   // Prepare optional high-DPI board visual for image-backed native manipulative slides
-  const boardVisualSpec: QuestionVisual | null = matchedLab
-    ? matchedLab.id === 'cartesian-q1'
-      ? {
-          type: 'cartesian-q1',
-          maxX: 8,
-          maxY: 8,
-          points: [],
-          connectPoints: false,
-          alt: 'First-quadrant coordinate grid 0 to 8',
-        }
-      : matchedLab.id === 'protractor'
+  const boardVisualSpec: QuestionVisual | null =
+    includeBoardSlide && matchedLab
+      ? matchedLab.id === 'cartesian-q1'
         ? {
-            type: 'protractor-angle',
-            degrees: deck.outcome.grade === 5 ? 235 : 65,
-            startAngleDeg: 0,
-            showProtractor: true,
-            alt:
-              deck.outcome.grade === 5
-                ? '360-degree protractor angle visual'
-                : '180-degree protractor angle visual',
+            type: 'cartesian-q1',
+            maxX: 8,
+            maxY: 8,
+            points: [],
+            connectPoints: false,
+            alt: 'First-quadrant coordinate grid 0 to 8',
           }
-        : matchedLab.id === 'cube-volume'
+        : matchedLab.id === 'protractor'
           ? {
-              type: 'isometric-cubes',
-              length: 3,
-              width: 2,
-              height: 3,
-              showDimensions: true,
-              unitLabel: 'cm',
-              alt: '3 by 2 by 3 isometric unit-cube prism',
+              type: 'protractor-angle',
+              degrees: deck.outcome.grade === 5 ? 235 : 65,
+              startAngleDeg: 0,
+              showProtractor: true,
+              alt:
+                deck.outcome.grade === 5
+                  ? '360-degree protractor angle visual'
+                  : '180-degree protractor angle visual',
             }
-          : null
-    : null;
+          : matchedLab.id === 'cube-volume'
+            ? {
+                type: 'isometric-cubes',
+                length: 3,
+                width: 2,
+                height: 3,
+                showDimensions: true,
+                unitLabel: 'cm',
+                alt: '3 by 2 by 3 isometric unit-cube prism',
+              }
+            : null
+      : null;
 
   // Pre-rasterize all visuals (question + answer modes) and Dhivehi Thaana text in parallel
   const [
@@ -1220,30 +1296,62 @@ export async function generateLessonPptxBuffer(
     exitDv,
     boardVisualImg,
   ] = await Promise.all([
-    renderVisualSafe(rasterizer, s2.questions[0], 'question'),
-    renderVisualSafe(rasterizer, s2.questions[0], 'answer'),
-    renderVisualSafe(rasterizer, s2.questions[1], 'question'),
-    renderVisualSafe(rasterizer, s2.questions[1], 'answer'),
-    renderDhivehiSafe(rasterizer, s2.questions[0].dhivehiText, theme, 560),
-    renderDhivehiSafe(rasterizer, s2.questions[1].dhivehiText, theme, 560),
+    includeWarmup
+      ? renderVisualSafe(rasterizer, s2.questions[0], 'question')
+      : Promise.resolve(null),
+    includeWarmup
+      ? renderVisualSafe(rasterizer, s2.questions[0], 'answer')
+      : Promise.resolve(null),
+    includeWarmup
+      ? renderVisualSafe(rasterizer, s2.questions[1], 'question')
+      : Promise.resolve(null),
+    includeWarmup
+      ? renderVisualSafe(rasterizer, s2.questions[1], 'answer')
+      : Promise.resolve(null),
+    includeWarmup
+      ? renderDhivehiSafe(rasterizer, s2.questions[0].dhivehiText, theme, 560)
+      : Promise.resolve(null),
+    includeWarmup
+      ? renderDhivehiSafe(rasterizer, s2.questions[1].dhivehiText, theme, 560)
+      : Promise.resolve(null),
     renderVisualSafe(rasterizer, s3.question, 'question'),
     renderVisualSafe(rasterizer, s3.question, 'answer'),
     renderDhivehiSafe(rasterizer, s3.question.dhivehiText, theme, 600),
     renderVisualSafe(rasterizer, s4.question, 'question'),
     renderVisualSafe(rasterizer, s4.question, 'answer'),
     renderDhivehiSafe(rasterizer, s4.question.dhivehiText, theme, 600),
-    renderVisualSafe(rasterizer, s5.tiers.support, 'question'),
-    renderVisualSafe(rasterizer, s5.tiers.core, 'question'),
-    renderVisualSafe(rasterizer, s5.tiers.challenge, 'question'),
-    renderDhivehiSafe(rasterizer, s5.tiers.support.dhivehiText, theme, 380),
-    renderDhivehiSafe(rasterizer, s5.tiers.core.dhivehiText, theme, 380),
-    renderDhivehiSafe(rasterizer, s5.tiers.challenge.dhivehiText, theme, 380),
-    renderVisualSafe(rasterizer, s6.exitQuestion, 'question'),
-    renderDhivehiSafe(rasterizer, s6.exitQuestion.dhivehiText, theme, 540),
+    includeWhiteboard
+      ? renderVisualSafe(rasterizer, s5.tiers.support, 'question')
+      : Promise.resolve(null),
+    includeWhiteboard
+      ? renderVisualSafe(rasterizer, s5.tiers.core, 'question')
+      : Promise.resolve(null),
+    includeWhiteboard
+      ? renderVisualSafe(rasterizer, s5.tiers.challenge, 'question')
+      : Promise.resolve(null),
+    includeWhiteboard
+      ? renderDhivehiSafe(rasterizer, s5.tiers.support.dhivehiText, theme, 380)
+      : Promise.resolve(null),
+    includeWhiteboard
+      ? renderDhivehiSafe(rasterizer, s5.tiers.core.dhivehiText, theme, 380)
+      : Promise.resolve(null),
+    includeWhiteboard
+      ? renderDhivehiSafe(rasterizer, s5.tiers.challenge.dhivehiText, theme, 380)
+      : Promise.resolve(null),
+    includeExitTicket
+      ? renderVisualSafe(rasterizer, s6.exitQuestion, 'question')
+      : Promise.resolve(null),
+    includeExitTicket
+      ? renderDhivehiSafe(rasterizer, s6.exitQuestion.dhivehiText, theme, 540)
+      : Promise.resolve(null),
     boardVisualSpec
       ? renderExplicitVisualSafe(rasterizer, boardVisualSpec, 'question')
       : Promise.resolve(null),
   ]);
+
+  const prevFontFace = FONT_FACE;
+  FONT_FACE = getSlideFontPptxFace(resolvedTeachOptions.slideFont);
+  try {
 
   const createThemedSlide = (notes: string): PptxGenJS.Slide => {
     const slide = pptx.addSlide();
@@ -1253,66 +1361,118 @@ export async function generateLessonPptxBuffer(
   };
 
   // =========================================================================
-  // PPTX SLIDE 1: Title & Learning Intention
+  // PPTX SLIDE 1: Hero Editorial Cover — Asymmetric Split (31% / 69%)
   // =========================================================================
   {
     const slide1Notes = `${s1.speakerNotes}\n\nLesson Seed: ${deck.seed}`;
     const slide = createThemedSlide(slide1Notes);
 
-    // Left vertical marine/cobalt accent bar
+    // Full-bleed left editorial spine (~31% width)
+    const spineW = 4.15;
     slide.addShape('rect', {
       x: 0,
       y: 0,
-      w: 0.24,
+      w: spineW,
       h: SLIDE_H,
-      fill: { color: hex(theme.accent) },
+      fill: { color: hex(theme.coverBg) },
       line: { type: 'none' },
     });
 
-    const topMeta = s1.schoolName
-      ? `${s1.schoolName}  ·  ${s1.subtitle}`
-      : s1.subtitle;
-    slide.addText(topMeta, {
-      x: 0.85,
-      y: 0.55,
-      w: 11.6,
-      h: 0.4,
+    // Subtle geometric architectural lines on left spine
+    slide.addShape('line', {
+      x: 0.55,
+      y: 0,
+      w: 0,
+      h: SLIDE_H,
+      line: { color: hex(theme.coverPatternStroke), pt: 0.75 },
+    });
+    slide.addShape('line', {
+      x: 0,
+      y: 5.75,
+      w: spineW,
+      h: 0,
+      line: { color: hex(theme.coverPatternStroke), pt: 0.9 },
+    });
+    slide.addShape('rect', {
+      x: 0.55,
+      y: 0.72,
+      w: 0.45,
+      h: 0.05,
+      fill: { color: hex(theme.coverAccent) },
+      line: { type: 'none' },
+    });
+
+    slide.addText(`Grade ${deck.outcome.grade}  ·  ${deck.outcome.code}`, {
+      x: 1.12,
+      y: 0.58,
+      w: 2.75,
+      h: 0.34,
       fontFace: FONT_FACE,
-      fontSize: 15,
+      fontSize: 12.5,
       bold: true,
-      color: hex(theme.accent),
+      color: hex(theme.coverAccent),
+      margin: 0,
+    });
+
+    slide.addText(deck.outcome.strandName, {
+      x: 0.55,
+      y: 0.98,
+      w: 3.25,
+      h: 0.32,
+      fontFace: FONT_FACE,
+      fontSize: 12.5,
+      color: hex(theme.coverInkMuted),
       margin: 0,
     });
 
     slide.addText(s1.title, {
-      x: 0.85,
-      y: 1.02,
-      w: 11.6,
-      h: 1.1,
+      x: 0.55,
+      y: 1.55,
+      w: 3.25,
+      h: 3.55,
       fontFace: FONT_FACE,
-      fontSize: 38,
+      fontSize: s1.title.length > 36 ? 28 : 33,
       bold: true,
-      color: hex(theme.ink),
-      margin: 0,
+      color: hex(theme.coverInk),
       valign: 'top',
+      margin: 0,
     });
 
-    // Learning Intention callout panel
-    slide.addShape('roundRect', {
-      x: 0.85,
-      y: 2.25,
-      w: 11.6,
-      h: 1.55,
-      rectRadius: 0.08,
-      fill: { color: hex(theme.surfaceAlt) },
-      line: { color: hex(theme.accent), pt: 1.25 },
+    slide.addText(
+      s1.schoolName
+        ? `${s1.schoolName}  ·  Key Stage 2 Mathematics`
+        : 'NIE Key Stage 2 Mathematics',
+      {
+        x: 0.55,
+        y: 6.45,
+        w: 3.25,
+        h: 0.45,
+        fontFace: FONT_FACE,
+        fontSize: 11.5,
+        color: hex(theme.coverInkMuted),
+        margin: 0,
+      },
+    );
+
+    // Right Open Editorial Stage (~69% width)
+    const rightX = 4.72;
+    const rightW = 7.95;
+
+    // Accent left-rule callout for Learning Intention (no rounded alert box!)
+    slide.addShape('rect', {
+      x: rightX,
+      y: 0.82,
+      w: 0.07,
+      h: 1.72,
+      fill: { color: hex(theme.accent) },
+      line: { type: 'none' },
     });
 
     slide.addText('Learning Intention', {
-      x: 1.15,
-      y: 2.4,
-      w: 11.0,
-      h: 0.32,
+      x: rightX + 0.28,
+      y: 0.8,
+      w: rightW - 0.3,
+      h: 0.34,
       fontFace: FONT_FACE,
       fontSize: 13,
       bold: true,
@@ -1321,46 +1481,66 @@ export async function generateLessonPptxBuffer(
     });
 
     slide.addText(s1.learningIntention, {
-      x: 1.15,
-      y: 2.75,
-      w: 11.0,
-      h: 0.92,
+      x: rightX + 0.28,
+      y: 1.18,
+      w: rightW - 0.3,
+      h: 1.42,
       fontFace: FONT_FACE,
-      fontSize: 20,
+      fontSize: s1.learningIntention.length > 120 ? 18 : 21,
       bold: true,
       color: hex(theme.ink),
-      margin: 0,
       valign: 'top',
+      margin: 0,
     });
 
-    // Success Criteria list
+    // Clean 1px horizontal divider
+    slide.addShape('line', {
+      x: rightX,
+      y: 2.86,
+      w: rightW,
+      h: 0,
+      line: { color: hex(theme.border), pt: 1 },
+    });
+
+    // Spacious Numbered Success Criteria
     slide.addText('Success Criteria', {
-      x: 0.85,
-      y: 4.05,
-      w: 11.6,
+      x: rightX,
+      y: 3.16,
+      w: rightW,
       h: 0.38,
       fontFace: FONT_FACE,
-      fontSize: 16,
+      fontSize: 15.5,
       bold: true,
       color: hex(theme.ink),
       margin: 0,
     });
 
-    const criteriaRows = s1.successCriteria.map((criterion) => ({
-      text: criterion,
-      options: {
-        bullet: { code: '2713' },
-        fontSize: 16,
-        color: hex(theme.ink),
-        paraSpaceAfter: 8,
-      },
-    }));
+    const criteriaRuns: PptxGenJS.TextProps[] = [];
+    s1.successCriteria.forEach((criterion, idx) => {
+      criteriaRuns.push({
+        text: `${idx + 1}.  `,
+        options: {
+          fontSize: 15.5,
+          bold: true,
+          color: hex(theme.accent),
+        },
+      });
+      criteriaRuns.push({
+        text: criterion,
+        options: {
+          fontSize: 15.5,
+          color: hex(theme.ink),
+          paraSpaceAfter: 11,
+          breakLine: idx < s1.successCriteria.length - 1,
+        },
+      });
+    });
 
-    slide.addText(criteriaRows, {
-      x: 0.95,
-      y: 4.48,
-      w: 11.4,
-      h: 2.35,
+    slide.addText(criteriaRuns, {
+      x: rightX,
+      y: 3.66,
+      w: rightW,
+      h: 3.15,
       fontFace: FONT_FACE,
       valign: 'top',
       margin: 0,
@@ -1370,136 +1550,128 @@ export async function generateLessonPptxBuffer(
   }
 
   // =========================================================================
-  // PPTX SLIDES 2 & 3: Warm-Up Starter (Questions + Answers Revealed)
+  // PPTX SLIDES 2 & 3: Warm-Up Starter (Two Open Editorial Columns)
   // =========================================================================
-  for (const revealAnswers of [false, true]) {
-    const pptxNum = revealAnswers ? 3 : 2;
-    const slide = createThemedSlide(s2.speakerNotes);
-    addSlideHeader(
-      slide,
-      theme,
-      deck,
-      s2.phaseLabel,
-      s2.title,
-      revealAnswers ? 'Answers Revealed' : 'Partner Warm-Up',
-    );
+  if (includeWarmup) {
+    for (const revealAnswers of [false, true]) {
+      const pptxNum = slideNumOf(revealAnswers ? 'warmup-a' : 'warmup-q');
+      const slide = createThemedSlide(s2.speakerNotes);
+      addSlideHeader(
+        slide,
+        theme,
+        deck,
+        s2.phaseLabel,
+        s2.title,
+        revealAnswers ? 'Answers Revealed' : 'Partner Warm-Up',
+      );
 
-    slide.addText(s2.prompt, {
-      x: 0.65,
-      y: 1.38,
-      w: 12.03,
-      h: 0.42,
-      fontFace: FONT_FACE,
-      fontSize: 16,
-      color: hex(theme.inkMuted),
-      margin: 0,
-    });
-
-    const warmupVisuals = revealAnswers
-      ? [warmupImg1A ?? warmupImg1Q, warmupImg2A ?? warmupImg2Q]
-      : [warmupImg1Q, warmupImg2Q];
-    const warmupDhivehi = [warmupDv1, warmupDv2];
-
-    s2.questions.forEach((q, idx) => {
-      const cardX = idx === 0 ? 0.65 : 6.82;
-      const cardW = 5.86;
-      const cardY = 1.92;
-      const cardH = 4.9;
-
-      slide.addShape('roundRect', {
-        x: cardX,
-        y: cardY,
-        w: cardW,
-        h: cardH,
-        rectRadius: 0.08,
-        fill: { color: hex(theme.surface) },
-        line: { color: hex(theme.border), pt: 1.2 },
-      });
-
-      slide.addText(`Starter ${idx + 1}`, {
-        x: cardX + 0.28,
-        y: cardY + 0.2,
-        w: cardW - 0.56,
-        h: 0.34,
+      slide.addText(s2.prompt, {
+        x: 0.65,
+        y: 1.34,
+        w: 12.03,
+        h: 0.38,
         fontFace: FONT_FACE,
-        fontSize: 14,
-        bold: true,
-        color: hex(theme.accent),
+        fontSize: 15,
+        color: hex(theme.inkMuted),
         margin: 0,
       });
 
-      const hasVisual = Boolean(warmupVisuals[idx]);
-      const hasDv = Boolean(q.dhivehiText);
-      const promptH = hasVisual ? 1.35 : hasDv ? 1.55 : 2.8;
-
-      slide.addText(truncateForSlide(q.prompt, 260), {
-        x: cardX + 0.28,
-        y: cardY + 0.6,
-        w: cardW - 0.56,
-        h: promptH,
-        fontFace: FONT_FACE,
-        fontSize: q.prompt.length > 150 ? 15 : 18,
-        color: hex(theme.ink),
-        valign: 'top',
-        margin: 0,
+      // Vertical hairline separating the two open editorial columns
+      slide.addShape('line', {
+        x: 6.66,
+        y: 1.92,
+        w: 0,
+        h: 4.88,
+        line: { color: hex(theme.border), pt: 1 },
       });
 
-      if (hasDv) {
-        addDhivehiBanner(slide, warmupDhivehi[idx], q.dhivehiText, theme, {
-          x: cardX + 0.28,
-          y: cardY + 2.2,
-          w: cardW - 0.56,
-          h: 1.05,
-        });
-      } else if (warmupVisuals[idx]) {
-        addDiagramCard(
-          slide,
-          theme,
-          warmupVisuals[idx]!,
-          {
-            x: cardX + 0.28,
-            y: cardY + 2.02,
-            w: cardW - 0.56,
-            h: revealAnswers ? 1.68 : 2.45,
-          },
-          q.visual?.alt ?? `Starter ${idx + 1} diagram`,
-        );
-      }
+      const warmupVisuals = revealAnswers
+        ? [warmupImg1A ?? warmupImg1Q, warmupImg2A ?? warmupImg2Q]
+        : [warmupImg1Q, warmupImg2Q];
+      const warmupDhivehi = [warmupDv1, warmupDv2];
 
-      if (revealAnswers) {
-        slide.addShape('roundRect', {
-          x: cardX + 0.28,
-          y: cardY + cardH - 1.06,
-          w: cardW - 0.56,
-          h: 0.84,
-          rectRadius: 0.06,
-          fill: { color: hex(theme.answerBg) },
-          line: { color: hex(theme.answerBorder), pt: 1.2 },
-        });
+      s2.questions.forEach((q, idx) => {
+        const colX = idx === 0 ? 0.65 : 7.02;
+        const colW = 5.66;
+        const colY = 1.94;
+        const colH = 4.86;
 
-        slide.addText(`Answer: ${truncateForSlide(q.answer, 140)}`, {
-          x: cardX + 0.42,
-          y: cardY + cardH - 0.98,
-          w: cardW - 0.84,
-          h: 0.68,
+        slide.addText(`Starter ${idx + 1}`, {
+          x: colX,
+          y: colY,
+          w: colW,
+          h: 0.34,
           fontFace: FONT_FACE,
-          fontSize: q.answer.length > 70 ? 14 : 16,
+          fontSize: 14,
           bold: true,
-          color: hex(theme.answerInk),
-          valign: 'middle',
+          color: hex(theme.accent),
           margin: 0,
         });
-      }
-    });
 
-    addSlideFooter(slide, theme, pptxNum, totalPptxSlides);
+        const hasVisual = Boolean(warmupVisuals[idx]);
+        const hasDv = Boolean(q.dhivehiText);
+        const promptH = hasVisual ? 1.35 : hasDv ? 1.55 : 2.95;
+
+        slide.addText(truncateForSlide(q.prompt, 260), {
+          x: colX,
+          y: colY + 0.44,
+          w: colW,
+          h: promptH,
+          fontFace: FONT_FACE,
+          fontSize: q.prompt.length > 150 ? 16 : 19.5,
+          bold: true,
+          color: hex(theme.ink),
+          valign: 'top',
+          margin: 0,
+        });
+
+        if (hasDv) {
+          addDhivehiBanner(slide, warmupDhivehi[idx], q.dhivehiText, theme, {
+            x: colX,
+            y: colY + 2.1,
+            w: colW,
+            h: 1.08,
+          });
+        } else if (warmupVisuals[idx]) {
+          addDiagramCard(
+            slide,
+            theme,
+            warmupVisuals[idx]!,
+            {
+              x: colX,
+              y: colY + 1.9,
+              w: colW,
+              h: revealAnswers ? 1.78 : 2.65,
+            },
+            q.visual?.alt ?? `Starter ${idx + 1} diagram`,
+          );
+        }
+
+        if (revealAnswers) {
+          addAnswerRevealBand(
+            slide,
+            theme,
+            {
+              x: colX,
+              y: colY + colH - 0.92,
+              w: colW,
+              h: 0.84,
+            },
+            `Answer: ${truncateForSlide(q.answer, 140)}`,
+            q.answer.length > 70 ? 14.5 : 16.5,
+          );
+        }
+      });
+
+      addSlideFooter(slide, theme, pptxNum, totalPptxSlides);
+    }
   }
 
   // =========================================================================
-  // PPTX SLIDES 4 & 5: Concept & Worked Example ("I Do") — Problem + Solution
+  // PPTX SLIDES 4 & 5: Concept & Worked Example ("I Do") — Open Editorial
   // =========================================================================
   for (const showSolution of [false, true]) {
-    const pptxNum = showSolution ? 5 : 4;
+    const pptxNum = slideNumOf(showSolution ? 'ido-a' : 'ido-q');
     const slide = createThemedSlide(s3.speakerNotes);
     addSlideHeader(
       slide,
@@ -1514,61 +1686,49 @@ export async function generateLessonPptxBuffer(
     const hasVisual = Boolean(visualImg);
 
     if (hasVisual && visualImg) {
-      // Two-column projector layout: Left = Diagram + Prompt, Right = Thinking / Solution
+      // Open left editorial typography + steps, floating elevated light-paper visual on right
       slide.addText(truncateForSlide(s3.prompt, 320), {
         x: 0.65,
-        y: 1.4,
-        w: 6.1,
-        h: 1.45,
+        y: 1.46,
+        w: 5.85,
+        h: 1.38,
         fontFace: FONT_FACE,
-        fontSize: s3.prompt.length > 180 ? 16 : 19,
+        fontSize: s3.prompt.length > 180 ? 17 : 20,
         bold: true,
         color: hex(theme.ink),
         valign: 'top',
         margin: 0,
       });
 
-      addDiagramCard(
-        slide,
-        theme,
-        visualImg,
-        { x: 0.65, y: 2.95, w: 6.1, h: 3.85 },
-        s3.question.visual?.alt ?? 'Worked example diagram',
-      );
-
-      // Right column panel
-      slide.addShape('roundRect', {
-        x: 7.05,
-        y: 1.4,
-        w: 5.63,
-        h: 5.4,
-        rectRadius: 0.08,
-        fill: { color: hex(theme.surface) },
-        line: { color: hex(theme.border), pt: 1.2 },
+      slide.addShape('line', {
+        x: 0.65,
+        y: 2.94,
+        w: 5.85,
+        h: 0,
+        line: { color: hex(theme.border), pt: 1 },
       });
 
       if (!showSolution) {
         slide.addText('Watch & Listen (I Do)', {
-          x: 7.35,
-          y: 1.65,
-          w: 5.03,
-          h: 0.42,
+          x: 0.65,
+          y: 3.16,
+          w: 5.85,
+          h: 0.38,
           fontFace: FONT_FACE,
-          fontSize: 18,
+          fontSize: 16,
           bold: true,
           color: hex(theme.accent),
           margin: 0,
         });
-
         slide.addText(
-          '1. What information is given in the diagram?\n\n2. Which strategy or place-value rule fits best?\n\n3. Advance to the next slide to step through the solution.',
+          '1. What information is shown in the visual?\n\n2. Which strategy or rule fits best?\n\n3. Advance to step through the solution.',
           {
-            x: 7.35,
-            y: 2.25,
-            w: 5.03,
-            h: 3.6,
+            x: 0.65,
+            y: 3.66,
+            w: 5.85,
+            h: 2.8,
             fontFace: FONT_FACE,
-            fontSize: 17,
+            fontSize: 16,
             color: hex(theme.inkMuted),
             valign: 'top',
             margin: 0,
@@ -1576,79 +1736,72 @@ export async function generateLessonPptxBuffer(
         );
       } else {
         slide.addText('Step-by-Step Solution', {
-          x: 7.35,
-          y: 1.62,
-          w: 5.03,
-          h: 0.4,
+          x: 0.65,
+          y: 3.1,
+          w: 5.85,
+          h: 0.36,
           fontFace: FONT_FACE,
-          fontSize: 17,
+          fontSize: 15,
           bold: true,
           color: hex(theme.accent),
           margin: 0,
         });
 
         const stepTextRuns = s3.steps.slice(0, 5).map((step, i) => ({
-          text: `Step ${i + 1}: ${step}`,
+          text: `${i + 1}.  ${step}`,
           options: {
-            fontSize: s3.steps.length >= 4 ? 14 : 16,
+            fontSize: s3.steps.length >= 4 ? 14 : 15.5,
             color: hex(theme.ink),
-            paraSpaceAfter: 10,
+            paraSpaceAfter: 8,
             breakLine: true,
           },
         }));
 
         slide.addText(stepTextRuns, {
-          x: 7.35,
-          y: 2.1,
-          w: 5.03,
-          h: 3.35,
+          x: 0.65,
+          y: 3.52,
+          w: 5.85,
+          h: 2.15,
           fontFace: FONT_FACE,
           valign: 'top',
           margin: 0,
         });
 
-        // Highlighted final answer box
-        slide.addShape('roundRect', {
-          x: 7.3,
-          y: 5.62,
-          w: 5.13,
-          h: 0.96,
-          rectRadius: 0.06,
-          fill: { color: hex(theme.answerBg) },
-          line: { color: hex(theme.answerBorder), pt: 1.5 },
-        });
-        slide.addText(`Answer: ${truncateForSlide(s3.question.answer, 140)}`, {
-          x: 7.48,
-          y: 5.7,
-          w: 4.78,
-          h: 0.8,
-          fontFace: FONT_FACE,
-          fontSize: s3.question.answer.length > 75 ? 14 : 17,
-          bold: true,
-          color: hex(theme.answerInk),
-          valign: 'middle',
-          margin: 0,
-        });
+        addAnswerRevealBand(
+          slide,
+          theme,
+          { x: 0.65, y: 5.82, w: 5.85, h: 0.92 },
+          `Final Answer: ${truncateForSlide(s3.question.answer, 140)}`,
+          s3.question.answer.length > 75 ? 14.5 : 17.5,
+        );
       }
+
+      // Elevated floating light-paper visual frame on right
+      addDiagramCard(
+        slide,
+        theme,
+        visualImg,
+        { x: 6.82, y: 1.46, w: 5.86, h: 5.28 },
+        s3.question.visual?.alt ?? 'Worked example diagram',
+      );
     } else {
-      // Single/split text-forward layout (for outcomes without SVG visuals)
-      slide.addShape('roundRect', {
+      // Open typographic layout (zero gray rounded box around prompt!)
+      slide.addShape('rect', {
         x: 0.65,
-        y: 1.45,
-        w: 12.03,
-        h: s3.question.dhivehiText ? 2.15 : 1.75,
-        rectRadius: 0.08,
-        fill: { color: hex(theme.surfaceAlt) },
-        line: { color: hex(theme.border), pt: 1.2 },
+        y: 1.56,
+        w: 0.08,
+        h: s3.question.dhivehiText ? 1.8 : 1.5,
+        fill: { color: hex(theme.accent) },
+        line: { type: 'none' },
       });
 
       slide.addText(truncateForSlide(s3.prompt, 340), {
-        x: 0.95,
-        y: 1.62,
-        w: 11.43,
-        h: s3.question.dhivehiText ? 0.9 : 1.4,
+        x: 0.94,
+        y: 1.54,
+        w: 11.74,
+        h: s3.question.dhivehiText ? 1.05 : 1.55,
         fontFace: FONT_FACE,
-        fontSize: s3.prompt.length > 180 ? 18 : 22,
+        fontSize: s3.prompt.length > 180 ? 20 : 25,
         bold: true,
         color: hex(theme.ink),
         valign: 'middle',
@@ -1657,69 +1810,64 @@ export async function generateLessonPptxBuffer(
 
       if (s3.question.dhivehiText) {
         addDhivehiBanner(slide, idoDv, s3.question.dhivehiText, theme, {
-          x: 0.95,
-          y: 2.58,
-          w: 11.43,
-          h: 0.88,
+          x: 0.94,
+          y: 2.66,
+          w: 11.74,
+          h: 0.85,
         });
       }
 
+      const dividerY = s3.question.dhivehiText ? 3.72 : 3.36;
+      slide.addShape('line', {
+        x: 0.65,
+        y: dividerY,
+        w: 12.03,
+        h: 0,
+        line: { color: hex(theme.border), pt: 1 },
+      });
+
       if (showSolution) {
-        const yTop = s3.question.dhivehiText ? 3.85 : 3.45;
         const stepRuns = s3.steps.slice(0, 5).map((step, i) => ({
-          text: `Step ${i + 1}: ${step}`,
+          text: `${i + 1}.  ${step}`,
           options: {
-            fontSize: 17,
+            fontSize: 17.5,
             color: hex(theme.ink),
-            paraSpaceAfter: 9,
+            paraSpaceAfter: 10,
             breakLine: true,
           },
         }));
 
         slide.addText(stepRuns, {
-          x: 0.75,
-          y: yTop,
-          w: 11.8,
-          h: 1.85,
+          x: 0.65,
+          y: dividerY + 0.24,
+          w: 12.03,
+          h: 1.95,
           fontFace: FONT_FACE,
           valign: 'top',
           margin: 0,
         });
 
-        slide.addShape('roundRect', {
-          x: 0.65,
-          y: 5.82,
-          w: 12.03,
-          h: 0.96,
-          rectRadius: 0.06,
-          fill: { color: hex(theme.answerBg) },
-          line: { color: hex(theme.answerBorder), pt: 1.5 },
-        });
-        slide.addText(`Final Answer: ${truncateForSlide(s3.question.answer, 180)}`, {
-          x: 0.95,
-          y: 5.9,
-          w: 11.43,
-          h: 0.8,
-          fontFace: FONT_FACE,
-          fontSize: 19,
-          bold: true,
-          color: hex(theme.answerInk),
-          valign: 'middle',
-          margin: 0,
-        });
+        addAnswerRevealBand(
+          slide,
+          theme,
+          { x: 0.65, y: 5.82, w: 12.03, h: 0.94 },
+          `Final Answer: ${truncateForSlide(s3.question.answer, 180)}`,
+          20,
+        );
       } else {
         slide.addText(
           'Model your thinking aloud on the board before revealing the worked steps on the next slide.',
           {
             x: 0.65,
-            y: 4.1,
+            y: dividerY + 0.6,
             w: 12.03,
             h: 0.8,
             fontFace: FONT_FACE,
             fontSize: 18,
             italic: true,
             color: hex(theme.inkMuted),
-            align: 'center',
+            align: 'left',
+            margin: 0,
           },
         );
       }
@@ -1729,13 +1877,14 @@ export async function generateLessonPptxBuffer(
   }
 
   // =========================================================================
-  // PPTX SLIDES 6 & 7: Guided Practice ("We Do") — Problem + Solution
+  // PPTX SLIDES 6 & 7: Guided Practice ("We Do") — Open Editorial
   // =========================================================================
   for (const showSolution of [false, true]) {
-    const pptxNum = showSolution ? 7 : 6;
-    const s4Notes = matchedLab
-      ? `${s4.speakerNotes}\n\nLive Interactive Lab: Click "Open Live Interactive Lab ↗" when online to launch ${matchedLab.title} (${buildLiveLabUrl(deck.outcome.code, matchedLab.id)}).`
-      : s4.speakerNotes;
+    const pptxNum = slideNumOf(showSolution ? 'wedo-a' : 'wedo-q');
+    const s4Notes =
+      matchedLab && includeLiveLabLink
+        ? `${s4.speakerNotes}\n\nLive Interactive Lab: Click "Open Live Interactive Lab ↗" when online to launch ${matchedLab.title} (${buildLiveLabUrl(deck.outcome.code, matchedLab.id)}).`
+        : s4.speakerNotes;
     const slide = createThemedSlide(s4Notes);
     addSlideHeader(
       slide,
@@ -1751,43 +1900,33 @@ export async function generateLessonPptxBuffer(
     if (visualImg) {
       slide.addText(truncateForSlide(s4.prompt, 320), {
         x: 0.65,
-        y: 1.4,
-        w: 6.1,
-        h: 1.45,
+        y: 1.46,
+        w: 5.85,
+        h: 1.38,
         fontFace: FONT_FACE,
-        fontSize: s4.prompt.length > 180 ? 16 : 19,
+        fontSize: s4.prompt.length > 180 ? 17 : 20,
         bold: true,
         color: hex(theme.ink),
         valign: 'top',
         margin: 0,
       });
 
-      addDiagramCard(
-        slide,
-        theme,
-        visualImg,
-        { x: 0.65, y: 2.95, w: 6.1, h: 3.85 },
-        s4.question.visual?.alt ?? 'Guided practice diagram',
-      );
-
-      slide.addShape('roundRect', {
-        x: 7.05,
-        y: 1.4,
-        w: 5.63,
-        h: 5.4,
-        rectRadius: 0.08,
-        fill: { color: hex(theme.surface) },
-        line: { color: hex(theme.border), pt: 1.2 },
+      slide.addShape('line', {
+        x: 0.65,
+        y: 2.94,
+        w: 5.85,
+        h: 0,
+        line: { color: hex(theme.border), pt: 1 },
       });
 
       if (!showSolution) {
         slide.addText('Let’s Solve Together', {
-          x: 7.35,
-          y: 1.65,
-          w: 5.03,
-          h: 0.42,
+          x: 0.65,
+          y: 3.16,
+          w: 5.85,
+          h: 0.38,
           fontFace: FONT_FACE,
-          fontSize: 19,
+          fontSize: 16.5,
           bold: true,
           color: hex(theme.accent),
           margin: 0,
@@ -1795,12 +1934,12 @@ export async function generateLessonPptxBuffer(
         slide.addText(
           '• Turn and talk: What is our first step?\n\n• Volunteer explains the calculation aloud.\n\n• Class agrees on the answer before checking.',
           {
-            x: 7.35,
-            y: 2.25,
-            w: 5.03,
-            h: 3.4,
+            x: 0.65,
+            y: 3.66,
+            w: 5.85,
+            h: 2.8,
             fontFace: FONT_FACE,
-            fontSize: 17,
+            fontSize: 16,
             color: hex(theme.inkMuted),
             valign: 'top',
             margin: 0,
@@ -1808,76 +1947,69 @@ export async function generateLessonPptxBuffer(
         );
       } else {
         slide.addText('Guided Solution', {
-          x: 7.35,
-          y: 1.62,
-          w: 5.03,
-          h: 0.4,
+          x: 0.65,
+          y: 3.1,
+          w: 5.85,
+          h: 0.36,
           fontFace: FONT_FACE,
-          fontSize: 17,
+          fontSize: 15,
           bold: true,
           color: hex(theme.accent),
           margin: 0,
         });
 
         const stepRuns = s4.steps.slice(0, 5).map((step, i) => ({
-          text: `${i + 1}. ${step}`,
+          text: `${i + 1}.  ${step}`,
           options: {
-            fontSize: s4.steps.length >= 4 ? 14 : 16,
+            fontSize: s4.steps.length >= 4 ? 14 : 15.5,
             color: hex(theme.ink),
-            paraSpaceAfter: 9,
+            paraSpaceAfter: 8,
             breakLine: true,
           },
         }));
         slide.addText(stepRuns, {
-          x: 7.35,
-          y: 2.1,
-          w: 5.03,
-          h: 3.35,
+          x: 0.65,
+          y: 3.52,
+          w: 5.85,
+          h: 2.15,
           fontFace: FONT_FACE,
           valign: 'top',
           margin: 0,
         });
 
-        slide.addShape('roundRect', {
-          x: 7.3,
-          y: 5.62,
-          w: 5.13,
-          h: 0.96,
-          rectRadius: 0.06,
-          fill: { color: hex(theme.answerBg) },
-          line: { color: hex(theme.answerBorder), pt: 1.5 },
-        });
-        slide.addText(`Answer: ${truncateForSlide(s4.question.answer, 140)}`, {
-          x: 7.48,
-          y: 5.7,
-          w: 4.78,
-          h: 0.8,
-          fontFace: FONT_FACE,
-          fontSize: s4.question.answer.length > 75 ? 14 : 17,
-          bold: true,
-          color: hex(theme.answerInk),
-          valign: 'middle',
-          margin: 0,
-        });
+        addAnswerRevealBand(
+          slide,
+          theme,
+          { x: 0.65, y: 5.82, w: 5.85, h: 0.92 },
+          `Answer: ${truncateForSlide(s4.question.answer, 140)}`,
+          s4.question.answer.length > 75 ? 14.5 : 17.5,
+        );
       }
+
+      addDiagramCard(
+        slide,
+        theme,
+        visualImg,
+        { x: 6.82, y: 1.46, w: 5.86, h: 5.28 },
+        s4.question.visual?.alt ?? 'Guided practice diagram',
+      );
     } else {
-      slide.addShape('roundRect', {
+      slide.addShape('rect', {
         x: 0.65,
-        y: 1.45,
-        w: 12.03,
-        h: s4.question.dhivehiText ? 2.15 : 1.85,
-        rectRadius: 0.08,
-        fill: { color: hex(theme.surfaceAlt) },
-        line: { color: hex(theme.border), pt: 1.2 },
+        y: 1.56,
+        w: 0.08,
+        h: s4.question.dhivehiText ? 1.8 : 1.55,
+        fill: { color: hex(theme.accent) },
+        line: { type: 'none' },
       });
 
       slide.addText(truncateForSlide(s4.prompt, 340), {
-        x: 0.95,
-        y: 1.62,
-        w: 11.43,
-        h: s4.question.dhivehiText ? 0.9 : 1.5,
+        x: 0.94,
+        y: 1.54,
+        w: 11.74,
+        h: s4.question.dhivehiText ? 1.05 : 1.55,
         fontFace: FONT_FACE,
-        fontSize: s4.prompt.length > 180 ? 18 : 22,
+        fontSize: s4.prompt.length > 180 ? 20 : 25,
         bold: true,
         color: hex(theme.ink),
         valign: 'middle',
@@ -1886,74 +2018,69 @@ export async function generateLessonPptxBuffer(
 
       if (s4.question.dhivehiText) {
         addDhivehiBanner(slide, wedoDv, s4.question.dhivehiText, theme, {
-          x: 0.95,
-          y: 2.58,
-          w: 11.43,
-          h: 0.88,
+          x: 0.94,
+          y: 2.66,
+          w: 11.74,
+          h: 0.85,
         });
       }
 
+      const dividerY = s4.question.dhivehiText ? 3.72 : 3.38;
+      slide.addShape('line', {
+        x: 0.65,
+        y: dividerY,
+        w: 12.03,
+        h: 0,
+        line: { color: hex(theme.border), pt: 1 },
+      });
+
       if (showSolution) {
-        const yTop = s4.question.dhivehiText ? 3.85 : 3.55;
         const stepRuns = s4.steps.slice(0, 5).map((step, i) => ({
-          text: `${i + 1}. ${step}`,
+          text: `${i + 1}.  ${step}`,
           options: {
-            fontSize: 17,
+            fontSize: 17.5,
             color: hex(theme.ink),
             paraSpaceAfter: 9,
             breakLine: true,
           },
         }));
         slide.addText(stepRuns, {
-          x: 0.75,
-          y: yTop,
-          w: 11.8,
-          h: 1.8,
+          x: 0.65,
+          y: dividerY + 0.24,
+          w: 12.03,
+          h: 1.9,
           fontFace: FONT_FACE,
           valign: 'top',
           margin: 0,
         });
 
-        slide.addShape('roundRect', {
-          x: 0.65,
-          y: 5.82,
-          w: 12.03,
-          h: 0.96,
-          rectRadius: 0.06,
-          fill: { color: hex(theme.answerBg) },
-          line: { color: hex(theme.answerBorder), pt: 1.5 },
-        });
-        slide.addText(`Solution: ${truncateForSlide(s4.question.answer, 180)}`, {
-          x: 0.95,
-          y: 5.9,
-          w: 11.43,
-          h: 0.8,
-          fontFace: FONT_FACE,
-          fontSize: 19,
-          bold: true,
-          color: hex(theme.answerInk),
-          valign: 'middle',
-          margin: 0,
-        });
+        addAnswerRevealBand(
+          slide,
+          theme,
+          { x: 0.65, y: 5.82, w: 12.03, h: 0.94 },
+          `Solution: ${truncateForSlide(s4.question.answer, 180)}`,
+          20,
+        );
       } else {
         slide.addText(
           'Work through this fresh example together with the class on the whiteboard.',
           {
             x: 0.65,
-            y: 4.2,
+            y: dividerY + 0.6,
             w: 12.03,
             h: 0.7,
             fontFace: FONT_FACE,
             fontSize: 18,
             italic: true,
             color: hex(theme.inkMuted),
-            align: 'center',
+            align: 'left',
+            margin: 0,
           },
         );
       }
     }
 
-    if (matchedLab) {
+    if (matchedLab && includeLiveLabLink) {
       addLiveLabLinkBadge(slide, theme, deck.outcome.code, matchedLab);
     }
 
@@ -1963,7 +2090,7 @@ export async function generateLessonPptxBuffer(
   // =========================================================================
   // PPTX SLIDE 8 (optional): Native Editable/Draggable Board Activity Slide
   // =========================================================================
-  if (matchedLab) {
+  if (includeBoardSlide && matchedLab) {
     const boardSlide = pptx.addSlide();
     boardSlide.background = { color: hex(theme.bg) };
     addManipulativeBoardSlide(
@@ -1972,15 +2099,17 @@ export async function generateLessonPptxBuffer(
       deck,
       matchedLab,
       boardVisualImg,
-      8,
+      slideNumOf('board'),
       totalPptxSlides,
+      includeLiveLabLink,
     );
   }
 
   // =========================================================================
-  // PPTX SLIDES 8 & 9 (or 9 & 10): Mini-Whiteboard Challenge ("You Do" — 3 Tiers + Answers)
+  // PPTX SLIDES (optional): Mini-Whiteboard Challenge ("You Do" — 3 Tiers + Answers)
   // =========================================================================
-  const tierColumns = [
+  if (includeWhiteboard) {
+    const tierColumns = [
     {
       label: 'Support',
       item: s5.tiers.support,
@@ -2007,9 +2136,8 @@ export async function generateLessonPptxBuffer(
     },
   ] as const;
 
-  const youDoStartNum = matchedLab ? 9 : 8;
   for (const revealAnswers of [false, true]) {
-    const pptxNum = revealAnswers ? youDoStartNum + 1 : youDoStartNum;
+    const pptxNum = slideNumOf(revealAnswers ? 'youdo-a' : 'youdo-q');
     const slide = createThemedSlide(s5.speakerNotes);
     addSlideHeader(
       slide,
@@ -2038,49 +2166,68 @@ export async function generateLessonPptxBuffer(
       const cardY = 1.9;
       const cardH = 4.95;
 
+      // Clean borderless softly tinted editorial column
       slide.addShape('roundRect', {
         x: cardX,
         y: cardY,
         w: cardW,
         h: cardH,
-        rectRadius: 0.08,
+        rectRadius: 0.12,
         fill: { color: hex(col.bg) },
-        line: { color: hex(theme.border), pt: 1.2 },
-      });
-
-      // Top tier accent stripe
-      slide.addShape('rect', {
-        x: cardX,
-        y: cardY,
-        w: cardW,
-        h: 0.09,
-        fill: { color: hex(col.accent) },
         line: { type: 'none' },
       });
 
+      // Numbered tier badge (1 Support, 2 Core, 3 Challenge)
+      slide.addText(String(idx + 1), {
+        shape: 'roundRect',
+        x: cardX + 0.24,
+        y: cardY + 0.22,
+        w: 0.34,
+        h: 0.34,
+        rectRadius: 0.06,
+        fill: { color: hex(col.accent) },
+        line: { type: 'none' },
+        fontFace: FONT_FACE,
+        fontSize: 13,
+        bold: true,
+        color: theme.isDark ? '0B1612' : 'FFFFFF',
+        align: 'center',
+        valign: 'middle',
+        margin: 0,
+      });
+
       slide.addText(col.label, {
-        x: cardX + 0.22,
-        y: cardY + 0.2,
-        w: cardW - 0.44,
+        x: cardX + 0.68,
+        y: cardY + 0.21,
+        w: cardW - 0.92,
         h: 0.36,
         fontFace: FONT_FACE,
-        fontSize: 16,
+        fontSize: 16.5,
         bold: true,
         color: hex(col.accent),
         margin: 0,
       });
 
+      // Clean subtle hairline under tier title
+      slide.addShape('line', {
+        x: cardX + 0.24,
+        y: cardY + 0.68,
+        w: cardW - 0.48,
+        h: 0,
+        line: { color: hex(theme.border), pt: 0.9 },
+      });
+
       const hasVisual = Boolean(col.img);
       const hasDv = Boolean(col.item.dhivehiText);
-      const promptH = hasVisual ? 1.65 : hasDv ? 1.8 : 3.0;
+      const promptH = hasVisual ? 1.55 : hasDv ? 1.75 : 2.95;
 
       slide.addText(truncateForSlide(col.item.prompt, 220), {
-        x: cardX + 0.22,
-        y: cardY + 0.62,
-        w: cardW - 0.44,
+        x: cardX + 0.24,
+        y: cardY + 0.82,
+        w: cardW - 0.48,
         h: promptH,
         fontFace: FONT_FACE,
-        fontSize: col.item.prompt.length > 140 ? 13 : 15,
+        fontSize: col.item.prompt.length > 140 ? 13.5 : 15.5,
         color: hex(theme.ink),
         valign: 'top',
         margin: 0,
@@ -2088,10 +2235,10 @@ export async function generateLessonPptxBuffer(
 
       if (hasDv) {
         addDhivehiBanner(slide, col.dv, col.item.dhivehiText, theme, {
-          x: cardX + 0.22,
-          y: cardY + 2.48,
-          w: cardW - 0.44,
-          h: 0.98,
+          x: cardX + 0.24,
+          y: cardY + 2.6,
+          w: cardW - 0.48,
+          h: 0.96,
         });
       } else if (col.img) {
         addDiagramCard(
@@ -2099,47 +2246,39 @@ export async function generateLessonPptxBuffer(
           theme,
           col.img,
           {
-            x: cardX + 0.22,
-            y: cardY + 2.34,
-            w: cardW - 0.44,
-            h: revealAnswers ? 1.42 : 2.3,
+            x: cardX + 0.24,
+            y: cardY + 2.44,
+            w: cardW - 0.48,
+            h: revealAnswers ? 1.38 : 2.25,
           },
           col.item.visual?.alt ?? `${col.label} diagram`,
         );
       }
 
       if (revealAnswers) {
-        slide.addShape('roundRect', {
-          x: cardX + 0.2,
-          y: cardY + cardH - 1.02,
-          w: cardW - 0.4,
-          h: 0.82,
-          rectRadius: 0.06,
-          fill: { color: hex(theme.answerBg) },
-          line: { color: hex(theme.answerBorder), pt: 1.2 },
-        });
-        slide.addText(truncateForSlide(col.item.answer, 110), {
-          x: cardX + 0.3,
-          y: cardY + cardH - 0.96,
-          w: cardW - 0.6,
-          h: 0.7,
-          fontFace: FONT_FACE,
-          fontSize: col.item.answer.length > 60 ? 12 : 14,
-          bold: true,
-          color: hex(theme.answerInk),
-          valign: 'middle',
-          margin: 0,
-        });
+        addAnswerRevealBand(
+          slide,
+          theme,
+          {
+            x: cardX + 0.22,
+            y: cardY + cardH - 0.98,
+            w: cardW - 0.44,
+            h: 0.78,
+          },
+          truncateForSlide(col.item.answer, 110),
+          col.item.answer.length > 60 ? 12.5 : 14.5,
+        );
       }
     });
 
     addSlideFooter(slide, theme, pptxNum, totalPptxSlides);
+    }
   }
 
   // =========================================================================
-  // PPTX SLIDE 10 (or 11): Exit Ticket & NIE Reflection
+  // PPTX SLIDE (optional): Exit Ticket & NIE Reflection
   // =========================================================================
-  {
+  if (includeExitTicket) {
     const slide = createThemedSlide(s6.speakerNotes);
     addSlideHeader(
       slide,
@@ -2150,36 +2289,27 @@ export async function generateLessonPptxBuffer(
       'Check for Understanding',
     );
 
-    // Left: Exit Ticket card
-    slide.addShape('roundRect', {
-      x: 0.65,
-      y: 1.48,
-      w: 6.1,
-      h: 5.3,
-      rectRadius: 0.08,
-      fill: { color: hex(theme.surface) },
-      line: { color: hex(theme.border), pt: 1.2 },
-    });
-
+    // Left: Open Editorial Exit Ticket (no outer gray box!)
     slide.addText('Quick Exit Ticket', {
-      x: 0.95,
-      y: 1.72,
-      w: 5.5,
-      h: 0.4,
+      x: 0.65,
+      y: 1.54,
+      w: 5.85,
+      h: 0.38,
       fontFace: FONT_FACE,
-      fontSize: 18,
+      fontSize: 16.5,
       bold: true,
       color: hex(theme.accent),
       margin: 0,
     });
 
     slide.addText(truncateForSlide(s6.prompt, 280), {
-      x: 0.95,
-      y: 2.22,
-      w: 5.5,
-      h: exitImgQ ? 1.6 : s6.exitQuestion.dhivehiText ? 1.9 : 3.8,
+      x: 0.65,
+      y: 2.04,
+      w: 5.85,
+      h: exitImgQ ? 1.6 : s6.exitQuestion.dhivehiText ? 1.9 : 3.9,
       fontFace: FONT_FACE,
-      fontSize: s6.prompt.length > 160 ? 16 : 20,
+      fontSize: s6.prompt.length > 160 ? 17 : 21,
+      bold: true,
       color: hex(theme.ink),
       valign: 'top',
       margin: 0,
@@ -2187,9 +2317,9 @@ export async function generateLessonPptxBuffer(
 
     if (s6.exitQuestion.dhivehiText) {
       addDhivehiBanner(slide, exitDv, s6.exitQuestion.dhivehiText, theme, {
-        x: 0.95,
-        y: 4.35,
-        w: 5.5,
+        x: 0.65,
+        y: 4.25,
+        w: 5.85,
         h: 1.15,
       });
     } else if (exitImgQ) {
@@ -2197,53 +2327,52 @@ export async function generateLessonPptxBuffer(
         slide,
         theme,
         exitImgQ,
-        { x: 0.95, y: 3.92, w: 5.5, h: 2.55 },
+        { x: 0.65, y: 3.82, w: 5.85, h: 2.8 },
         s6.exitQuestion.visual?.alt ?? 'Exit ticket diagram',
       );
     }
 
-    // Right: NIE Reflection starters
+    // Right: Softly tinted Reflection Column with left-ruled starters (zero card-in-card boxes!)
     slide.addShape('roundRect', {
-      x: 7.05,
+      x: 6.95,
       y: 1.48,
-      w: 5.63,
-      h: 5.3,
-      rectRadius: 0.08,
-      fill: { color: hex(theme.surfaceAlt) },
-      line: { color: hex(theme.accent), pt: 1.2 },
+      w: 5.73,
+      h: 5.28,
+      rectRadius: 0.14,
+      fill: { color: hex(theme.surface) },
+      line: { type: 'none' },
     });
 
     slide.addText('NIE Lesson Reflection', {
       x: 7.35,
-      y: 1.72,
-      w: 5.03,
+      y: 1.76,
+      w: 4.95,
       h: 0.4,
       fontFace: FONT_FACE,
-      fontSize: 18,
+      fontSize: 17.5,
       bold: true,
       color: hex(theme.accent),
       margin: 0,
     });
 
     s6.reflectionStarters.forEach((starter, idx) => {
-      const boxY = 2.35 + idx * 1.38;
-      slide.addShape('roundRect', {
+      const rowY = 2.48 + idx * 1.32;
+      slide.addShape('rect', {
         x: 7.35,
-        y: boxY,
-        w: 5.03,
-        h: 1.12,
-        rectRadius: 0.06,
-        fill: { color: hex(theme.bg) },
-        line: { color: hex(theme.border), pt: 1 },
+        y: rowY,
+        w: 0.06,
+        h: 0.86,
+        fill: { color: hex(theme.accent) },
+        line: { type: 'none' },
       });
 
-      slide.addText(starter, {
-        x: 7.55,
-        y: boxY + 0.14,
-        w: 4.63,
-        h: 0.84,
+      slide.addText(`“${starter}”`, {
+        x: 7.6,
+        y: rowY,
+        w: 4.72,
+        h: 0.86,
         fontFace: FONT_FACE,
-        fontSize: 16,
+        fontSize: 16.5,
         italic: true,
         color: hex(theme.ink),
         valign: 'middle',
@@ -2251,7 +2380,10 @@ export async function generateLessonPptxBuffer(
       });
     });
 
-    addSlideFooter(slide, theme, totalPptxSlides, totalPptxSlides);
+    addSlideFooter(slide, theme, slideNumOf('exit'), totalPptxSlides);
+  }
+  } finally {
+    FONT_FACE = prevFontFace;
   }
 
   const output = await pptx.write({ outputType: 'arraybuffer' });

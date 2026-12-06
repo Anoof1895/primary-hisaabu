@@ -360,19 +360,19 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
 
   return (
     <div
-      className="h-full w-full flex flex-col gap-3 select-none"
+      className="h-full w-full flex flex-col gap-2 select-none"
       style={{ color: tokens.ink }}
     >
       {/* Top Bar: Presets + Actions */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2"
+        className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl px-2.5 py-1.5"
         style={{
           backgroundColor: tokens.panelBg,
           border: `1.5px solid ${tokens.border}`,
         }}
       >
         <div
-          className="flex flex-wrap items-center gap-1.5"
+          className="flex flex-wrap items-center gap-1"
           role="group"
           aria-label="Carroll diagram presets"
         >
@@ -381,7 +381,7 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
               key={p.id}
               type="button"
               onClick={() => handleSelectPreset(idx)}
-              className="rounded-lg px-3 py-1.5 text-sm transition-colors"
+              className="rounded-lg px-2.5 py-1 text-xs sm:text-sm transition-colors"
               style={getLabButtonStyle(theme, idx === presetIndex ? 'primary' : 'secondary')}
               aria-pressed={idx === presetIndex}
             >
@@ -390,11 +390,11 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {isChecked && (
             <div
               data-testid="carroll-score"
-              className="rounded-lg px-3 py-1.5 text-sm font-bold tabular-nums"
+              className="rounded-lg px-2.5 py-1 text-xs sm:text-sm font-bold tabular-nums"
               style={{
                 backgroundColor:
                   correctCount === totalCount ? tokens.positiveBg : tokens.highlightBg,
@@ -413,7 +413,7 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
             type="button"
             onClick={handleCheckAnswers}
             disabled={placedCount === 0}
-            className="rounded-lg px-3.5 py-1.5 text-sm transition-opacity disabled:opacity-45"
+            className="rounded-lg px-3 py-1 text-xs sm:text-sm transition-opacity disabled:opacity-45"
             style={getLabButtonStyle(theme, 'answer')}
           >
             Check Answers
@@ -421,7 +421,7 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
           <button
             type="button"
             onClick={handleRevealSolution}
-            className="rounded-lg px-3.5 py-1.5 text-sm transition-colors"
+            className="rounded-lg px-3 py-1 text-xs sm:text-sm transition-colors"
             style={getLabButtonStyle(theme, 'active')}
           >
             Reveal Solution
@@ -430,7 +430,7 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
             type="button"
             onClick={handleReset}
             disabled={placedCount === 0 && !isChecked && !selectedItemId}
-            className="rounded-lg px-3.5 py-1.5 text-sm transition-opacity disabled:opacity-45"
+            className="rounded-lg px-3 py-1 text-xs sm:text-sm transition-opacity disabled:opacity-45"
             style={getLabButtonStyle(theme, 'danger')}
           >
             Reset
@@ -441,7 +441,7 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
       {/* Unsorted Chip Tray */}
       <div
         data-testid="carroll-tray"
-        className="rounded-xl px-3 py-2.5 flex flex-col gap-2"
+        className="rounded-xl px-2.5 py-2 flex flex-col gap-1.5"
         style={{
           backgroundColor: tokens.panelBg,
           border: `1.5px solid ${tokens.border}`,
@@ -449,7 +449,7 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
       >
         <div className="flex items-center justify-between gap-2">
           <span
-            className="text-xs font-bold uppercase tracking-wider"
+            className="text-[11px] font-bold uppercase tracking-wider"
             style={{ color: tokens.inkMuted }}
           >
             Unsorted Chips ({unsortedItems.length} left)
@@ -461,9 +461,9 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 min-h-[42px]">
+        <div className="flex flex-wrap items-center gap-1.5 min-h-[34px]">
           {unsortedItems.length === 0 ? (
-            <span className="text-sm font-medium" style={{ color: tokens.inkMuted }}>
+            <span className="text-xs sm:text-sm font-medium" style={{ color: tokens.inkMuted }}>
               All chips placed! Click Check Answers to verify.
             </span>
           ) : (
@@ -476,7 +476,7 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
                   data-testid={`carroll-chip-${item.id}`}
                   aria-pressed={isSelected}
                   onClick={() => handleChipSelect(item.id)}
-                  className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-bold tabular-nums transition-all"
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs sm:text-sm font-bold tabular-nums transition-all"
                   style={{
                     backgroundColor: isSelected ? tokens.highlightBg : tokens.cardBg,
                     border: `${isSelected ? '2.5px' : '1.5px'} solid ${
@@ -504,10 +504,10 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
 
       {/* 2x2 Carroll Diagram Grid */}
       <div
-        className="flex-1 min-h-0 grid gap-2"
+        className="flex-1 grid gap-2"
         style={{
-          gridTemplateColumns: 'minmax(130px, 180px) 1fr 1fr',
-          gridTemplateRows: 'auto 1fr 1fr',
+          gridTemplateColumns: 'minmax(124px, 170px) 1fr 1fr',
+          gridTemplateRows: 'auto minmax(110px, 1fr) minmax(110px, 1fr)',
         }}
       >
         {/* Top-left corner cell */}
@@ -573,7 +573,7 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
                       handlePlaceInQuadrant(quadrant.id);
                     }
                   }}
-                  className="rounded-xl p-2.5 flex flex-wrap content-start items-start gap-2 overflow-y-auto transition-colors"
+                  className="min-h-[110px] rounded-xl p-2 flex flex-wrap content-start items-start gap-1.5 transition-colors"
                   style={{
                     backgroundColor: selectedItemId ? tokens.accentSoft : tokens.cardBg,
                     border: `2px ${selectedItemId ? 'dashed' : 'solid'} ${
@@ -584,7 +584,7 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
                 >
                   {cellItems.length === 0 ? (
                     <div
-                      className="w-full h-full min-h-[60px] flex items-center justify-center text-xs font-medium text-center"
+                      className="w-full h-full flex items-center justify-center text-xs font-medium text-center"
                       style={{ color: tokens.inkMuted }}
                     >
                       {selectedItemId ? 'Click here to place' : 'Empty'}
@@ -618,7 +618,7 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
                             handleReturnToTray(item.id);
                           }}
                           title="Click to return to tray"
-                          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-bold tabular-nums transition-colors"
+                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs sm:text-sm font-bold tabular-nums transition-colors"
                           style={{
                             backgroundColor: chipBg,
                             border: `1.5px solid ${chipBorder}`,

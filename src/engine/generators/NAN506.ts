@@ -2,7 +2,7 @@ import {
   HIJRI_OBSERVANCES,
   MALDIVIAN_STUDENTS,
 } from '../../data/maldivesContext';
-import { toArabicIndic } from '../dhivehi';
+import { formatArabicIndicList, toArabicIndic } from '../dhivehi';
 import type { Rng } from '../rng';
 import type {
   DifficultyTier,
@@ -215,12 +215,12 @@ function buildCompareOrOrderArabicIndicQuestion(
     item: {
       id: `nan506-q${qNum}`,
       number: qNum,
-      prompt: `Order these Arabic-Indic numerals from ${dirLabel}: ${presented.map(toArabicIndic).join(', ')}.`,
+      prompt: `Order these Arabic-Indic numerals from ${dirLabel}: ${formatArabicIndicList(presented)}.`,
       answerLines: 2,
-      answer: `${sorted.map(toArabicIndic).join(', ')} (${sorted.join(', ')})`,
+      answer: `${formatArabicIndicList(sorted)} (${sorted.join(', ')})`,
       workingSteps: [
         `Convert to standard digits: ${presented.join(', ')}.`,
-        `Order ${dirLabel}: ${sorted.join(', ')} → ${sorted.map(toArabicIndic).join(', ')}.`,
+        `Order ${dirLabel}: ${sorted.join(', ')} → ${formatArabicIndicList(sorted)}.`,
       ],
       marks: 2,
     },

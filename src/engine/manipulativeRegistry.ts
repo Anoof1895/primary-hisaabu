@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { SlideThemeSpec } from './lessonDeck';
+import type { Grade } from './types';
 
 export type SlideTheme = SlideThemeSpec;
 
@@ -24,7 +25,7 @@ export interface ManipulativeCatalogEntry {
   title: string;
   shortLabel: string;
   description: string;
-  gradeTags: readonly (4 | 5)[];
+  gradeTags: readonly Grade[];
   outcomeCodes: readonly string[];
 }
 
@@ -34,9 +35,21 @@ export const MANIPULATIVE_CATALOG: readonly ManipulativeCatalogEntry[] = [
     title: 'Place-Value & ×10/÷10 Board',
     shortLabel: 'Place Value',
     description:
-      'Shift digits across whole-number and decimal columns to demonstrate ×10, ×100, ÷10, and ÷100 live on the board.',
-    gradeTags: [4, 5],
-    outcomeCodes: ['NAN404', 'NAN405', 'NAN504', 'NAN505', 'NAF418', 'NAF521', 'NAF522', 'NAF523'],
+      'Shift digits across whole-number and decimal columns to demonstrate ×10, ×100, ×1000, ÷10, ÷100, and ÷1000 live on the board.',
+    gradeTags: [4, 5, 6],
+    outcomeCodes: [
+      'NAN404',
+      'NAN405',
+      'NAN504',
+      'NAN505',
+      'NAN604',
+      'NAF418',
+      'NAF521',
+      'NAF522',
+      'NAF523',
+      'NAF615',
+      'NAF616',
+    ],
   },
   {
     id: 'area-model',
@@ -53,8 +66,8 @@ export const MANIPULATIVE_CATALOG: readonly ManipulativeCatalogEntry[] = [
     shortLabel: 'Integer Counters',
     description:
       'Combine positive and negative two-colour counters and cancel zero pairs to model integer addition and subtraction.',
-    gradeTags: [4, 5],
-    outcomeCodes: ['NAN408', 'NAO515'],
+    gradeTags: [4, 5, 6],
+    outcomeCodes: ['NAN408', 'NAO515', 'NAO609'],
   },
   {
     id: 'fraction-wall',
@@ -62,8 +75,20 @@ export const MANIPULATIVE_CATALOG: readonly ManipulativeCatalogEntry[] = [
     shortLabel: 'Fraction Wall',
     description:
       'Compare, shade, and align fraction bars from wholes to twelfths to explore equivalence and ordering.',
-    gradeTags: [4, 5],
-    outcomeCodes: ['NAF414', 'NAF415', 'NAF416', 'NAF417', 'NAF517', 'NAF518', 'NAF519', 'NAF520'],
+    gradeTags: [4, 5, 6],
+    outcomeCodes: [
+      'NAF414',
+      'NAF415',
+      'NAF416',
+      'NAF417',
+      'NAF517',
+      'NAF518',
+      'NAF519',
+      'NAF520',
+      'NAF612',
+      'NAF613',
+      'NAF614',
+    ],
   },
   {
     id: 'protractor',
@@ -71,8 +96,8 @@ export const MANIPULATIVE_CATALOG: readonly ManipulativeCatalogEntry[] = [
     shortLabel: 'Protractor',
     description:
       'Rotate angle rays against a transparent protractor to measure, estimate, and classify acute, obtuse, and reflex angles.',
-    gradeTags: [4, 5],
-    outcomeCodes: ['MGP430', 'MGP531', 'MGS529'],
+    gradeTags: [4, 5, 6],
+    outcomeCodes: ['MGP430', 'MGP531', 'MGS529', 'MGP623', 'MGP624', 'MGP625'],
   },
   {
     id: 'cube-volume',
@@ -80,17 +105,17 @@ export const MANIPULATIVE_CATALOG: readonly ManipulativeCatalogEntry[] = [
     shortLabel: 'Cube Volume',
     description:
       'Stack isometric unit cubes layer by layer to connect counting cubes with the length × width × height formula.',
-    gradeTags: [5],
-    outcomeCodes: ['MGM526'],
+    gradeTags: [5, 6],
+    outcomeCodes: ['MGM526', 'MGM626'],
   },
   {
     id: 'cartesian-q1',
-    title: 'First-Quadrant Coordinate Plane',
+    title: 'Coordinate Plane (Q1 & 4-Quadrant)',
     shortLabel: 'Coordinate Plane',
     description:
-      'Plot, label, and connect ordered pairs (x, y) on a projector-ready first-quadrant grid.',
-    gradeTags: [5],
-    outcomeCodes: ['MGP532'],
+      'Plot, label, and connect ordered pairs (x, y) across the First Quadrant (G5) or all 4 Quadrants (G6) on a projector-ready grid.',
+    gradeTags: [5, 6],
+    outcomeCodes: ['MGP532', 'NAA606'],
   },
   {
     id: 'carroll-diagram',
@@ -192,8 +217,9 @@ const LIGHT_FRACTION_ROWS: readonly { bg: string; border: string; ink: string }[
 ];
 
 export function getManipulativeThemeTokens(theme: SlideTheme): ManipulativeThemeTokens {
-  const isDark = theme.id === 'dark-board';
-  const isWarm = theme.id === 'warm';
+  const isDark = theme.isDark;
+  const isWarm = theme.id === 'warm-studio';
+  const isChalk = theme.id === 'chalkboard-botanical';
 
   if (isDark) {
     return {
@@ -201,7 +227,7 @@ export function getManipulativeThemeTokens(theme: SlideTheme): ManipulativeTheme
       canvasBg: theme.bg,
       panelBg: theme.surface,
       panelAltBg: theme.surfaceAlt,
-      cardBg: '#0F2235',
+      cardBg: isChalk ? '#152C25' : '#0E1627',
       border: theme.border,
       borderStrong: theme.borderStrong,
       ink: theme.ink,
@@ -221,23 +247,23 @@ export function getManipulativeThemeTokens(theme: SlideTheme): ManipulativeTheme
       highlightBg: '#3D2B10',
       highlightBorder: '#FBBF24',
       highlightInk: '#FDE68A',
-      svgBg: '#0D2033',
-      svgGridLine: '#23405C',
-      svgAxisLine: '#94B8D8',
-      svgLabel: '#F1F5F9',
-      svgSubtleFill: '#16324D',
+      svgBg: isChalk ? '#10241E' : '#0B1324',
+      svgGridLine: theme.border,
+      svgAxisLine: theme.inkMuted,
+      svgLabel: theme.ink,
+      svgSubtleFill: theme.surfaceAlt,
       fractionRows: DARK_FRACTION_ROWS,
       cubeFaces: {
-        top: '#56B4E9',
-        left: '#2B7CB3',
-        right: '#1D5885',
-        stroke: '#0B1928',
+        top: isChalk ? '#6EE7B7' : '#38BDF8',
+        left: isChalk ? '#10B981' : '#0284C7',
+        right: isChalk ? '#047857' : '#0369A1',
+        stroke: theme.bg,
       },
       cubeHighlightFaces: {
         top: '#FCD34D',
         left: '#D97706',
         right: '#B45309',
-        stroke: '#0B1928',
+        stroke: theme.bg,
       },
     };
   }
@@ -268,16 +294,16 @@ export function getManipulativeThemeTokens(theme: SlideTheme): ManipulativeTheme
     highlightBorder: '#B45309',
     highlightInk: '#78350F',
     svgBg: isWarm ? '#FFFDF8' : '#FFFFFF',
-    svgGridLine: isWarm ? '#E2D8C7' : '#DCE4EC',
+    svgGridLine: isWarm ? '#E2D8C7' : '#E2DDD3',
     svgAxisLine: theme.ink,
     svgLabel: theme.ink,
-    svgSubtleFill: isWarm ? '#F3EDE1' : '#F1F5F9',
+    svgSubtleFill: isWarm ? '#F3EDE1' : '#F4F1EA',
     fractionRows: LIGHT_FRACTION_ROWS,
     cubeFaces: {
-      top: '#7CC4F2',
-      left: '#2B85C2',
-      right: '#165B8C',
-      stroke: '#0F2437',
+      top: isWarm ? '#FDBA74' : '#67E8F9',
+      left: isWarm ? '#EA580C' : '#0D7C8C',
+      right: isWarm ? '#9A3412' : '#084C57',
+      stroke: theme.ink,
     },
     cubeHighlightFaces: {
       top: '#FDE68A',

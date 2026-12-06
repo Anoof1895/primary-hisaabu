@@ -220,25 +220,25 @@ export function ProtractorLab({ theme, outcomeCode }: ManipulativeLabProps) {
 
   return (
     <div
-      className="h-full w-full flex flex-col gap-3 select-none"
+      className="h-full w-full flex flex-col gap-2 select-none"
       style={{ color: tokens.ink }}
       data-testid="protractor-lab"
     >
       {/* Top Toolbar */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2"
+        className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl px-2.5 py-1.5"
         style={{
           backgroundColor: tokens.panelBg,
           border: `1.5px solid ${tokens.border}`,
         }}
       >
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider" style={{ color: tokens.inkMuted }}>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: tokens.inkMuted }}>
             Scale
           </span>
           <button
             type="button"
-            className="rounded-lg px-3 py-1.5 text-sm transition-colors"
+            className="rounded-lg px-2.5 py-1 text-xs sm:text-sm transition-colors"
             style={getLabButtonStyle(theme, scaleMode === '180' ? 'active' : 'secondary')}
             aria-pressed={scaleMode === '180'}
             onClick={() => handleScaleChange('180')}
@@ -247,7 +247,7 @@ export function ProtractorLab({ theme, outcomeCode }: ManipulativeLabProps) {
           </button>
           <button
             type="button"
-            className="rounded-lg px-3 py-1.5 text-sm transition-colors"
+            className="rounded-lg px-2.5 py-1 text-xs sm:text-sm transition-colors"
             style={getLabButtonStyle(theme, scaleMode === '360' ? 'active' : 'secondary')}
             aria-pressed={scaleMode === '360'}
             onClick={() => handleScaleChange('360')}
@@ -257,10 +257,10 @@ export function ProtractorLab({ theme, outcomeCode }: ManipulativeLabProps) {
         </div>
 
         {/* Live Teacher Quiz Toggles */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            className="rounded-lg px-3 py-1.5 text-xs sm:text-sm transition-colors"
+            className="rounded-lg px-2.5 py-1 text-xs sm:text-sm transition-colors"
             style={getLabButtonStyle(theme, showProtractor ? 'active' : 'secondary')}
             aria-pressed={showProtractor}
             onClick={() => setShowProtractor((v) => !v)}
@@ -269,7 +269,7 @@ export function ProtractorLab({ theme, outcomeCode }: ManipulativeLabProps) {
           </button>
           <button
             type="button"
-            className="rounded-lg px-3 py-1.5 text-xs sm:text-sm transition-colors"
+            className="rounded-lg px-2.5 py-1 text-xs sm:text-sm transition-colors"
             style={getLabButtonStyle(theme, showDegrees ? 'active' : 'secondary')}
             aria-pressed={showDegrees}
             onClick={() => setShowDegrees((v) => !v)}
@@ -278,7 +278,7 @@ export function ProtractorLab({ theme, outcomeCode }: ManipulativeLabProps) {
           </button>
           <button
             type="button"
-            className="rounded-lg px-3 py-1.5 text-xs sm:text-sm transition-colors"
+            className="rounded-lg px-2.5 py-1 text-xs sm:text-sm transition-colors"
             style={getLabButtonStyle(theme, showClassification ? 'active' : 'secondary')}
             aria-pressed={showClassification}
             onClick={() => setShowClassification((v) => !v)}
@@ -289,10 +289,10 @@ export function ProtractorLab({ theme, outcomeCode }: ManipulativeLabProps) {
       </div>
 
       {/* Main Workspace */}
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-3">
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5">
         {/* Interactive Protractor SVG Stage */}
         <div
-          className="flex-1 min-h-0 min-w-0 rounded-xl flex items-center justify-center p-2 relative overflow-hidden"
+          className="flex-1 min-h-[260px] min-w-0 rounded-xl flex items-center justify-center p-2 relative overflow-hidden"
           style={{
             backgroundColor: tokens.svgBg,
             border: `1.5px solid ${tokens.borderStrong}`,

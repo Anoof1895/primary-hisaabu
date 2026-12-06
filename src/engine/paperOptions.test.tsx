@@ -188,6 +188,7 @@ describe('TopActionBar Sheet Options popover', () => {
 
     expect(screen.getByRole('radiogroup', { name: 'Worksheet font' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Andika \(Primary\)/i })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: /Times New Roman \(Classic\)/i })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Source Serif \(Exam\)/i })).toBeInTheDocument();
 
     expect(screen.getByRole('radiogroup', { name: 'Font size' })).toBeInTheDocument();

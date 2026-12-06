@@ -9,8 +9,15 @@ import {
   Timer,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  addFullscreenChangeListener,
+  exitDocumentFullscreen,
+  getFullscreenElement,
+  requestElementFullscreen,
+} from '../../engine/fullscreen';
 import type { LessonDeck, SlideThemeSpec } from '../../engine/lessonDeck';
 import type { ManipulativeId } from '../../engine/manipulativeRegistry';
+import type { SlideFontFamily } from '../../engine/teachOptions';
 import { ClassroomTimer } from './ClassroomTimer';
 import { ManipulativeHost } from './ManipulativeHost';
 import { SlideCanvas, type SlideInteractiveState } from './SlideCanvas';
@@ -37,6 +44,8 @@ export interface FullscreenPresenterProps {
   onSelectManipulative: (id: ManipulativeId | null) => void;
   onOpenBoardTools: () => void;
   boardToolsOpen: boolean;
+  visibleSlideIndices?: readonly number[];
+  slideFont?: SlideFontFamily;
 }
 
 export function FullscreenPresenter({
@@ -61,6 +70,8 @@ export function FullscreenPresenter({
   onSelectManipulative,
   onOpenBoardTools,
   boardToolsOpen,
+  visibleSlideIndices,
+  slideFont = 'ibm-plex',
 }: FullscreenPresenterProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const hideTimerRef = useRef<number | null>(null);
@@ -69,9 +80,14 @@ export function FullscreenPresenter({
   const [controlsVisible, setControlsVisible] = useState<boolean>(true);
   const [timerOpen, setTimerOpen] = useState<boolean>(false);
 
-  const slide = deck.slides[activeSlideIndex];
-  const canPrev = activeSlideIndex > 0;
-  const canNext = activeSlideIndex < deck.slides.length - 1;
+  const visible =
+    visibleSlideIndices && visibleSlideIndices.length > 0
+      ? visibleSlideIndices
+      : deck.slides.map((_, idx) => idx);
+  const visiblePos = Math.max(0, visible.indexOf(activeSlideIndex));
+  const slide = deck.slides[activeSlideIndex] ?? deck.slides[visible[0]];
+  const canPrev = visiblePos > 0;
+  const canNext = visiblePos < visible.length - 1;
 
   const scheduleAutoHide = useCallback(() => {
     setControlsVisible(true);
@@ -86,33 +102,24 @@ export function FullscreenPresenter({
   }, []);
 
   const handleExitFullscreen = useCallback(() => {
-    if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
-      document.exitFullscreen().catch(() => {
-        // Fallback exit below
-      });
-    }
+    exitDocumentFullscreen();
     onExit();
   }, [onExit]);
 
-  // Attempt native Fullscreen API on mount with graceful fallback
+  // Attempt native Fullscreen API (with Safari WebKit fallback) on mount
   useEffect(() => {
-    const el = rootRef.current;
-    if (el && typeof el.requestFullscreen === 'function') {
-      el.requestFullscreen().catch(() => {
-        // Headless or restricted browsers stay in full-viewport overlay mode
-      });
-    }
+    requestElementFullscreen(rootRef.current);
 
     const handleFullscreenChange = () => {
-      if (!document.fullscreenElement) {
+      if (!getFullscreenElement()) {
         onExit();
       }
     };
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    const removeFsListener = addFullscreenChangeListener(handleFullscreenChange);
     scheduleAutoHide();
 
     return () => {
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      removeFsListener();
       if (hideTimerRef.current !== null) {
         window.clearTimeout(hideTimerRef.current);
       }
@@ -149,16 +156,16 @@ export function FullscreenPresenter({
 
       if (event.key === 'ArrowRight' || event.key === 'PageDown') {
         event.preventDefault();
-        if (activeSlideIndex < deck.slides.length - 1) {
-          onSelectSlide(activeSlideIndex + 1);
+        if (visiblePos < visible.length - 1) {
+          onSelectSlide(visible[visiblePos + 1]);
         }
         return;
       }
 
       if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
         event.preventDefault();
-        if (activeSlideIndex > 0) {
-          onSelectSlide(activeSlideIndex - 1);
+        if (visiblePos > 0) {
+          onSelectSlide(visible[visiblePos - 1]);
         }
         return;
       }
@@ -185,14 +192,14 @@ export function FullscreenPresenter({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     activeManipulativeId,
-    activeSlideIndex,
     boardToolsOpen,
-    deck.slides.length,
     handleExitFullscreen,
     onRevealNextOnCurrentSlide,
     onSelectManipulative,
     onSelectSlide,
     scheduleAutoHide,
+    visible,
+    visiblePos,
   ]);
 
   return (
@@ -233,6 +240,9 @@ export function FullscreenPresenter({
             onToggleExit={onToggleExit}
             onLaunchManipulative={onSelectManipulative}
             onOpenBoardTools={onOpenBoardTools}
+            slideFont={slideFont}
+            slidePosition={visiblePos + 1}
+            slideTotal={visible.length}
           />
         )}
       </div>
@@ -266,7 +276,7 @@ export function FullscreenPresenter({
       >
         <button
           type="button"
-          onClick={() => canPrev && onSelectSlide(activeSlideIndex - 1)}
+          onClick={() => canPrev && onSelectSlide(visible[visiblePos - 1])}
           disabled={!canPrev}
           aria-label="Previous slide"
           className="studio-transition inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-white/10 disabled:opacity-35"
@@ -276,12 +286,12 @@ export function FullscreenPresenter({
         </button>
 
         <span className="tabular-nums px-2 text-[13px] font-semibold text-[#B8C7D6]">
-          Slide {slide.slideNumber} / 6
+          Slide {visiblePos + 1} / {visible.length}
         </span>
 
         <button
           type="button"
-          onClick={() => canNext && onSelectSlide(activeSlideIndex + 1)}
+          onClick={() => canNext && onSelectSlide(visible[visiblePos + 1])}
           disabled={!canNext}
           aria-label="Next slide"
           className="studio-transition inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-white/10 disabled:opacity-35"

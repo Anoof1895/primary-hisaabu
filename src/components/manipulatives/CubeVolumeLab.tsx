@@ -140,25 +140,25 @@ export function CubeVolumeLab({ theme }: ManipulativeLabProps) {
 
   return (
     <div
-      className="h-full w-full flex flex-col gap-3 select-none"
+      className="h-full w-full flex flex-col gap-2 select-none"
       style={{ color: tokens.ink }}
       data-testid="cube-volume-lab"
     >
       {/* Top Presets & Layer Highlight Bar */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2"
+        className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl px-2.5 py-1.5"
         style={{
           backgroundColor: tokens.panelBg,
           border: `1.5px solid ${tokens.border}`,
         }}
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider" style={{ color: tokens.inkMuted }}>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: tokens.inkMuted }}>
             Presets
           </span>
           <button
             type="button"
-            className="rounded-lg px-3 py-1.5 text-sm transition-colors"
+            className="rounded-lg px-2.5 py-1 text-xs sm:text-sm transition-colors"
             style={getLabButtonStyle(
               theme,
               length === 3 && width === 3 && height === 3 ? 'active' : 'secondary',
@@ -169,7 +169,7 @@ export function CubeVolumeLab({ theme }: ManipulativeLabProps) {
           </button>
           <button
             type="button"
-            className="rounded-lg px-3 py-1.5 text-sm transition-colors"
+            className="rounded-lg px-2.5 py-1 text-xs sm:text-sm transition-colors"
             style={getLabButtonStyle(
               theme,
               length === 3 && width === 2 && height === 3 ? 'active' : 'secondary',
@@ -180,7 +180,7 @@ export function CubeVolumeLab({ theme }: ManipulativeLabProps) {
           </button>
           <button
             type="button"
-            className="rounded-lg px-3 py-1.5 text-sm transition-colors"
+            className="rounded-lg px-2.5 py-1 text-xs sm:text-sm transition-colors"
             style={getLabButtonStyle(
               theme,
               length === 4 && width === 3 && height === 1 ? 'active' : 'secondary',
@@ -191,7 +191,7 @@ export function CubeVolumeLab({ theme }: ManipulativeLabProps) {
           </button>
           <button
             type="button"
-            className="rounded-lg px-3 py-1.5 text-sm transition-colors"
+            className="rounded-lg px-2.5 py-1 text-xs sm:text-sm transition-colors"
             style={getLabButtonStyle(theme, 'secondary')}
             onClick={applyRandomPreset}
           >
@@ -201,7 +201,7 @@ export function CubeVolumeLab({ theme }: ManipulativeLabProps) {
 
         <button
           type="button"
-          className="rounded-lg px-3 py-1.5 text-sm transition-colors"
+          className="rounded-lg px-2.5 py-1 text-xs sm:text-sm transition-colors"
           style={getLabButtonStyle(theme, highlightLayer ? 'active' : 'secondary')}
           aria-pressed={highlightLayer}
           onClick={() => setHighlightLayer((v) => !v)}
@@ -211,10 +211,10 @@ export function CubeVolumeLab({ theme }: ManipulativeLabProps) {
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-3">
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5">
         {/* 3D Isometric Cube Stage */}
         <div
-          className="flex-1 min-h-0 min-w-0 rounded-xl flex flex-col items-center justify-center p-3 gap-2 overflow-hidden"
+          className="flex-1 min-h-[260px] min-w-0 rounded-xl flex flex-col items-center justify-center p-2.5 gap-1.5 overflow-hidden"
           style={{
             backgroundColor: tokens.svgBg,
             border: `1.5px solid ${tokens.borderStrong}`,

@@ -22,6 +22,7 @@ export function AreaModelSVG({
     return (
       <svg
         viewBox="0 0 120 48"
+      preserveAspectRatio="xMidYMid meet"
         width="100%"
         className="block max-w-[310px]"
         role="img"
@@ -61,6 +62,7 @@ export function AreaModelSVG({
   return (
     <svg
       viewBox={`0 0 ${totalW} ${totalH}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className="block max-w-[310px]"
       role="img"

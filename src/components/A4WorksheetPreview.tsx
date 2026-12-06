@@ -14,6 +14,8 @@ export interface A4WorksheetPreviewProps {
   onSwapQuestion?: (index: number) => void;
   onEditQuestionPrompt?: (index: number, prompt: string) => void;
   onResetQuestionPrompt?: (index: number) => void;
+  onRemoveQuestion?: (index: number) => void;
+  canRemoveQuestion?: boolean;
   editedQuestionIndices?: ReadonlySet<number>;
 }
 
@@ -32,6 +34,8 @@ export function A4WorksheetPreview({
   onSwapQuestion,
   onEditQuestionPrompt,
   onResetQuestionPrompt,
+  onRemoveQuestion,
+  canRemoveQuestion = false,
   editedQuestionIndices,
 }: A4WorksheetPreviewProps) {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -101,6 +105,10 @@ export function A4WorksheetPreview({
     paperOptions.answerLines,
     paperOptions.fontFamily,
     paperOptions.fontSizePt,
+    paperOptions.showTopicTitle,
+    paperOptions.showGradeLabel,
+    paperOptions.showNameAndClass,
+    paperOptions.startNumber,
     paperOptions.showQuestionMarks,
     paperOptions.showSchoolHeader,
     paperOptions.showDateField,
@@ -138,6 +146,8 @@ export function A4WorksheetPreview({
             onSwapQuestion={onSwapQuestion}
             onEditQuestionPrompt={onEditQuestionPrompt}
             onResetQuestionPrompt={onResetQuestionPrompt}
+            onRemoveQuestion={onRemoveQuestion}
+            canRemoveQuestion={canRemoveQuestion}
             editedQuestionIndices={editedQuestionIndices}
           />
           {worksheet.config.includeAnswerKey && (

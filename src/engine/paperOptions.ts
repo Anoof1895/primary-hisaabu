@@ -26,6 +26,7 @@ export const SHEET_FONT_CSS: Record<SheetFontFamily, string> = {
   lexend: '"Lexend", "IBM Plex Sans", sans-serif',
   nunito: '"Nunito", "IBM Plex Sans", sans-serif',
   arial: 'Arial, Helvetica, sans-serif',
+  'times-new-roman': '"Times New Roman", Times, Georgia, serif',
   'source-serif': '"Source Serif 4", Georgia, "Times New Roman", serif',
 };
 
@@ -38,6 +39,7 @@ export const SHEET_FONT_OPTIONS: readonly {
   { id: 'lexend', label: 'Lexend (Reader)' },
   { id: 'nunito', label: 'Nunito (Rounded)' },
   { id: 'arial', label: 'Arial (Classic)' },
+  { id: 'times-new-roman', label: 'Times New Roman (Classic)' },
   { id: 'source-serif', label: 'Source Serif (Exam)' },
 ];
 
@@ -49,6 +51,16 @@ export function getSheetFontFamilyCss(fontFamily: SheetFontFamily): string {
   return SHEET_FONT_CSS[fontFamily] ?? SHEET_FONT_CSS['ibm-plex'];
 }
 
+export const MIN_START_NUMBER = 1;
+export const MAX_START_NUMBER = 50;
+
+export function clampStartNumber(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return MIN_START_NUMBER;
+  }
+  return Math.min(MAX_START_NUMBER, Math.max(MIN_START_NUMBER, Math.round(value)));
+}
+
 export const DEFAULT_PAPER_OPTIONS: PaperOptions = {
   orientation: 'portrait',
   columnLayout: 'auto',
@@ -56,6 +68,10 @@ export const DEFAULT_PAPER_OPTIONS: PaperOptions = {
   answerLines: 'standard',
   fontFamily: 'ibm-plex',
   fontSizePt: 12,
+  showTopicTitle: true,
+  showGradeLabel: true,
+  showNameAndClass: true,
+  startNumber: 1,
   showQuestionMarks: false,
   showSchoolHeader: false,
   schoolName: 'FAEC',
@@ -91,6 +107,7 @@ const VALID_FONT_FAMILIES: readonly SheetFontFamily[] = [
   'lexend',
   'nunito',
   'arial',
+  'times-new-roman',
   'source-serif',
 ];
 const VALID_FONT_SIZES: readonly SheetFontSizePt[] = [11, 12, 13, 14, 16];
@@ -160,6 +177,19 @@ export function sanitizePaperOptions(raw: unknown): PaperOptions {
     fontSizePt: isSheetFontSizePt(obj.fontSizePt)
       ? obj.fontSizePt
       : DEFAULT_PAPER_OPTIONS.fontSizePt,
+    showTopicTitle:
+      typeof obj.showTopicTitle === 'boolean'
+        ? obj.showTopicTitle
+        : DEFAULT_PAPER_OPTIONS.showTopicTitle,
+    showGradeLabel:
+      typeof obj.showGradeLabel === 'boolean'
+        ? obj.showGradeLabel
+        : DEFAULT_PAPER_OPTIONS.showGradeLabel,
+    showNameAndClass:
+      typeof obj.showNameAndClass === 'boolean'
+        ? obj.showNameAndClass
+        : DEFAULT_PAPER_OPTIONS.showNameAndClass,
+    startNumber: clampStartNumber(obj.startNumber),
     showQuestionMarks:
       typeof obj.showQuestionMarks === 'boolean'
         ? obj.showQuestionMarks
@@ -262,6 +292,10 @@ export function countActivePaperCustomizations(options: PaperOptions): number {
   if (options.answerLines !== DEFAULT_PAPER_OPTIONS.answerLines) count += 1;
   if (options.fontFamily !== DEFAULT_PAPER_OPTIONS.fontFamily) count += 1;
   if (options.fontSizePt !== DEFAULT_PAPER_OPTIONS.fontSizePt) count += 1;
+  if (!options.showTopicTitle) count += 1;
+  if (!options.showGradeLabel) count += 1;
+  if (!options.showNameAndClass) count += 1;
+  if (options.startNumber !== DEFAULT_PAPER_OPTIONS.startNumber) count += 1;
   if (options.showQuestionMarks) count += 1;
   if (options.showSchoolHeader) count += 1;
   if (options.showDateField) count += 1;

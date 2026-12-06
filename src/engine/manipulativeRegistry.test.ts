@@ -11,13 +11,19 @@ import {
 } from './manipulativeRegistry';
 
 const EXPECTED_OUTCOME_MAP: ReadonlyArray<readonly [ManipulativeId, readonly string[]]> = [
-  ['place-value', ['NAN404', 'NAN405', 'NAN504', 'NAN505', 'NAF418', 'NAF521', 'NAF522', 'NAF523']],
+  [
+    'place-value',
+    ['NAN404', 'NAN405', 'NAN504', 'NAN505', 'NAN604', 'NAF418', 'NAF521', 'NAF522', 'NAF523', 'NAF615', 'NAF616'],
+  ],
   ['area-model', ['NAO410', 'NAO512']],
-  ['integer-counters', ['NAN408', 'NAO515']],
-  ['fraction-wall', ['NAF414', 'NAF415', 'NAF416', 'NAF417', 'NAF517', 'NAF518', 'NAF519', 'NAF520']],
-  ['protractor', ['MGP430', 'MGP531', 'MGS529']],
-  ['cube-volume', ['MGM526']],
-  ['cartesian-q1', ['MGP532']],
+  ['integer-counters', ['NAN408', 'NAO515', 'NAO609']],
+  [
+    'fraction-wall',
+    ['NAF414', 'NAF415', 'NAF416', 'NAF417', 'NAF517', 'NAF518', 'NAF519', 'NAF520', 'NAF612', 'NAF613', 'NAF614'],
+  ],
+  ['protractor', ['MGP430', 'MGP531', 'MGS529', 'MGP623', 'MGP624', 'MGP625']],
+  ['cube-volume', ['MGM526', 'MGM626']],
+  ['cartesian-q1', ['MGP532', 'NAA606']],
   ['carroll-diagram', ['CDH535', 'MGS428']],
 ];
 
@@ -52,7 +58,7 @@ describe('manipulativeRegistry', () => {
       expect(getManipulativeById('place-value')).toMatchObject({
         title: 'Place-Value & ×10/÷10 Board',
         shortLabel: 'Place Value',
-        gradeTags: [4, 5],
+        gradeTags: [4, 5, 6],
       });
       expect(getManipulativeById('area-model')).toMatchObject({
         title: 'Area Model Multiplication Grid',
@@ -62,27 +68,27 @@ describe('manipulativeRegistry', () => {
       expect(getManipulativeById('integer-counters')).toMatchObject({
         title: 'Integer Counters & Zero Pairs',
         shortLabel: 'Integer Counters',
-        gradeTags: [4, 5],
+        gradeTags: [4, 5, 6],
       });
       expect(getManipulativeById('fraction-wall')).toMatchObject({
         title: 'Interactive Fraction Wall',
         shortLabel: 'Fraction Wall',
-        gradeTags: [4, 5],
+        gradeTags: [4, 5, 6],
       });
       expect(getManipulativeById('protractor')).toMatchObject({
         title: '180° / 360° Virtual Protractor',
         shortLabel: 'Protractor',
-        gradeTags: [4, 5],
+        gradeTags: [4, 5, 6],
       });
       expect(getManipulativeById('cube-volume')).toMatchObject({
         title: '3D Unit-Cube Volume Builder',
         shortLabel: 'Cube Volume',
-        gradeTags: [5],
+        gradeTags: [5, 6],
       });
       expect(getManipulativeById('cartesian-q1')).toMatchObject({
-        title: 'First-Quadrant Coordinate Plane',
+        title: 'Coordinate Plane (Q1 & 4-Quadrant)',
         shortLabel: 'Coordinate Plane',
-        gradeTags: [5],
+        gradeTags: [5, 6],
       });
       expect(getManipulativeById('carroll-diagram')).toMatchObject({
         title: 'Carroll Diagram Sorting Board',
@@ -130,11 +136,12 @@ describe('manipulativeRegistry', () => {
   });
 
   describe('getManipulativeThemeTokens', () => {
-    it('produces valid high-contrast projector tokens for all 3 SLIDE_THEMES', () => {
+    it('produces valid high-contrast projector tokens for all 4 SLIDE_THEMES', () => {
+      expect(SLIDE_THEME_LIST).toHaveLength(4);
       for (const theme of SLIDE_THEME_LIST) {
         const tokens = getManipulativeThemeTokens(theme);
 
-        expect(tokens.isDark).toBe(theme.id === 'dark-board');
+        expect(tokens.isDark).toBe(theme.isDark);
         expect(tokens.canvasBg).toBe(theme.bg);
         expect(tokens.panelBg).toBe(theme.surface);
         expect(tokens.panelAltBg).toBe(theme.surfaceAlt);
@@ -170,19 +177,22 @@ describe('manipulativeRegistry', () => {
       }
     });
 
-    it('differentiates dark-board tokens from light and warm tokens', () => {
-      const light = getManipulativeThemeTokens(SLIDE_THEMES.light);
-      const warm = getManipulativeThemeTokens(SLIDE_THEMES.warm);
-      const dark = getManipulativeThemeTokens(SLIDE_THEMES['dark-board']);
+    it('differentiates dark Studio themes from light editorial and warm studio themes', () => {
+      const editorial = getManipulativeThemeTokens(SLIDE_THEMES['maldives-editorial']);
+      const warm = getManipulativeThemeTokens(SLIDE_THEMES['warm-studio']);
+      const chalkboard = getManipulativeThemeTokens(SLIDE_THEMES['chalkboard-botanical']);
+      const midnight = getManipulativeThemeTokens(SLIDE_THEMES['midnight-keynote']);
 
-      expect(dark.isDark).toBe(true);
-      expect(light.isDark).toBe(false);
+      expect(chalkboard.isDark).toBe(true);
+      expect(midnight.isDark).toBe(true);
+      expect(editorial.isDark).toBe(false);
       expect(warm.isDark).toBe(false);
 
-      expect(dark.svgBg).not.toBe(light.svgBg);
-      expect(dark.cardBg).not.toBe(light.cardBg);
-      expect(dark.fractionRows[0].bg).not.toBe(light.fractionRows[0].bg);
-      expect(warm.cardBg).not.toBe(light.cardBg);
+      expect(chalkboard.svgBg).not.toBe(editorial.svgBg);
+      expect(midnight.svgBg).not.toBe(editorial.svgBg);
+      expect(chalkboard.cardBg).not.toBe(editorial.cardBg);
+      expect(chalkboard.fractionRows[0].bg).not.toBe(editorial.fractionRows[0].bg);
+      expect(warm.cardBg).not.toBe(editorial.cardBg);
     });
   });
 

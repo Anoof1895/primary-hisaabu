@@ -66,6 +66,35 @@ export const UNIT_TEST_PRESETS: readonly ExamBlueprint[] = [
       { outcomeCode: 'CDH535', count: 2 },
     ],
   },
+  {
+    id: 'preset-g6-algebra-integers-fractions',
+    title: 'G6 Algebra, Integers & Fractions Unit Test',
+    grade: 6,
+    showSectionHeaders: true,
+    items: [
+      { outcomeCode: 'NAN604', count: 2 },
+      { outcomeCode: 'NAA606', count: 2 },
+      { outcomeCode: 'NAA608', count: 2 },
+      { outcomeCode: 'NAO609', count: 2 },
+      { outcomeCode: 'NAF612', count: 2 },
+      { outcomeCode: 'NAF614', count: 2 },
+    ],
+  },
+  {
+    id: 'preset-g6-percentages-ratios-geometry-data',
+    title: 'G6 Percentages, Ratios, Geometry & Data Assessment',
+    grade: 6,
+    showSectionHeaders: true,
+    items: [
+      { outcomeCode: 'NAF617', count: 2 },
+      { outcomeCode: 'NAR620', count: 2 },
+      { outcomeCode: 'MGS621', count: 2 },
+      { outcomeCode: 'MGP624', count: 2 },
+      { outcomeCode: 'MGM626', count: 2 },
+      { outcomeCode: 'MGM627', count: 2 },
+      { outcomeCode: 'CDH631', count: 2 },
+    ],
+  },
 ];
 
 export function cloneBlueprint(blueprint: ExamBlueprint): ExamBlueprint {
@@ -311,7 +340,8 @@ function sanitizeBlueprint(raw: unknown): ExamBlueprint | null {
   const id = typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : '';
   const title =
     typeof obj.title === 'string' && obj.title.trim() ? obj.title.trim() : '';
-  const grade = obj.grade === 5 ? 5 : obj.grade === 4 ? 4 : null;
+  const grade =
+    obj.grade === 6 ? 6 : obj.grade === 5 ? 5 : obj.grade === 4 ? 4 : null;
   if (!id || !title || !grade) return null;
 
   const rawItems = Array.isArray(obj.items) ? obj.items : [];

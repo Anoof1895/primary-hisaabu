@@ -12,6 +12,7 @@ import type {
   SyllabusOutcome,
   WorksheetConfig,
 } from '../types';
+import { fractionModelStyleFor } from '../visualVariety';
 
 /**
  * NAF415 (Grade 4 — Fractions and decimals (F), NIE p. 34):
@@ -192,6 +193,7 @@ function buildSupportCompareLikeDirect(qNum: number, rng: Rng): BuiltQuestion {
     [n1, n2] = rng.uniqueInts(2, 1, den - 1);
   }
   const sym = compareSymbol({ num: n1, den }, { num: n2, den });
+  const modelStyle = fractionModelStyleFor(den, qNum);
 
   return {
     signature: `sup-like-dir:${n1}/${den}-vs-${n2}/${den}`,
@@ -199,6 +201,19 @@ function buildSupportCompareLikeDirect(qNum: number, rng: Rng): BuiltQuestion {
       id: `naf415-q${qNum}`,
       number: qNum,
       prompt: `Write <, >, or = in the blank:   ${n1}/${den}  ___  ${n2}/${den}`,
+      visual: {
+        type: 'fraction-model',
+        style: modelStyle,
+        denominator: den,
+        shaded: n1,
+        label: `${n1}/${den}`,
+        compareWith: {
+          denominator: den,
+          shaded: n2,
+          label: `${n2}/${den}`,
+        },
+        alt: `Two ${modelStyle} models divided into ${den} equal parts comparing ${n1}/${den} and ${n2}/${den}.`,
+      },
       answerLines: 1,
       answer: `${n1}/${den} ${sym} ${n2}/${den}`,
       workingSteps: [
@@ -225,6 +240,19 @@ function buildSupportContextRecipeLike(qNum: number, rng: Rng): BuiltQuestion {
       id: `naf415-q${qNum}`,
       number: qNum,
       prompt: `${studentA} pours ${n1}/${den} ${ing.unit} of ${ing.item} and ${studentB} pours ${n2}/${den} ${ing.unit}. Who poured more ${ing.item}? Write a comparison using < or >.`,
+      visual: {
+        type: 'fraction-model',
+        style: 'chocolate-bar',
+        denominator: den,
+        shaded: n1,
+        label: `${n1}/${den}`,
+        compareWith: {
+          denominator: den,
+          shaded: n2,
+          label: `${n2}/${den}`,
+        },
+        alt: `Two scored bar models comparing ${n1}/${den} and ${n2}/${den}.`,
+      },
       answerLines: 2,
       answer: `${winner} (${n1}/${den} ${sym} ${n2}/${den})`,
       workingSteps: [

@@ -13,6 +13,7 @@ import type {
   SyllabusOutcome,
   WorksheetConfig,
 } from '../types';
+import { mvrBreakdown } from '../visualVariety';
 
 /**
  * NAO516 (Grade 5 — Four operations (O)):
@@ -76,6 +77,11 @@ function buildSupportMvrChange(qNum: number, rng: Rng): BuiltQuestion {
       id: `nao516-q${qNum}`,
       number: qNum,
       prompt: `${student} buys ${qty} ${item.plural} at ${formatMvr(item.price)} each in ${island.display} and pays with ${formatMvr(paid)}. How much change does ${student} receive?`,
+      visual: {
+        type: 'mvr-money',
+        items: mvrBreakdown(paid * 100),
+        alt: `Maldivian Rufiyaa notes totalling ${formatMvr(paid)} used to pay.`,
+      },
       answerLines: 2,
       answer: formatMvr(change),
       workingSteps: [

@@ -46,6 +46,16 @@ export interface ScanReviewModalProps {
 const ZOOM_LEVELS = [100, 150, 200] as const;
 type ZoomLevel = (typeof ZOOM_LEVELS)[number];
 
+function getPasteShortcutLabel(): string {
+  if (typeof navigator !== 'undefined') {
+    const platform = `${navigator.platform ?? ''} ${navigator.userAgent ?? ''}`;
+    if (/Mac|iPhone|iPad|iPod/i.test(platform)) {
+      return '⌘V';
+    }
+  }
+  return 'Cmd/Ctrl+V';
+}
+
 export function ScanReviewModal({
   settings,
   proxyStatus = UNCONFIGURED_PROXY_STATUS,
@@ -57,6 +67,7 @@ export function ScanReviewModal({
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const keyPool = useMemo(() => resolveActiveKeyPool(settings), [settings]);
   const isProxyActive = proxyStatus.configured && proxyStatus.keyCount > 0;
+  const pasteShortcut = useMemo(() => getPasteShortcutLabel(), []);
 
   const [phase, setPhase] = useState<'upload' | 'scanning' | 'review'>('upload');
   const [progress, setProgress] = useState<ScanProgressUpdate | null>(null);
@@ -205,7 +216,7 @@ export function ScanReviewModal({
       !navigator.clipboard ||
       typeof navigator.clipboard.read !== 'function'
     ) {
-      setClipboardTip('Press Ctrl+V (or Cmd+V) to paste');
+      setClipboardTip(`Press ${pasteShortcut} to paste`);
       return;
     }
 
@@ -224,10 +235,10 @@ export function ScanReviewModal({
         }
       }
       setClipboardTip(
-        'No image found on clipboard. Copy a photo or press Ctrl+V (or Cmd+V) to paste.',
+        `No image found on clipboard. Copy a photo or press ${pasteShortcut} to paste.`,
       );
     } catch {
-      setClipboardTip('Press Ctrl+V (or Cmd+V) to paste');
+      setClipboardTip(`Press ${pasteShortcut} to paste`);
     }
   };
 
@@ -429,7 +440,7 @@ export function ScanReviewModal({
             >
               <Upload className="h-7 w-7 text-accent" />
               <p className="mt-3 text-[15px] font-semibold text-ink">
-                Drop, paste (Ctrl+V), or click to choose a marksheet photo
+                Drop, paste ({pasteShortcut}), or click to choose a marksheet photo
               </p>
               <p className="mt-1 text-[13px] text-ink-muted">
                 Phone photos are automatically resized client-side before sending to Gemini ({settings.model}).
@@ -667,6 +678,7 @@ export function ScanReviewModal({
                     >
                       <option value={4}>Grade 4</option>
                       <option value={5}>Grade 5</option>
+                      <option value={6}>Grade 6</option>
                     </select>
                   </div>
 

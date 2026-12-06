@@ -1,4 +1,9 @@
+import {
+  DEFAULT_GRADING_BANDS,
+  sanitizeGradingBands,
+} from './markbookCalc';
 import type {
+  GradingBands,
   MarkbookClass,
   MarkbookGrade,
   MarkbookStore,
@@ -7,6 +12,8 @@ import type {
 } from './markbookTypes';
 
 export const MARKBOOK_STORAGE_KEY = 'primary-hisaabu:markbook:v1';
+export const MARKBOOK_GRADING_BANDS_KEY =
+  'primary-hisaabu:markbook-grading:v1';
 
 let idCounter = 0;
 
@@ -199,7 +206,7 @@ export function sanitizeMarkbookClass(raw: unknown): MarkbookClass | null {
   const obj = raw as Record<string, unknown>;
   const tests = sanitizeTests(obj.tests);
   const students = sanitizeStudents(obj.students, tests);
-  const grade: MarkbookGrade = obj.grade === 5 ? 5 : 4;
+  const grade: MarkbookGrade = obj.grade === 6 ? 6 : obj.grade === 5 ? 5 : 4;
   return {
     id:
       typeof obj.id === 'string' && obj.id.trim().length > 0
@@ -273,6 +280,31 @@ export function saveMarkbookStore(store: MarkbookStore): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
     window.localStorage.setItem(MARKBOOK_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // Ignore storage quota or private-mode errors gracefully.
+  }
+}
+
+export function loadGradingBands(): GradingBands {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { ...DEFAULT_GRADING_BANDS };
+  }
+  try {
+    const raw = window.localStorage.getItem(MARKBOOK_GRADING_BANDS_KEY);
+    if (!raw) return { ...DEFAULT_GRADING_BANDS };
+    return sanitizeGradingBands(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_GRADING_BANDS };
+  }
+}
+
+export function saveGradingBands(bands: GradingBands): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(
+      MARKBOOK_GRADING_BANDS_KEY,
+      JSON.stringify(sanitizeGradingBands(bands)),
+    );
   } catch {
     // Ignore storage quota or private-mode errors gracefully.
   }

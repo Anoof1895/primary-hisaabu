@@ -29,6 +29,7 @@ export interface MarkbookGridProps {
   onAddStudent?: () => void;
   focusCellRequest?: { studentId: string; testId: string; nonce: number } | null;
   compact?: boolean;
+  showTierColumn?: boolean;
 }
 
 const TIER_STYLES: Record<StudentTier, string> = {
@@ -212,6 +213,7 @@ export function MarkbookGrid({
   onAddStudent,
   focusCellRequest,
   compact = false,
+  showTierColumn = true,
 }: MarkbookGridProps) {
   const cellRefs = useRef<Map<string, HTMLInputElement>>(new Map());
 
@@ -321,16 +323,18 @@ export function MarkbookGrid({
               </th>
               <th
                 scope="col"
-                className="min-w-[62px] border-r border-b border-border bg-stage/55 px-2.5 py-2.5 text-right text-[13px] font-semibold text-ink"
+                className={`min-w-[62px] ${showTierColumn ? 'border-r' : ''} border-b border-border bg-stage/55 px-2.5 py-2.5 text-right text-[13px] font-semibold text-ink`}
               >
                 %
               </th>
-              <th
-                scope="col"
-                className="min-w-[96px] border-b border-border bg-stage/55 px-2.5 py-2.5 text-center text-[13px] font-semibold text-ink"
-              >
-                Tier
-              </th>
+              {showTierColumn && (
+                <th
+                  scope="col"
+                  className="min-w-[96px] border-b border-border bg-stage/55 px-2.5 py-2.5 text-center text-[13px] font-semibold text-ink"
+                >
+                  Tier
+                </th>
+              )}
             </tr>
 
             {/* Row 2: Editable Marks out of row */}
@@ -371,7 +375,7 @@ export function MarkbookGrid({
                 {markbook.tests.length}
               </td>
               <td
-                colSpan={3}
+                colSpan={showTierColumn ? 3 : 2}
                 className="border-b border-border-strong bg-stage/40 px-2.5 py-1.5 text-center text-[12.5px] text-ink-muted"
               >
                 Auto-calculated
@@ -383,7 +387,7 @@ export function MarkbookGrid({
             {markbook.students.length === 0 ? (
               <tr>
                 <td
-                  colSpan={markbook.tests.length + 7}
+                  colSpan={markbook.tests.length + (showTierColumn ? 7 : 6)}
                   className="px-6 py-10 text-center text-[14px] text-ink-muted"
                 >
                   <p>No students in this class yet.</p>
@@ -467,22 +471,26 @@ export function MarkbookGrid({
                         ? stats.avgAttended.toFixed(1)
                         : '-'}
                     </td>
-                    <td className="tabular-nums border-r border-b border-border bg-surface/65 px-2.5 py-1.5 text-right text-[13.5px] font-medium text-ink">
+                    <td
+                      className={`tabular-nums ${showTierColumn ? 'border-r' : ''} border-b border-border bg-surface/65 px-2.5 py-1.5 text-right text-[13.5px] font-medium text-ink`}
+                    >
                       {stats && stats.percentage !== null
                         ? `${Math.round(stats.percentage)}%`
                         : '-'}
                     </td>
-                    <td className="border-b border-border bg-surface/65 px-2 py-1.5 text-center">
-                      {stats?.tier ? (
-                        <span
-                          className={`inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${TIER_STYLES[stats.tier]}`}
-                        >
-                          {stats.tier}
-                        </span>
-                      ) : (
-                        <span className="text-[13px] text-ink-muted">-</span>
-                      )}
-                    </td>
+                    {showTierColumn && (
+                      <td className="border-b border-border bg-surface/65 px-2 py-1.5 text-center">
+                        {stats?.tier ? (
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${TIER_STYLES[stats.tier]}`}
+                          >
+                            {stats.tier}
+                          </span>
+                        ) : (
+                          <span className="text-[13px] text-ink-muted">-</span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 );
               })
@@ -522,14 +530,18 @@ export function MarkbookGrid({
                 >
                   Overall Avg
                 </td>
-                <td className="tabular-nums border-t border-r border-border-strong bg-stage/40 px-2.5 py-2 text-right text-[13px] font-bold text-ink">
+                <td
+                  className={`tabular-nums border-t ${showTierColumn ? 'border-r' : ''} border-border-strong bg-stage/40 px-2.5 py-2 text-right text-[13px] font-bold text-ink`}
+                >
                   {summary.overallClassAvgPct !== null
                     ? `${Math.round(summary.overallClassAvgPct)}%`
                     : '-'}
                 </td>
-                <td className="border-t border-border-strong bg-stage/40 px-2 py-2 text-center text-[12px] text-ink-muted">
-                  {markbook.students.length} total
-                </td>
+                {showTierColumn && (
+                  <td className="border-t border-border-strong bg-stage/40 px-2 py-2 text-center text-[12px] text-ink-muted">
+                    {markbook.students.length} total
+                  </td>
+                )}
               </tr>
               <tr className="bg-surface/60 text-ink-muted">
                 <td
@@ -552,7 +564,7 @@ export function MarkbookGrid({
                   );
                 })}
                 <td
-                  colSpan={5}
+                  colSpan={showTierColumn ? 5 : 4}
                   className="bg-stage/25 px-2.5 py-1.5 text-right text-[12px] text-ink-muted"
                 >
                   Press Enter to move down, Tab to move right, type &quot;-&quot; for absent

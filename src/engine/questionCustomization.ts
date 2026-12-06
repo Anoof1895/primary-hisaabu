@@ -1,4 +1,5 @@
 import { generateWorksheet } from './generators/registry';
+import { clampStartNumber } from './paperOptions';
 import type {
   GeneratedWorksheet,
   QuestionItem,
@@ -102,5 +103,34 @@ export function applyQuestionCustomizations(
         prompt: edited !== undefined ? edited : base.prompt,
       };
     }),
+  };
+}
+
+/**
+ * Filters out teacher-removed questions (by source index) and sequentially
+ * renumbers the remaining questions starting at `startNumber` (clamped 1–50).
+ * Guarantees at least 1 question always remains if the source worksheet is non-empty.
+ */
+export function finalizeQuestionList(
+  worksheet: GeneratedWorksheet,
+  removedSourceIndices: ReadonlySet<number>,
+  startNumber = 1,
+): { worksheet: GeneratedWorksheet; sourceIndices: number[] } {
+  const safeStart = clampStartNumber(startNumber);
+  const allIndices = worksheet.questions.map((_, i) => i);
+  let keptIndices = allIndices.filter((i) => !removedSourceIndices.has(i));
+  if (keptIndices.length === 0 && allIndices.length > 0) {
+    keptIndices = [allIndices[0]];
+  }
+
+  return {
+    sourceIndices: keptIndices,
+    worksheet: {
+      ...worksheet,
+      questions: keptIndices.map((srcIdx, displayPos) => ({
+        ...worksheet.questions[srcIdx],
+        number: safeStart + displayPos,
+      })),
+    },
   };
 }

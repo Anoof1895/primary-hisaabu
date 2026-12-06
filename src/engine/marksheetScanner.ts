@@ -240,7 +240,7 @@ const MARKSHEET_EXTRACTION_PROMPT = `You are a careful classroom marksheet OCR a
 Examine this photo of a classroom marksheet / wall register table and extract every row and column accurately into JSON.
 
 Rules:
-1. Extract the sheet "title" (e.g. "Mental Maths") and "className" (e.g. "4B" or "5A"). If not visible, use "Mental Maths" and "4B".
+1. Extract the sheet "title" (e.g. "Mental Maths") and "className" (e.g. "4B", "5A", or "6C"). If not visible, use "Mental Maths" and "4B".
 2. Extract all test columns in order in "tests": each has a short "label" (e.g. "1", "2", ... "10") and numeric "maxMarks" from the "Marks out of" row (default 10 if unclear).
 3. Extract every student row in order in "students": each has 1-based "rollNo", "name", and "scores" array matching the exact length and order of "tests".
 4. For each score cell:
@@ -312,6 +312,9 @@ function stripCodeFences(text: string): string {
 }
 
 function inferGradeFromClassName(className: string): MarkbookGrade {
+  if (/^\s*6/.test(className) || /\bgrade\s*6\b/i.test(className)) {
+    return 6;
+  }
   if (/^\s*5/.test(className) || /\bgrade\s*5\b/i.test(className)) {
     return 5;
   }

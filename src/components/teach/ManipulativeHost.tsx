@@ -1,6 +1,7 @@
 import { ArrowLeft, Blocks } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { SlideThemeSpec } from '../../engine/lessonDeck';
+import type { Grade } from '../../engine/types';
 import {
   getLabButtonStyle,
   getManipulativeById,
@@ -23,6 +24,8 @@ export interface ManipulativeHostProps {
   outcomeCode?: string;
   onSelectManipulative: (id: ManipulativeId) => void;
   onBackToSlide: () => void;
+  /** When true (Studio mode), fills available stage width/height with a single outer scroll container. */
+  fill?: boolean;
 }
 
 interface BoxDimensions {
@@ -30,9 +33,17 @@ interface BoxDimensions {
   height: number;
 }
 
-function formatGradeBadge(gradeTags: readonly (4 | 5)[]): string {
-  if (gradeTags.length === 2) return 'Grades 4–5';
-  return `Grade ${gradeTags[0]}`;
+function formatGradeBadge(gradeTags: readonly Grade[]): string {
+  const sorted = [...gradeTags].sort((a, b) => a - b);
+  if (sorted.length === 0) return '';
+  if (sorted.length === 1) return `Grade ${sorted[0]}`;
+  const isContiguous = sorted.every(
+    (g, idx) => idx === 0 || g === sorted[idx - 1] + 1,
+  );
+  if (isContiguous) {
+    return `Grades ${sorted[0]}–${sorted[sorted.length - 1]}`;
+  }
+  return `Grades ${sorted.join(', ')}`;
 }
 
 export function ManipulativeHost({
@@ -41,6 +52,7 @@ export function ManipulativeHost({
   outcomeCode,
   onSelectManipulative,
   onBackToSlide,
+  fill = false,
 }: ManipulativeHostProps) {
   const outerRef = useRef<HTMLDivElement>(null);
   const [boxSize, setBoxSize] = useState<BoxDimensions | null>(null);
@@ -49,6 +61,10 @@ export function ManipulativeHost({
   const tokens = getManipulativeThemeTokens(theme);
 
   useEffect(() => {
+    if (fill) {
+      setBoxSize(null);
+      return;
+    }
     const el = outerRef.current;
     if (!el) return;
 
@@ -71,7 +87,7 @@ export function ManipulativeHost({
     }
     window.addEventListener('resize', recompute);
     return () => window.removeEventListener('resize', recompute);
-  }, []);
+  }, [fill]);
 
   const renderActiveLab = () => {
     const labProps = { theme, outcomeCode, onBackToSlide };
@@ -98,17 +114,25 @@ export function ManipulativeHost({
   return (
     <div
       ref={outerRef}
-      className="flex h-full w-full items-center justify-center overflow-hidden"
+      className={
+        fill
+          ? 'h-full w-full overflow-y-auto md:overflow-hidden'
+          : 'flex h-full w-full items-center justify-center overflow-hidden'
+      }
     >
       <section
         aria-label={entry.title}
         data-testid="manipulative-host"
         data-manipulative-id={manipulativeId}
-        className={`flex flex-col overflow-hidden rounded-xl border shadow-lg ${
-          boxSize ? 'shrink-0' : 'h-full w-full'
+        className={`flex flex-col rounded-xl border shadow-lg ${
+          fill
+            ? 'mx-auto min-h-full w-full max-w-[1400px] md:h-full md:overflow-hidden'
+            : boxSize
+              ? 'shrink-0 overflow-hidden'
+              : 'h-full w-full overflow-hidden'
         }`}
         style={{
-          ...(boxSize
+          ...(!fill && boxSize
             ? { width: `${boxSize.width}px`, height: `${boxSize.height}px` }
             : {}),
           backgroundColor: tokens.canvasBg,
@@ -118,7 +142,7 @@ export function ManipulativeHost({
       >
         {/* Top Bar */}
         <header
-          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 sm:h-12 sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-0"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 sm:h-10 sm:flex-nowrap sm:gap-3 sm:px-3.5 sm:py-0"
           style={{
             backgroundColor: tokens.panelBg,
             borderColor: tokens.border,
@@ -183,7 +207,13 @@ export function ManipulativeHost({
         </header>
 
         {/* Active Lab Body */}
-        <div className="min-h-0 flex-1 overflow-auto p-3 sm:p-4">
+        <div
+          className={
+            fill
+              ? 'flex min-h-0 flex-1 flex-col overflow-y-auto p-2.5 sm:p-3'
+              : 'min-h-0 flex-1 overflow-auto p-3 sm:p-4'
+          }
+        >
           {renderActiveLab()}
         </div>
       </section>

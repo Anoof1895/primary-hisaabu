@@ -143,21 +143,21 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
 
   return (
     <div
-      className="h-full w-full flex flex-col gap-3 select-none"
+      className="h-full w-full flex flex-col gap-2 select-none"
       style={{ color: tokens.ink }}
     >
       {/* Top Controls Bar: Label Mode + Guide Controls + Clear Wall */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2"
+        className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl px-2.5 py-1.5"
         style={{
           backgroundColor: tokens.panelBg,
           border: `1.5px solid ${tokens.border}`,
         }}
       >
         {/* Label Mode Switcher */}
-        <div className="flex items-center gap-1.5" role="group" aria-label="Tile label mode">
+        <div className="flex items-center gap-1" role="group" aria-label="Tile label mode">
           <span
-            className="text-xs font-bold uppercase tracking-wider mr-1"
+            className="text-[11px] font-bold uppercase tracking-wider mr-1"
             style={{ color: tokens.inkMuted }}
           >
             Labels
@@ -174,7 +174,7 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
               type="button"
               onClick={() => setLabelMode(mode.id)}
               aria-pressed={labelMode === mode.id}
-              className="rounded-lg px-3 py-1.5 text-xs sm:text-sm transition-opacity hover:opacity-90"
+              className="rounded-lg px-2.5 py-1 text-xs transition-opacity hover:opacity-90"
               style={getLabButtonStyle(theme, labelMode === mode.id ? 'active' : 'secondary')}
             >
               {mode.label}
@@ -183,11 +183,11 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
         </div>
 
         {/* Equivalence Guide Quick Snaps & Visibility */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={() => setGuideVisible((prev) => !prev)}
-            className="rounded-lg px-3 py-1.5 text-xs sm:text-sm transition-opacity hover:opacity-90"
+            className="rounded-lg px-2.5 py-1 text-xs transition-opacity hover:opacity-90"
             style={getLabButtonStyle(theme, guideVisible ? 'primary' : 'secondary')}
           >
             {guideVisible ? 'Hide Guide' : 'Show Guide'}
@@ -204,7 +204,7 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
                   setGuideVisible(true);
                   setGuidePercent(snap.percent);
                 }}
-                className="rounded-lg px-2.5 py-1.5 text-xs sm:text-sm tabular-nums transition-opacity hover:opacity-90"
+                className="rounded-lg px-2 py-1 text-xs tabular-nums transition-opacity hover:opacity-90"
                 style={getLabButtonStyle(theme, isActive ? 'active' : 'secondary')}
               >
                 {snap.label}
@@ -215,7 +215,7 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
           <button
             type="button"
             onClick={handleClearWall}
-            className="rounded-lg px-3 py-1.5 text-xs sm:text-sm transition-opacity hover:opacity-90 ml-1"
+            className="rounded-lg px-2.5 py-1 text-xs transition-opacity hover:opacity-90 ml-0.5"
             style={getLabButtonStyle(theme, 'secondary')}
           >
             Clear Wall
@@ -225,7 +225,7 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
 
       {/* Main Fraction Wall Panel */}
       <div
-        className="flex-1 min-h-0 rounded-2xl p-3 flex flex-col gap-2"
+        className="flex-1 min-h-0 rounded-2xl px-3 pt-2 pb-2.5 flex flex-col gap-1.5"
         style={{
           backgroundColor: tokens.cardBg,
           border: `2px solid ${tokens.borderStrong}`,
@@ -236,7 +236,7 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
           {/* Stacked Fraction Bars + Vertical Equivalence Guide Overlay */}
           <div
             ref={barsContainerRef}
-            className="relative flex-1 min-w-0 flex flex-col gap-1.5"
+            className="relative flex-1 min-w-0 flex flex-col gap-1 pt-6"
           >
             {DENOMINATORS.map((denom, rowIdx) => {
               const rowStyle = tokens.fractionRows[rowIdx % tokens.fractionRows.length];
@@ -247,7 +247,7 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
                 <div
                   key={denom}
                   data-testid={`fraction-row-${denom}`}
-                  className="flex-1 min-h-0 flex gap-1"
+                  className="flex-1 min-h-[34px] flex gap-1"
                 >
                   {rowShaded.map((isShaded, tileIdx) => (
                     <button
@@ -260,22 +260,22 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
                           ? '1 whole tile'
                           : `1/${denom} tile ${tileIdx + 1} of ${denom}`
                       }
-                      className="flex-1 min-w-0 h-full rounded-md flex items-center justify-center font-bold tabular-nums transition-colors cursor-pointer overflow-hidden px-0.5"
+                      className="flex-1 min-w-0 min-h-[34px] rounded-md flex items-center justify-center font-bold tabular-nums leading-none whitespace-nowrap transition-colors cursor-pointer px-0.5"
                       style={{
                         backgroundColor: isShaded ? rowStyle.bg : tokens.panelBg,
                         border: `1.5px solid ${isShaded ? rowStyle.border : tokens.border}`,
                         color: isShaded ? rowStyle.ink : tokens.inkMuted,
-                        fontSize: denom >= 10 ? '0.72rem' : denom >= 8 ? '0.8rem' : '0.88rem',
+                        fontSize: denom >= 10 ? '0.72rem' : denom >= 8 ? '0.78rem' : '0.84rem',
                       }}
                     >
-                      <span className="truncate">{tileText}</span>
+                      <span>{tileText}</span>
                     </button>
                   ))}
                 </div>
               );
             })}
 
-            {/* Interactive Vertical Equivalence Guide Line */}
+            {/* Interactive Vertical Equivalence Guide Line (pill sits in pt-6 gutter above 1 whole) */}
             {guideVisible && (
               <div
                 data-testid="equivalence-guide-line"
@@ -285,15 +285,15 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
                   transform: 'translateX(-50%)',
                 }}
               >
-                {/* Crisp vertical line */}
+                {/* Crisp vertical line starting at top of 1 whole row */}
                 <div
-                  className="h-full w-1 mx-auto rounded-full"
+                  className="absolute top-6 bottom-0 left-1/2 -translate-x-1/2 w-1 rounded-full"
                   style={{
                     backgroundColor: tokens.highlightBorder,
                     boxShadow: `0 0 0 1px ${tokens.cardBg}`,
                   }}
                 />
-                {/* Draggable handle at top of guide */}
+                {/* Draggable handle cleanly above 1 whole row */}
                 <div
                   role="presentation"
                   data-testid="equivalence-guide-handle"
@@ -302,7 +302,7 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
                   onPointerUp={handleGuidePointerUp}
                   onPointerCancel={handleGuidePointerUp}
                   title="Drag to align equivalent fractions"
-                  className="pointer-events-auto absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full px-2 py-0.5 text-[11px] font-extrabold tabular-nums shadow cursor-ew-resize whitespace-nowrap"
+                  className="pointer-events-auto absolute top-0 left-1/2 -translate-x-1/2 rounded-full px-2 py-0.5 text-[11px] font-extrabold tabular-nums leading-tight shadow cursor-ew-resize whitespace-nowrap"
                   style={{
                     backgroundColor: tokens.highlightBg,
                     border: `2px solid ${tokens.highlightBorder}`,
@@ -316,7 +316,7 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
           </div>
 
           {/* Right Column: Live Shaded Total for Each Row */}
-          <div className="w-16 pl-2 flex flex-col gap-1.5 shrink-0">
+          <div className="w-16 pl-2 pt-6 flex flex-col gap-1 shrink-0">
             {DENOMINATORS.map((denom, rowIdx) => {
               const activeCount = shaded[denom].filter(Boolean).length;
               const rowStyle = tokens.fractionRows[rowIdx % tokens.fractionRows.length];
@@ -326,7 +326,7 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
                 <div
                   key={`total-${denom}`}
                   data-testid={`row-total-${denom}`}
-                  className="flex-1 min-h-0 rounded-md flex items-center justify-center text-xs sm:text-sm font-extrabold tabular-nums"
+                  className="flex-1 min-h-[34px] rounded-md flex items-center justify-center text-xs sm:text-sm font-extrabold tabular-nums leading-none"
                   style={{
                     backgroundColor: hasShaded ? rowStyle.bg : tokens.panelAltBg,
                     border: `1.5px solid ${hasShaded ? rowStyle.border : tokens.border}`,
@@ -371,7 +371,7 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
 
       {/* Bottom Live Equivalence Callout Bar */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2.5"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-1.5"
         style={{
           backgroundColor:
             guideVisible && alignedFractions.length > 0 ? tokens.answerBg : tokens.panelAltBg,

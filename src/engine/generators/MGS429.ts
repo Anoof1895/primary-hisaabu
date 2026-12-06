@@ -220,6 +220,7 @@ interface GenerationState {
   drawVariant: number;
   sortVariant: number;
   riddleVariant: number;
+  coreCountVariant: number;
   usedPrompts: Set<string>;
 }
 
@@ -238,6 +239,7 @@ function createState(rng: Rng): GenerationState {
     drawVariant: 0,
     sortVariant: 0,
     riddleVariant: 0,
+    coreCountVariant: 0,
     usedPrompts: new Set<string>(),
   };
 }
@@ -422,22 +424,32 @@ function buildCoreCountAllShapes(
 ): QuestionItem {
   const shape = nextAllShape(state);
   const info = SHAPE_SYMMETRY_INFO[shape];
+  const variant = state.coreCountVariant;
+  state.coreCountVariant += 1;
+
+  const capitalizedName =
+    info.displayName.charAt(0).toUpperCase() + info.displayName.slice(1);
+  const prompt =
+    variant % 2 === 0
+      ? `Identify this ${info.family}, draw every line of symmetry it has (if any), and state the exact number of lines of symmetry.`
+      : `Name this ${info.family}, draw all of its lines of symmetry (if any), and write the exact number of lines of symmetry.`;
 
   return {
     id: `mgs429-q${qNum}`,
     number: qNum,
-    prompt: `Identify this ${info.family} (${info.displayName}), draw every line of symmetry it has (if any), and state the exact number of lines of symmetry.`,
+    prompt,
     visual: {
       type: 'shape-geometry',
       shape,
       showEqualTicks: true,
       showRightAngles: true,
       showSymmetryLinesInAnswer: true,
-      alt: `A ${info.displayName} with side and angle markings for counting lines of symmetry.`,
+      alt: `A ${info.family} with side and angle markings for identifying the shape and counting lines of symmetry.`,
     },
     answerLines: 2,
-    answer: `${linesLabel(info.symmetryLines)}`,
+    answer: `${capitalizedName}; ${linesLabel(info.symmetryLines)}`,
     workingSteps: [
+      `Use the side and angle markings to identify the shape as ${info.articleName}.`,
       `Check vertical, horizontal, and diagonal fold lines.`,
       `A ${info.displayName} has ${info.lineDescription}.`,
     ],

@@ -75,6 +75,7 @@ export function PlaceValueChartSVG({
   return (
     <svg
       viewBox={`0 0 ${totalW} ${totalH}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className={maxWidthClass}
       role="img"

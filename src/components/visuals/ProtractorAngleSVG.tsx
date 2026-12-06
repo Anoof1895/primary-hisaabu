@@ -330,6 +330,7 @@ export function ProtractorAngleSVG({
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className="block"
       style={{ maxWidth: `${maxRenderWidth}px` }}

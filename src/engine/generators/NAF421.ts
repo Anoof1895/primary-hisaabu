@@ -14,6 +14,7 @@ import type {
   SyllabusOutcome,
   WorksheetConfig,
 } from '../types';
+import { mvrBreakdown } from '../visualVariety';
 
 /**
  * NAF421 (Grade 4 — Fractions and decimals (F), NIE p. 37):
@@ -91,7 +92,12 @@ function buildSupportRufiyaaLaariToDecimal(
     question: {
       id: `naf421-q${qNum}`,
       number: qNum,
-      prompt: `Write ${rufiyaa} Rufiyaa and ${laari} Laari as a fraction (out of 100) and in MVR decimal notation.`,
+      prompt: `Write ${rufiyaa} Rufiyaa and ${laari} Laari (shown below) as a fraction (out of 100) and in MVR decimal notation.`,
+      visual: {
+        type: 'mvr-money',
+        items: mvrBreakdown(rufiyaa * 100 + laari),
+        alt: `Maldivian Rufiyaa notes and Laari coins totalling ${mvrStr}.`,
+      },
       answerLines: 1,
       answer: `${fracStr} = ${mvrStr}`,
       workingSteps: [
@@ -301,7 +307,12 @@ function buildCoreRufiyaaLaariZeroPlaceholder(
     question: {
       id: `naf421-q${qNum}`,
       number: qNum,
-      prompt: `Write ${rufiyaa} Rufiyaa and ${laari} Laari as a fraction (out of 100) and in MVR decimal notation. Watch the tenths placeholder!`,
+      prompt: `Write ${rufiyaa} Rufiyaa and ${laari} Laari (shown below) as a fraction (out of 100) and in MVR decimal notation. Watch the tenths placeholder!`,
+      visual: {
+        type: 'mvr-money',
+        items: mvrBreakdown(rufiyaa * 100 + laari),
+        alt: `Maldivian Rufiyaa notes and Laari coins totalling ${mvrStr}.`,
+      },
       answerLines: 1,
       answer: `${fracStr} = ${mvrStr}`,
       workingSteps: [

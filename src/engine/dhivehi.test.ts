@@ -1,5 +1,13 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { formatMvr, numberToDhivehiWords, toArabicIndic } from './dhivehi';
+import { ArabicIndicText, MathText } from '../components/puzzles/MathText';
+import {
+  formatArabicIndicList,
+  formatMvr,
+  numberToDhivehiWords,
+  toArabicIndic,
+} from './dhivehi';
 
 describe('dhivehi localization module', () => {
   describe('numberToDhivehiWords', () => {
@@ -68,12 +76,33 @@ describe('dhivehi localization module', () => {
     });
   });
 
-  describe('toArabicIndic', () => {
+  describe('toArabicIndic & formatArabicIndicList', () => {
     it('converts Western digits 0-9 to Arabic-Indic numerals while preserving text', () => {
       expect(toArabicIndic(0)).toBe('٠');
       expect(toArabicIndic(30)).toBe('٣٠');
       expect(toArabicIndic('0123456789')).toBe('٠١٢٣٤٥٦٧٨٩');
       expect(toArabicIndic('14 Ramadan 1446')).toBe('١٤ Ramadan ١٤٤٦');
+    });
+
+    it('isolates multi-number Arabic-Indic lists with LRM markers to prevent RTL reordering', () => {
+      const formatted = formatArabicIndicList([0, 15, 19]);
+      expect(formatted).toBe('٠\u200E, ١٥\u200E, ١٩\u200E');
+    });
+
+    it('wraps Arabic-Indic numeral runs in <span class="arabic-indic" dir="ltr"> in ArabicIndicText & MathText', () => {
+      const html = renderToStaticMarkup(
+        createElement(ArabicIndicText, {
+          text: 'Write as Western numerals: \u200E٠\u200E, \u200E١٥\u200E, \u200E١٩\u200E.',
+        }),
+      );
+      expect(html).toContain('<span class="arabic-indic" dir="ltr">٠</span>');
+      expect(html).toContain('<span class="arabic-indic" dir="ltr">١٥</span>');
+      expect(html).toContain('<span class="arabic-indic" dir="ltr">١٩</span>');
+
+      const mathHtml = renderToStaticMarkup(
+        createElement(MathText, { text: 'Convert ١٧ to Western' }),
+      );
+      expect(mathHtml).toContain('<span class="arabic-indic" dir="ltr">١٧</span>');
     });
   });
 

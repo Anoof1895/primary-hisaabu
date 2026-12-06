@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   getLabButtonStyle,
   getManipulativeThemeTokens,
@@ -10,10 +10,19 @@ interface GridPoint {
   y: number;
 }
 
+type PlaneMode = 'q1' | '4q';
 type GridSize = 8 | 10;
-type PresetId = 'rectangle' | 'right-triangle' | 'fourth-vertex' | null;
+type Q1PresetId = 'rectangle' | 'right-triangle' | 'fourth-vertex';
+type Q4PresetId = '4q-rectangle' | '4q-reflection-y' | '4q-diamond';
+type PresetId = Q1PresetId | Q4PresetId | null;
 
 const FOURTH_VERTEX_TARGET: GridPoint = { x: 2, y: 6 };
+const FOUR_QUADRANT_LIMIT = 5;
+const FOUR_QUADRANT_TICKS = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5] as const;
+
+function isFourQuadrantOutcome(outcomeCode?: string): boolean {
+  return outcomeCode?.trim().toUpperCase() === 'NAA606';
+}
 
 function getPointLabel(index: number): string {
   if (index < 26) {
@@ -26,9 +35,25 @@ function samePoint(a: GridPoint, b: GridPoint): boolean {
   return a.x === b.x && a.y === b.y;
 }
 
-export function CartesianLab({ theme }: ManipulativeLabProps) {
-  const tokens = getManipulativeThemeTokens(theme);
+function getQuadrantTag(pt: GridPoint): string {
+  if (pt.x === 0 && pt.y === 0) return 'Origin';
+  if (pt.x === 0) return 'y-axis';
+  if (pt.y === 0) return 'x-axis';
+  if (pt.x > 0 && pt.y > 0) return 'Q I';
+  if (pt.x < 0 && pt.y > 0) return 'Q II';
+  if (pt.x < 0 && pt.y < 0) return 'Q III';
+  return 'Q IV';
+}
 
+export function CartesianLab({ theme, outcomeCode }: ManipulativeLabProps) {
+  const tokens = getManipulativeThemeTokens(theme);
+  const rawId = useId();
+  const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
+  const gridClipId = `cartesian-lab-clip-${safeId}`;
+
+  const [planeMode, setPlaneMode] = useState<PlaneMode>(() =>
+    isFourQuadrantOutcome(outcomeCode) ? '4q' : 'q1',
+  );
   const [gridMax, setGridMax] = useState<GridSize>(8);
   const [points, setPoints] = useState<GridPoint[]>([]);
   const [history, setHistory] = useState<GridPoint[][]>([]);
@@ -36,6 +61,18 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
   const [showCoordinates, setShowCoordinates] = useState<boolean>(true);
   const [activePreset, setActivePreset] = useState<PresetId>(null);
   const [hovered, setHovered] = useState<GridPoint | null>(null);
+
+  const prevOutcomeRef = useRef<string | undefined>(outcomeCode);
+  useEffect(() => {
+    if (prevOutcomeRef.current === outcomeCode) return;
+    prevOutcomeRef.current = outcomeCode;
+    const nextMode: PlaneMode = isFourQuadrantOutcome(outcomeCode) ? '4q' : 'q1';
+    setPlaneMode(nextMode);
+    setPoints([]);
+    setHistory([]);
+    setActivePreset(null);
+    setHovered(null);
+  }, [outcomeCode]);
 
   const commitPoints = (next: GridPoint[], nextPreset: PresetId = activePreset) => {
     setHistory((prev) => [...prev, points]);
@@ -53,16 +90,43 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
     commitPoints([...points, { x, y }]);
   };
 
+  const handleModeChange = (nextMode: PlaneMode) => {
+    if (nextMode === planeMode) return;
+    setPlaneMode(nextMode);
+    setHovered(null);
+    setActivePreset(null);
+
+    const filtered =
+      nextMode === '4q'
+        ? points.filter(
+            (pt) =>
+              pt.x >= -FOUR_QUADRANT_LIMIT &&
+              pt.x <= FOUR_QUADRANT_LIMIT &&
+              pt.y >= -FOUR_QUADRANT_LIMIT &&
+              pt.y <= FOUR_QUADRANT_LIMIT,
+          )
+        : points.filter(
+            (pt) => pt.x >= 0 && pt.x <= gridMax && pt.y >= 0 && pt.y <= gridMax,
+          );
+
+    if (filtered.length !== points.length) {
+      setHistory((prev) => [...prev, points]);
+      setPoints(filtered);
+    }
+  };
+
   const handleGridSizeChange = (nextSize: GridSize) => {
     if (nextSize === gridMax) return;
     setGridMax(nextSize);
-    const filtered = points.filter((pt) => pt.x <= nextSize && pt.y <= nextSize);
+    const filtered = points.filter(
+      (pt) => pt.x >= 0 && pt.x <= nextSize && pt.y >= 0 && pt.y <= nextSize,
+    );
     if (filtered.length !== points.length) {
       commitPoints(filtered);
     }
   };
 
-  const handlePreset = (preset: Exclude<PresetId, null>) => {
+  const handleQ1Preset = (preset: Q1PresetId) => {
     if (preset === 'rectangle') {
       commitPoints(
         [
@@ -101,6 +165,47 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
     setConnectShape(true);
   };
 
+  const handleQ4Preset = (preset: Q4PresetId) => {
+    if (preset === '4q-rectangle') {
+      commitPoints(
+        [
+          { x: -3, y: 2 },
+          { x: 3, y: 2 },
+          { x: 3, y: -2 },
+          { x: -3, y: -2 },
+        ],
+        '4q-rectangle',
+      );
+      setConnectShape(true);
+      return;
+    }
+
+    if (preset === '4q-reflection-y') {
+      commitPoints(
+        [
+          { x: -3, y: 1 },
+          { x: -1, y: 4 },
+          { x: 1, y: 4 },
+          { x: 3, y: 1 },
+        ],
+        '4q-reflection-y',
+      );
+      setConnectShape(true);
+      return;
+    }
+
+    commitPoints(
+      [
+        { x: 0, y: 4 },
+        { x: 4, y: 0 },
+        { x: 0, y: -4 },
+        { x: -4, y: 0 },
+      ],
+      '4q-diamond',
+    );
+    setConnectShape(true);
+  };
+
   const handleUndo = () => {
     if (history.length === 0) return;
     const previous = history[history.length - 1];
@@ -114,71 +219,129 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
   };
 
   const fourthVertexSolved =
+    planeMode === 'q1' &&
     activePreset === 'fourth-vertex' &&
     points.some((pt) => samePoint(pt, FOURTH_VERTEX_TARGET));
 
-  // Square SVG geometry
+  // Square SVG geometry (generous top/side margins so axis labels stay strictly inside viewBox)
   const viewSize = 460;
-  const padLeft = 48;
-  const padRight = 32;
-  const padTop = 32;
-  const plotSpan = viewSize - padLeft - padRight; // 380
-  const step = plotSpan / gridMax;
+  const is4Q = planeMode === '4q';
 
-  const toSvgX = (x: number) => padLeft + x * step;
-  const toSvgY = (y: number) => padTop + (gridMax - y) * step;
+  const padLeft = is4Q ? 46 : 48;
+  const padRight = is4Q ? 46 : 42;
+  const padTop = 46;
+  const plotSpan = viewSize - padLeft - padRight; // 368 (4Q) or 370 (Q1)
+  const step = is4Q ? plotSpan / (FOUR_QUADRANT_LIMIT * 2) : plotSpan / gridMax;
 
-  const ticks = Array.from({ length: gridMax + 1 }, (_, i) => i);
-  const polygonPointsAttr = points.map((pt) => `${toSvgX(pt.x)},${toSvgY(pt.y)}`).join(' ');
+  const originX = is4Q ? padLeft + FOUR_QUADRANT_LIMIT * step : padLeft;
+  const originY = is4Q ? padTop + FOUR_QUADRANT_LIMIT * step : padTop + plotSpan;
+
+  const toSvgX = (x: number) => originX + x * step;
+  const toSvgY = (y: number) => originY - y * step;
+
+  const ticks: readonly number[] = is4Q
+    ? FOUR_QUADRANT_TICKS
+    : Array.from({ length: gridMax + 1 }, (_, i) => i);
+
+  const maxCoord = is4Q ? FOUR_QUADRANT_LIMIT : gridMax;
+  const polygonPointsAttr = points
+    .map((pt) => `${toSvgX(pt.x)},${toSvgY(pt.y)}`)
+    .join(' ');
   const hitRadius = Math.max(12, Math.min(18, step * 0.44));
 
   return (
     <div
-      className="h-full w-full flex flex-col gap-3 select-none"
+      className="h-full w-full min-w-0 flex flex-col gap-2 select-none"
       style={{ color: tokens.ink }}
+      data-testid="cartesian-lab"
+      data-plane-mode={planeMode}
     >
-      {/* Top Control Bar */}
+      {/* Top Control Band (flat editorial toolbar, zero nested cards) */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2"
+        className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg px-2.5 py-1.5"
         style={{
           backgroundColor: tokens.panelBg,
-          border: `1.5px solid ${tokens.border}`,
+          border: `1px solid ${tokens.border}`,
         }}
       >
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          {/* Quadrant Mode Toggle */}
           <div
-            className="inline-flex items-center gap-1 rounded-lg p-1"
+            className="inline-flex items-center gap-1 rounded-lg p-0.5"
             style={{
               backgroundColor: tokens.panelAltBg,
               border: `1px solid ${tokens.border}`,
             }}
             role="group"
-            aria-label="Grid size"
+            aria-label="Coordinate plane mode"
           >
             <button
               type="button"
-              onClick={() => handleGridSizeChange(8)}
-              className="rounded-md px-3 py-1.5 text-sm tabular-nums transition-colors"
-              style={getLabButtonStyle(theme, gridMax === 8 ? 'primary' : 'secondary')}
-              aria-pressed={gridMax === 8}
+              onClick={() => handleModeChange('q1')}
+              className="rounded-md px-2.5 py-1 text-xs sm:text-sm transition-colors"
+              style={getLabButtonStyle(theme, planeMode === 'q1' ? 'primary' : 'secondary')}
+              aria-pressed={planeMode === 'q1'}
             >
-              0..8
+              First Quadrant (G5)
             </button>
             <button
               type="button"
-              onClick={() => handleGridSizeChange(10)}
-              className="rounded-md px-3 py-1.5 text-sm tabular-nums transition-colors"
-              style={getLabButtonStyle(theme, gridMax === 10 ? 'primary' : 'secondary')}
-              aria-pressed={gridMax === 10}
+              onClick={() => handleModeChange('4q')}
+              className="rounded-md px-2.5 py-1 text-xs sm:text-sm transition-colors"
+              style={getLabButtonStyle(theme, planeMode === '4q' ? 'primary' : 'secondary')}
+              aria-pressed={planeMode === '4q'}
             >
-              0..10
+              4 Quadrants (G6)
             </button>
           </div>
+
+          {/* Grid Size Toggle (Q1 mode) or Domain Badge (4Q mode) */}
+          {planeMode === 'q1' ? (
+            <div
+              className="inline-flex items-center gap-1 rounded-lg p-0.5"
+              style={{
+                backgroundColor: tokens.panelAltBg,
+                border: `1px solid ${tokens.border}`,
+              }}
+              role="group"
+              aria-label="Grid size"
+            >
+              <button
+                type="button"
+                onClick={() => handleGridSizeChange(8)}
+                className="rounded-md px-2.5 py-1 text-xs sm:text-sm tabular-nums transition-colors"
+                style={getLabButtonStyle(theme, gridMax === 8 ? 'primary' : 'secondary')}
+                aria-pressed={gridMax === 8}
+              >
+                0..8
+              </button>
+              <button
+                type="button"
+                onClick={() => handleGridSizeChange(10)}
+                className="rounded-md px-2.5 py-1 text-xs sm:text-sm tabular-nums transition-colors"
+                style={getLabButtonStyle(theme, gridMax === 10 ? 'primary' : 'secondary')}
+                aria-pressed={gridMax === 10}
+              >
+                0..10
+              </button>
+            </div>
+          ) : (
+            <span
+              className="rounded-md px-2.5 py-1 text-xs sm:text-sm font-semibold tabular-nums"
+              style={{
+                backgroundColor: tokens.panelAltBg,
+                border: `1px solid ${tokens.border}`,
+                color: tokens.inkMuted,
+              }}
+            >
+              −5..+5
+            </span>
+          )}
 
           <button
             type="button"
             onClick={() => setConnectShape((prev) => !prev)}
-            className="rounded-lg px-3.5 py-2 text-sm transition-colors"
+            className="rounded-lg px-3 py-1 text-xs sm:text-sm transition-colors"
             style={getLabButtonStyle(theme, connectShape ? 'active' : 'secondary')}
             aria-pressed={connectShape}
           >
@@ -188,7 +351,7 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
           <button
             type="button"
             onClick={() => setShowCoordinates((prev) => !prev)}
-            className="rounded-lg px-3.5 py-2 text-sm transition-colors"
+            className="rounded-lg px-3 py-1 text-xs sm:text-sm transition-colors"
             style={getLabButtonStyle(theme, showCoordinates ? 'active' : 'secondary')}
             aria-pressed={showCoordinates}
           >
@@ -196,12 +359,12 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={handleUndo}
             disabled={history.length === 0}
-            className="rounded-lg px-3.5 py-2 text-sm transition-opacity disabled:opacity-45"
+            className="rounded-lg px-3 py-1 text-xs sm:text-sm transition-opacity disabled:opacity-45"
             style={getLabButtonStyle(theme, 'secondary')}
           >
             Undo
@@ -210,7 +373,7 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
             type="button"
             onClick={handleClear}
             disabled={points.length === 0 && activePreset === null}
-            className="rounded-lg px-3.5 py-2 text-sm transition-opacity disabled:opacity-45"
+            className="rounded-lg px-3 py-1 text-xs sm:text-sm transition-opacity disabled:opacity-45"
             style={getLabButtonStyle(theme, 'danger')}
           >
             Clear
@@ -219,10 +382,10 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-3">
-        {/* Coordinate Plane Canvas */}
+      <div className="flex-1 min-h-0 min-w-0 flex flex-col md:flex-row gap-3">
+        {/* Coordinate Plane Diagram Plate */}
         <div
-          className="flex-1 min-h-0 rounded-xl p-2 flex items-center justify-center"
+          className="relative flex-1 min-h-[260px] md:min-h-0 min-w-0 rounded-xl p-2 flex items-center justify-center overflow-hidden"
           style={{
             backgroundColor: tokens.svgBg,
             border: `1.5px solid ${tokens.border}`,
@@ -230,11 +393,27 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
         >
           <svg
             viewBox={`0 0 ${viewSize} ${viewSize}`}
-            className="h-full w-full max-h-full max-w-full"
+            preserveAspectRatio="xMidYMid meet"
+            className="block aspect-square w-full max-w-[420px] h-auto md:absolute md:inset-2 md:m-auto md:h-[calc(100%-16px)] md:w-[calc(100%-16px)] md:max-h-full md:max-w-full"
             role="img"
-            aria-label={`First-quadrant coordinate plane from 0 to ${gridMax}`}
+            aria-label={
+              is4Q
+                ? 'Four-quadrant coordinate plane from -5 to 5'
+                : `First-quadrant coordinate plane from 0 to ${gridMax}`
+            }
           >
-            {/* Background */}
+            <defs>
+              <clipPath id={gridClipId}>
+                <rect
+                  x={padLeft - 1}
+                  y={padTop - 1}
+                  width={plotSpan + 2}
+                  height={plotSpan + 2}
+                />
+              </clipPath>
+            </defs>
+
+            {/* Plot Background */}
             <rect
               x={padLeft}
               y={padTop}
@@ -244,12 +423,13 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
             />
 
             {/* Gridlines */}
-            {ticks.map((val) => {
-              const xPos = toSvgX(val);
-              const yPos = toSvgY(val);
-              return (
-                <g key={`grid-${val}`}>
-                  {val > 0 && (
+            <g clipPath={`url(#${gridClipId})`}>
+              {ticks.map((val) => {
+                if (val === 0) return null;
+                const xPos = toSvgX(val);
+                const yPos = toSvgY(val);
+                return (
+                  <g key={`grid-${val}`}>
                     <line
                       x1={xPos}
                       y1={padTop}
@@ -258,8 +438,6 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
                       stroke={tokens.svgGridLine}
                       strokeWidth={1.25}
                     />
-                  )}
-                  {val > 0 && (
                     <line
                       x1={padLeft}
                       y1={yPos}
@@ -268,101 +446,291 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
                       stroke={tokens.svgGridLine}
                       strokeWidth={1.25}
                     />
-                  )}
-                </g>
-              );
-            })}
+                  </g>
+                );
+              })}
+            </g>
+
+            {/* Subtle Quadrant Labels in 4-Quadrant Mode */}
+            {is4Q && (
+              <g data-testid="cartesian-quadrant-labels" pointerEvents="none">
+                <text
+                  x={padLeft + plotSpan - 8}
+                  y={padTop + 17}
+                  textAnchor="end"
+                  fill={tokens.inkMuted}
+                  fillOpacity={0.72}
+                  fontSize={12}
+                  fontWeight={700}
+                >
+                  Quadrant I
+                </text>
+                <text
+                  x={padLeft + 8}
+                  y={padTop + 17}
+                  textAnchor="start"
+                  fill={tokens.inkMuted}
+                  fillOpacity={0.72}
+                  fontSize={12}
+                  fontWeight={700}
+                >
+                  Quadrant II
+                </text>
+                <text
+                  x={padLeft + 8}
+                  y={padTop + plotSpan - 8}
+                  textAnchor="start"
+                  fill={tokens.inkMuted}
+                  fillOpacity={0.72}
+                  fontSize={12}
+                  fontWeight={700}
+                >
+                  Quadrant III
+                </text>
+                <text
+                  x={padLeft + plotSpan - 8}
+                  y={padTop + plotSpan - 8}
+                  textAnchor="end"
+                  fill={tokens.inkMuted}
+                  fillOpacity={0.72}
+                  fontSize={12}
+                  fontWeight={700}
+                >
+                  Quadrant IV
+                </text>
+              </g>
+            )}
 
             {/* Axes */}
-            <line
-              x1={padLeft}
-              y1={padTop + plotSpan}
-              x2={padLeft + plotSpan + 14}
-              y2={padTop + plotSpan}
-              stroke={tokens.svgAxisLine}
-              strokeWidth={2.5}
-              strokeLinecap="round"
-            />
-            <polygon
-              points={`${padLeft + plotSpan + 18},${padTop + plotSpan} ${padLeft + plotSpan + 9},${padTop + plotSpan - 5} ${padLeft + plotSpan + 9},${padTop + plotSpan + 5}`}
-              fill={tokens.svgAxisLine}
-            />
-            <text
-              x={padLeft + plotSpan + 21}
-              y={padTop + plotSpan + 5}
-              fill={tokens.svgLabel}
-              fontSize={16}
-              fontWeight={700}
-              fontStyle="italic"
-            >
-              x
-            </text>
+            {is4Q ? (
+              <g data-testid="cartesian-4q-axes">
+                {/* Horizontal x-axis with left & right arrowheads */}
+                <line
+                  x1={padLeft - 14}
+                  y1={originY}
+                  x2={padLeft + plotSpan + 14}
+                  y2={originY}
+                  stroke={tokens.svgAxisLine}
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                />
+                <polygon
+                  points={`${padLeft + plotSpan + 19},${originY} ${padLeft + plotSpan + 10},${originY - 5} ${padLeft + plotSpan + 10},${originY + 5}`}
+                  fill={tokens.svgAxisLine}
+                />
+                <polygon
+                  points={`${padLeft - 19},${originY} ${padLeft - 10},${originY - 5} ${padLeft - 10},${originY + 5}`}
+                  fill={tokens.svgAxisLine}
+                />
+                <text
+                  x={padLeft + plotSpan + 24}
+                  y={originY + 5}
+                  fill={tokens.svgLabel}
+                  fontSize={15}
+                  fontWeight={700}
+                  fontStyle="italic"
+                >
+                  x
+                </text>
 
-            <line
-              x1={padLeft}
-              y1={padTop + plotSpan}
-              x2={padLeft}
-              y2={padTop - 14}
-              stroke={tokens.svgAxisLine}
-              strokeWidth={2.5}
-              strokeLinecap="round"
-            />
-            <polygon
-              points={`${padLeft},${padTop - 18} ${padLeft - 5},${padTop - 9} ${padLeft + 5},${padTop - 9}`}
-              fill={tokens.svgAxisLine}
-            />
-            <text
-              x={padLeft - 4}
-              y={padTop - 21}
-              fill={tokens.svgLabel}
-              fontSize={16}
-              fontWeight={700}
-              fontStyle="italic"
-              textAnchor="middle"
-            >
-              y
-            </text>
+                {/* Vertical y-axis with top & bottom arrowheads */}
+                <line
+                  x1={originX}
+                  y1={padTop + plotSpan + 14}
+                  x2={originX}
+                  y2={padTop - 14}
+                  stroke={tokens.svgAxisLine}
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                />
+                <polygon
+                  points={`${originX},${padTop - 19} ${originX - 5},${padTop - 10} ${originX + 5},${padTop - 10}`}
+                  fill={tokens.svgAxisLine}
+                />
+                <polygon
+                  points={`${originX},${padTop + plotSpan + 19} ${originX - 5},${padTop + plotSpan + 10} ${originX + 5},${padTop + plotSpan + 10}`}
+                  fill={tokens.svgAxisLine}
+                />
+                <text
+                  x={originX}
+                  y={padTop - 25}
+                  fill={tokens.svgLabel}
+                  fontSize={15}
+                  fontWeight={700}
+                  fontStyle="italic"
+                  textAnchor="middle"
+                >
+                  y
+                </text>
 
-            {/* Axis Tick Labels */}
-            <text
-              x={padLeft - 12}
-              y={padTop + plotSpan + 18}
-              fill={tokens.svgLabel}
-              fontSize={13}
-              fontWeight={700}
-              textAnchor="middle"
-              className="tabular-nums"
-            >
-              0
-            </text>
-            {ticks
-              .filter((v) => v > 0)
-              .map((val) => (
-                <g key={`ticks-${val}`}>
-                  <text
-                    x={toSvgX(val)}
-                    y={padTop + plotSpan + 22}
-                    fill={tokens.svgLabel}
-                    fontSize={13}
-                    fontWeight={600}
-                    textAnchor="middle"
-                    className="tabular-nums"
-                  >
-                    {val}
-                  </text>
-                  <text
-                    x={padLeft - 14}
-                    y={toSvgY(val) + 5}
-                    fill={tokens.svgLabel}
-                    fontSize={13}
-                    fontWeight={600}
-                    textAnchor="end"
-                    className="tabular-nums"
-                  >
-                    {val}
-                  </text>
-                </g>
-              ))}
+                {/* Origin label */}
+                <text
+                  x={originX - 10}
+                  y={originY + 16}
+                  fill={tokens.svgLabel}
+                  stroke={tokens.svgBg}
+                  strokeWidth={3.5}
+                  paintOrder="stroke"
+                  fontSize={12.5}
+                  fontWeight={700}
+                  textAnchor="end"
+                  className="tabular-nums"
+                >
+                  0
+                </text>
+
+                {/* Integer tick marks & labels (-5..5 excluding 0) */}
+                {ticks
+                  .filter((v) => v !== 0)
+                  .map((val) => {
+                    const xPos = toSvgX(val);
+                    const yPos = toSvgY(val);
+                    return (
+                      <g key={`ticks-4q-${val}`}>
+                        <line
+                          x1={xPos}
+                          y1={originY - 4}
+                          x2={xPos}
+                          y2={originY + 4}
+                          stroke={tokens.svgAxisLine}
+                          strokeWidth={1.75}
+                        />
+                        <text
+                          x={xPos}
+                          y={originY + 18}
+                          fill={tokens.svgLabel}
+                          stroke={tokens.svgBg}
+                          strokeWidth={3.5}
+                          paintOrder="stroke"
+                          fontSize={12}
+                          fontWeight={600}
+                          textAnchor="middle"
+                          className="tabular-nums"
+                        >
+                          {val}
+                        </text>
+
+                        <line
+                          x1={originX - 4}
+                          y1={yPos}
+                          x2={originX + 4}
+                          y2={yPos}
+                          stroke={tokens.svgAxisLine}
+                          strokeWidth={1.75}
+                        />
+                        <text
+                          x={originX - 10}
+                          y={yPos + 4}
+                          fill={tokens.svgLabel}
+                          stroke={tokens.svgBg}
+                          strokeWidth={3.5}
+                          paintOrder="stroke"
+                          fontSize={12}
+                          fontWeight={600}
+                          textAnchor="end"
+                          className="tabular-nums"
+                        >
+                          {val}
+                        </text>
+                      </g>
+                    );
+                  })}
+              </g>
+            ) : (
+              <g data-testid="cartesian-q1-axes">
+                {/* Q1 x-axis */}
+                <line
+                  x1={padLeft}
+                  y1={padTop + plotSpan}
+                  x2={padLeft + plotSpan + 14}
+                  y2={padTop + plotSpan}
+                  stroke={tokens.svgAxisLine}
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                />
+                <polygon
+                  points={`${padLeft + plotSpan + 18},${padTop + plotSpan} ${padLeft + plotSpan + 9},${padTop + plotSpan - 5} ${padLeft + plotSpan + 9},${padTop + plotSpan + 5}`}
+                  fill={tokens.svgAxisLine}
+                />
+                <text
+                  x={padLeft + plotSpan + 23}
+                  y={padTop + plotSpan + 5}
+                  fill={tokens.svgLabel}
+                  fontSize={15}
+                  fontWeight={700}
+                  fontStyle="italic"
+                >
+                  x
+                </text>
+
+                {/* Q1 y-axis */}
+                <line
+                  x1={padLeft}
+                  y1={padTop + plotSpan}
+                  x2={padLeft}
+                  y2={padTop - 14}
+                  stroke={tokens.svgAxisLine}
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                />
+                <polygon
+                  points={`${padLeft},${padTop - 18} ${padLeft - 5},${padTop - 9} ${padLeft + 5},${padTop - 9}`}
+                  fill={tokens.svgAxisLine}
+                />
+                <text
+                  x={padLeft}
+                  y={padTop - 25}
+                  fill={tokens.svgLabel}
+                  fontSize={15}
+                  fontWeight={700}
+                  fontStyle="italic"
+                  textAnchor="middle"
+                >
+                  y
+                </text>
+
+                {/* Q1 Origin & Tick Labels */}
+                <text
+                  x={padLeft - 12}
+                  y={padTop + plotSpan + 18}
+                  fill={tokens.svgLabel}
+                  fontSize={13}
+                  fontWeight={700}
+                  textAnchor="middle"
+                  className="tabular-nums"
+                >
+                  0
+                </text>
+                {ticks
+                  .filter((v) => v > 0)
+                  .map((val) => (
+                    <g key={`ticks-q1-${val}`}>
+                      <text
+                        x={toSvgX(val)}
+                        y={padTop + plotSpan + 22}
+                        fill={tokens.svgLabel}
+                        fontSize={13}
+                        fontWeight={600}
+                        textAnchor="middle"
+                        className="tabular-nums"
+                      >
+                        {val}
+                      </text>
+                      <text
+                        x={padLeft - 14}
+                        y={toSvgY(val) + 5}
+                        fill={tokens.svgLabel}
+                        fontSize={13}
+                        fontWeight={600}
+                        textAnchor="end"
+                        className="tabular-nums"
+                      >
+                        {val}
+                      </text>
+                    </g>
+                  ))}
+              </g>
+            )}
 
             {/* Connected Shape Overlay */}
             {connectShape && points.length >= 3 && (
@@ -441,8 +809,8 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
               const cy = toSvgY(pt.y);
               const label = getPointLabel(index);
               const textLabel = showCoordinates ? `${label} (${pt.x}, ${pt.y})` : label;
-              const anchorEnd = pt.x >= gridMax - 1;
-              const shiftDown = pt.y >= gridMax;
+              const anchorEnd = pt.x >= maxCoord - 1;
+              const shiftDown = pt.y >= maxCoord;
               const labelX = anchorEnd ? cx - 12 : cx + 12;
               const labelY = shiftDown ? cy + 20 : cy - 11;
 
@@ -461,6 +829,9 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
                     y={labelY}
                     textAnchor={anchorEnd ? 'end' : 'start'}
                     fill={tokens.svgLabel}
+                    stroke={tokens.svgBg}
+                    strokeWidth={3.5}
+                    paintOrder="stroke"
                     fontSize={13}
                     fontWeight={700}
                     className="tabular-nums"
@@ -473,68 +844,116 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
           </svg>
         </div>
 
-        {/* Right Classroom Panel */}
-        <div className="w-full md:w-72 shrink-0 flex flex-col gap-3 min-h-0">
-          {/* Quick Presets */}
+        {/* Right Classroom Rail (single flat tonal band with hairline divider) */}
+        <aside
+          className="w-full md:w-72 shrink-0 flex flex-col min-h-0 rounded-xl overflow-hidden"
+          style={{
+            backgroundColor: tokens.panelBg,
+            border: `1px solid ${tokens.border}`,
+          }}
+        >
+          {/* Quick Presets Section */}
           <div
-            className="rounded-xl p-3 flex flex-col gap-2"
-            style={{
-              backgroundColor: tokens.panelBg,
-              border: `1.5px solid ${tokens.border}`,
-            }}
+            className="p-3 flex flex-col gap-2"
+            style={{ borderBottom: `1px solid ${tokens.border}` }}
           >
             <div
               className="text-xs font-bold uppercase tracking-wider"
               style={{ color: tokens.inkMuted }}
             >
-              Classroom Presets
-            </div>
-            <div className="grid grid-cols-1 gap-2">
-              <button
-                type="button"
-                onClick={() => handlePreset('rectangle')}
-                className="rounded-lg px-3 py-2 text-sm text-left transition-colors"
-                style={getLabButtonStyle(
-                  theme,
-                  activePreset === 'rectangle' ? 'active' : 'secondary',
-                )}
-              >
-                Rectangle
-              </button>
-              <button
-                type="button"
-                onClick={() => handlePreset('right-triangle')}
-                className="rounded-lg px-3 py-2 text-sm text-left transition-colors"
-                style={getLabButtonStyle(
-                  theme,
-                  activePreset === 'right-triangle' ? 'active' : 'secondary',
-                )}
-              >
-                Right Triangle
-              </button>
-              <button
-                type="button"
-                onClick={() => handlePreset('fourth-vertex')}
-                className="rounded-lg px-3 py-2 text-sm text-left transition-colors"
-                style={getLabButtonStyle(
-                  theme,
-                  activePreset === 'fourth-vertex' ? 'active' : 'secondary',
-                )}
-              >
-                Find 4th Vertex
-              </button>
+              {is4Q ? 'Grade 6 · 4-Quadrant Presets' : 'Classroom Presets'}
             </div>
 
-            {activePreset === 'fourth-vertex' && (
+            {is4Q ? (
+              <div className="grid grid-cols-1 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleQ4Preset('4q-rectangle')}
+                  className="rounded-lg px-3 py-2 text-sm text-left transition-colors"
+                  style={getLabButtonStyle(
+                    theme,
+                    activePreset === '4q-rectangle' ? 'active' : 'secondary',
+                  )}
+                >
+                  4-Quadrant Rectangle
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleQ4Preset('4q-reflection-y')}
+                  className="rounded-lg px-3 py-2 text-sm text-left transition-colors"
+                  style={getLabButtonStyle(
+                    theme,
+                    activePreset === '4q-reflection-y' ? 'active' : 'secondary',
+                  )}
+                >
+                  Reflection Across y-Axis
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleQ4Preset('4q-diamond')}
+                  className="rounded-lg px-3 py-2 text-sm text-left transition-colors"
+                  style={getLabButtonStyle(
+                    theme,
+                    activePreset === '4q-diamond' ? 'active' : 'secondary',
+                  )}
+                >
+                  4-Quadrant Diamond
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleQ1Preset('rectangle')}
+                  className="rounded-lg px-3 py-2 text-sm text-left transition-colors"
+                  style={getLabButtonStyle(
+                    theme,
+                    activePreset === 'rectangle' ? 'active' : 'secondary',
+                  )}
+                >
+                  Rectangle
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleQ1Preset('right-triangle')}
+                  className="rounded-lg px-3 py-2 text-sm text-left transition-colors"
+                  style={getLabButtonStyle(
+                    theme,
+                    activePreset === 'right-triangle' ? 'active' : 'secondary',
+                  )}
+                >
+                  Right Triangle
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleQ1Preset('fourth-vertex')}
+                  className="rounded-lg px-3 py-2 text-sm text-left transition-colors"
+                  style={getLabButtonStyle(
+                    theme,
+                    activePreset === 'fourth-vertex' ? 'active' : 'secondary',
+                  )}
+                >
+                  Find 4th Vertex
+                </button>
+              </div>
+            )}
+
+            {!is4Q && activePreset === 'fourth-vertex' && (
               <div
                 data-testid="fourth-vertex-hint"
                 className="rounded-lg px-3 py-2 text-xs font-semibold leading-snug"
                 style={{
-                  backgroundColor: fourthVertexSolved ? tokens.positiveBg : tokens.highlightBg,
+                  backgroundColor: fourthVertexSolved
+                    ? tokens.positiveBg
+                    : tokens.highlightBg,
                   border: `1.5px solid ${
-                    fourthVertexSolved ? tokens.positiveBorder : tokens.highlightBorder
+                    fourthVertexSolved
+                      ? tokens.positiveBorder
+                      : tokens.highlightBorder
                   }`,
-                  color: fourthVertexSolved ? tokens.positiveInk : tokens.highlightInk,
+                  color: fourthVertexSolved
+                    ? tokens.positiveInk
+                    : tokens.highlightInk,
                 }}
               >
                 {fourthVertexSolved
@@ -544,14 +963,8 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
             )}
           </div>
 
-          {/* Plotted Points List */}
-          <div
-            className="flex-1 min-h-0 rounded-xl p-3 flex flex-col gap-2"
-            style={{
-              backgroundColor: tokens.panelBg,
-              border: `1.5px solid ${tokens.border}`,
-            }}
-          >
+          {/* Plotted Points List Section */}
+          <div className="flex-1 min-h-0 p-3 flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <span
                 className="text-xs font-bold uppercase tracking-wider"
@@ -574,7 +987,6 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
               <div
                 className="flex-1 flex items-center justify-center rounded-lg p-3 text-center text-sm"
                 style={{
-                  backgroundColor: tokens.cardBg,
                   border: `1px dashed ${tokens.borderStrong}`,
                   color: tokens.inkMuted,
                 }}
@@ -582,44 +994,56 @@ export function CartesianLab({ theme }: ManipulativeLabProps) {
                 Click any grid intersection to plot a point.
               </div>
             ) : (
-              <ul className="flex-1 overflow-y-auto flex flex-col gap-1.5 pr-0.5">
+              <ul className="flex-1 overflow-y-auto divide-y pr-0.5" style={{ borderColor: tokens.border }}>
                 {points.map((pt, index) => {
                   const label = getPointLabel(index);
                   return (
                     <li
                       key={`list-${pt.x}-${pt.y}`}
-                      className="flex items-center justify-between rounded-lg px-3 py-1.5 text-sm font-semibold tabular-nums"
+                      className="flex items-center justify-between gap-2 py-1.5 text-sm font-semibold tabular-nums"
                       style={{
-                        backgroundColor: tokens.cardBg,
-                        border: `1px solid ${tokens.border}`,
+                        borderColor: tokens.border,
                         color: tokens.ink,
                       }}
                     >
-                      <span>
+                      <span className="min-w-0 truncate">
                         <span style={{ color: tokens.accent }}>{label}</span>
                         {' : '}
                         {showCoordinates ? `(${pt.x}, ${pt.y})` : '(?, ?)'}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleTogglePoint(pt.x, pt.y)}
-                        aria-label={`Remove point ${label}`}
-                        className="rounded px-1.5 py-0.5 text-xs font-bold"
-                        style={{
-                          color: tokens.inkMuted,
-                          backgroundColor: tokens.panelAltBg,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        ×
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {is4Q && showCoordinates && (
+                          <span
+                            className="rounded px-1.5 py-0.5 text-[11px] font-semibold"
+                            style={{
+                              backgroundColor: tokens.panelAltBg,
+                              color: tokens.inkMuted,
+                            }}
+                          >
+                            {getQuadrantTag(pt)}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePoint(pt.x, pt.y)}
+                          aria-label={`Remove point ${label}`}
+                          className="rounded px-1.5 py-0.5 text-xs font-bold"
+                          style={{
+                            color: tokens.inkMuted,
+                            backgroundColor: tokens.panelAltBg,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          ×
+                        </button>
+                      </div>
                     </li>
                   );
                 })}
               </ul>
             )}
           </div>
-        </div>
+        </aside>
       </div>
     </div>
   );

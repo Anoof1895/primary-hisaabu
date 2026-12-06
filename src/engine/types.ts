@@ -1,6 +1,6 @@
 import type { Rng } from './rng';
 
-export type Grade = 4 | 5;
+export type Grade = 4 | 5 | 6;
 
 /**
  * Official NIE Revised National Curriculum Mathematics Strand IDs:
@@ -33,6 +33,7 @@ export type SheetFontFamily =
   | 'lexend'
   | 'nunito'
   | 'arial'
+  | 'times-new-roman'
   | 'source-serif';
 
 export type SheetFontSizePt = 11 | 12 | 13 | 14 | 16;
@@ -44,6 +45,10 @@ export interface PaperOptions {
   answerLines: AnswerLinesOption;
   fontFamily: SheetFontFamily;
   fontSizePt: SheetFontSizePt;
+  showTopicTitle: boolean;
+  showGradeLabel: boolean;
+  showNameAndClass: boolean;
+  startNumber: number;
   showQuestionMarks: boolean;
   showSchoolHeader: boolean;
   schoolName: string;
@@ -305,6 +310,119 @@ export type QuestionVisual =
         label: string;
         hiddenInQuestion?: boolean;
       }>;
+      alt: string;
+    }
+  | {
+      type: 'fraction-model';
+      style: 'pizza' | 'pie' | 'chocolate-bar' | 'set-objects';
+      denominator: number;
+      shaded: number;
+      secondShaded?: number;
+      objectIcon?: 'coconut' | 'fish' | 'star' | 'shell' | 'bottle';
+      totalObjects?: number;
+      label?: string;
+      hideLabel?: boolean;
+      compareWith?: {
+        denominator: number;
+        shaded: number;
+        label?: string;
+        hideLabel?: boolean;
+      };
+      alt: string;
+    }
+  | {
+      type: 'mvr-money';
+      items: Array<{
+        kind: 'note' | 'coin';
+        label: string;
+        count: number;
+      }>;
+      alt: string;
+    }
+  | {
+      type: 'cartesian-4q';
+      maxX?: number;
+      maxY?: number;
+      points: Array<{
+        x: number;
+        y: number;
+        label: string;
+        plotInAnswerOnly?: boolean;
+      }>;
+      connectPoints?: boolean;
+      showQuadrantLabels?: boolean;
+      alt: string;
+    }
+  | {
+      type: 'double-number-line';
+      variant: 'ratio' | 'percent-bar';
+      topLabel: string;
+      bottomLabel: string;
+      ticks: Array<{
+        topValue: string;
+        bottomValue: string;
+        hideTopInQuestion?: boolean;
+        hideBottomInQuestion?: boolean;
+        highlight?: boolean;
+      }>;
+      shadedPercent?: number;
+      bracketLabel?: string;
+      bracketHiddenInQuestion?: boolean;
+      alt: string;
+    }
+  | {
+      type: 'solid-net';
+      solid:
+        | 'cube-cross'
+        | 'cube-t'
+        | 'cube-invalid'
+        | 'cuboid'
+        | 'triangular-prism'
+        | 'square-pyramid'
+        | 'cylinder'
+        | 'cone';
+      faceLabels?: string[];
+      showDimensionLabels?: boolean;
+      dimensions?: Record<string, string>;
+      showSolidNameInAnswer?: boolean;
+      alt: string;
+    }
+  | {
+      type: 'prism-3d';
+      shape: 'triangular-prism' | 'rectangular-prism';
+      baseLabel?: string;
+      heightLabel?: string;
+      lengthLabel?: string;
+      baseAreaLabel?: string;
+      shadeBase?: boolean;
+      showRightAngleMark?: boolean;
+      answerVolumeLabel?: string;
+      alt: string;
+    }
+  | {
+      type: 'displacement-cylinder';
+      maxMl: number;
+      stepMl: number;
+      beforeMl: number;
+      afterMl: number;
+      objectKind?: 'stone' | 'coral' | 'shell';
+      beforeLabel?: string;
+      afterLabel?: string;
+      hideReadingsInQuestion?: boolean;
+      alt: string;
+    }
+  | {
+      type: 'pie-chart';
+      title?: string;
+      totalLabel?: string;
+      sectors: Array<{
+        label: string;
+        value: number;
+        hideValueInQuestion?: boolean;
+      }>;
+      showDegreesInAnswer?: boolean;
+      showPercentInAnswer?: boolean;
+      showLegend?: boolean;
       alt: string;
     };
 

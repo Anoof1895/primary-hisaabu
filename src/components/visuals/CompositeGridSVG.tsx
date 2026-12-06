@@ -82,6 +82,7 @@ function renderUnitGrid(visual: CompositeGridVisual) {
   return (
     <svg
       viewBox={`0 0 ${viewW} ${viewH}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className="block"
       style={{ maxWidth: `${Math.min(viewW, 300)}px` }}
@@ -222,6 +223,7 @@ function renderDimensionedRectangle(visual: CompositeGridVisual) {
   return (
     <svg
       viewBox={`0 0 ${viewW} ${viewH}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className="block"
       style={{ maxWidth: `${Math.min(viewW, 300)}px` }}
@@ -300,6 +302,7 @@ function renderDimensionedLShape(
   return (
     <svg
       viewBox={`0 0 ${viewW} ${viewH}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className="block"
       style={{ maxWidth: `${Math.min(viewW, 300)}px` }}
@@ -518,6 +521,7 @@ function renderDimensionedPolygon(visual: CompositeGridVisual) {
   return (
     <svg
       viewBox={`0 0 ${viewW} ${viewH}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className="block"
       style={{ maxWidth: `${Math.min(viewW, 300)}px` }}

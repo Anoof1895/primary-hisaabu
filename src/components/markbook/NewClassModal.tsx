@@ -65,7 +65,7 @@ export function NewClassModal({ onClose, onCreate }: NewClassModalProps) {
                 type="text"
                 value={className}
                 onChange={(e) => setClassName(e.target.value)}
-                placeholder="e.g. 4A, 5C"
+                placeholder="e.g. 4A, 5C, 6B"
                 spellCheck={false}
                 required
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13.5px] text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none"
@@ -79,14 +79,15 @@ export function NewClassModal({ onClose, onCreate }: NewClassModalProps) {
               <div
                 role="radiogroup"
                 aria-label="Class grade"
-                className="grid grid-cols-2 rounded-lg border border-border bg-surface p-0.5"
+                className="grid grid-cols-3 rounded-lg border border-border bg-surface p-0.5"
               >
-                {([4, 5] as const).map((g) => (
+                {([4, 5, 6] as const).map((g) => (
                   <button
                     key={g}
                     type="button"
                     role="radio"
                     aria-checked={grade === g}
+                    aria-label={`Grade ${g}`}
                     onClick={() => setGrade(g)}
                     className={`studio-transition rounded-md py-1.5 text-[13px] font-semibold ${
                       grade === g
@@ -94,7 +95,7 @@ export function NewClassModal({ onClose, onCreate }: NewClassModalProps) {
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
-                    Grade {g}
+                    G{g}
                   </button>
                 ))}
               </div>

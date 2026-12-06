@@ -17,6 +17,7 @@ import type {
   SyllabusOutcome,
   WorksheetConfig,
 } from '../types';
+import { fractionModelStyleFor } from '../visualVariety';
 
 /**
  * NAF416 (Grade 4 — Fractions and decimals (F), NIE p. 34):
@@ -111,6 +112,14 @@ function buildSupportProperAdd(qNum: number, rng: Rng): BuiltQuestion {
       id: `naf416-q${qNum}`,
       number: qNum,
       prompt: `Add the like fractions and simplify your answer:   ${n1}/${den} + ${n2}/${den}`,
+      visual: {
+        type: 'fraction-model',
+        style: fractionModelStyleFor(den, qNum),
+        denominator: den,
+        shaded: n1,
+        secondShaded: n2,
+        alt: `Fraction model divided into ${den} equal parts with ${n1} parts shaded and ${n2} additional parts shaded.`,
+      },
       answerLines: 1,
       answer: res.mixedText,
       workingSteps: [
@@ -159,18 +168,15 @@ function buildSupportIdentifyMixed(qNum: number, rng: Rng): BuiltQuestion {
     question: {
       id: `naf416-q${qNum}`,
       number: qNum,
-      prompt: `Write the shaded amount below as a simplified mixed number, and explain why it is greater than 1.`,
+      prompt: `Write the shaded pizza amount below as a simplified mixed number, and explain why it is greater than 1.`,
       visual: {
-        type: 'fraction-bar',
-        bars: [
-          {
-            denominator: den,
-            shaded: totalShaded,
-            label: mixed.text,
-            hideLabel: true,
-          },
-        ],
-        alt: `Two whole fraction bars each divided into ${den} equal parts, with 1 full bar and ${extra} parts of the second bar shaded.`,
+        type: 'fraction-model',
+        style: 'pizza',
+        denominator: den,
+        shaded: totalShaded,
+        label: mixed.text,
+        hideLabel: true,
+        alt: `Two whole pizzas each cut into ${den} equal slices, with 1 whole pizza and ${extra} slices of the second pizza shaded.`,
       },
       answerLines: 2,
       answer: mixed.text,

@@ -1,6 +1,15 @@
-export type MarkbookGrade = 4 | 5;
+export type MarkbookGrade = 4 | 5 | 6;
 
 export type StudentTier = 'Support' | 'Core' | 'Challenge';
+
+export interface GradingBands {
+  /** Attended percentage strictly below this value is classified as Support (default 50). */
+  supportMaxPct: number;
+  /** Attended percentage greater than or equal to this value is classified as Challenge (default 85). */
+  challengeMinPct: number;
+  /** Whether to show the Tier column in the Markbook grid and exports (default true). */
+  showTierColumn: boolean;
+}
 
 export interface MarkbookTest {
   id: string;

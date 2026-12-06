@@ -1,4 +1,4 @@
-import { generateWorksheet } from './generators/registry';
+import { generateWorksheet, hasGenerator } from './generators/registry';
 import { normalizeSeed } from './rng';
 import type {
   DifficultyTier,
@@ -9,20 +9,37 @@ import type {
   WorksheetConfig,
 } from './types';
 
-export type SlideThemeId = 'light' | 'warm' | 'dark-board';
+export type SlideThemeId =
+  | 'maldives-editorial'
+  | 'chalkboard-botanical'
+  | 'warm-studio'
+  | 'midnight-keynote';
+
+export const DEFAULT_SLIDE_THEME_ID: SlideThemeId = 'maldives-editorial';
+export const SLIDE_THEME_STORAGE_KEY = 'primary-hisaabu:slide-theme:v1';
 
 export interface SlideThemeSpec {
   id: SlideThemeId;
   label: string;
   shortLabel: string;
+  compactLabel: string;
+  isDark: boolean;
+  swatchBg: string;
+  swatchAccent: string;
   bg: string;
   surface: string;
   surfaceAlt: string;
   ink: string;
   inkMuted: string;
   accent: string;
+  accentSecondary: string;
   accentSoft: string;
   accentInk: string;
+  coverBg: string;
+  coverInk: string;
+  coverInkMuted: string;
+  coverAccent: string;
+  coverPatternStroke: string;
   border: string;
   borderStrong: string;
   answerBg: string;
@@ -39,91 +56,207 @@ export interface SlideThemeSpec {
 }
 
 export const SLIDE_THEMES: Record<SlideThemeId, SlideThemeSpec> = {
-  light: {
-    id: 'light',
-    label: 'Crisp Chalkboard Light',
-    shortLabel: 'Light',
-    bg: '#FFFFFF',
-    surface: '#F8F9FA',
-    surfaceAlt: '#EBF4FA',
-    ink: '#0F2437',
-    inkMuted: '#4A5D6E',
-    accent: '#0E6BA8',
-    accentSoft: '#EBF4FA',
+  'maldives-editorial': {
+    id: 'maldives-editorial',
+    label: 'Maldives Editorial',
+    shortLabel: 'Maldives Editorial',
+    compactLabel: 'Editorial',
+    isDark: false,
+    swatchBg: '#FCFBF8',
+    swatchAccent: '#0D7C8C',
+    bg: '#FCFBF8',
+    surface: '#F4F1EA',
+    surfaceAlt: '#EDF6F7',
+    ink: '#0B1F3A',
+    inkMuted: '#475A72',
+    accent: '#0D7C8C',
+    accentSecondary: '#D97706',
+    accentSoft: '#E4F3F5',
     accentInk: '#FFFFFF',
-    border: '#DCE2E8',
-    borderStrong: '#B9C7D4',
-    answerBg: '#E8F5EF',
-    answerBorder: '#136F4A',
-    answerInk: '#0D5236',
+    coverBg: '#0B1F3A',
+    coverInk: '#FCFBF8',
+    coverInkMuted: '#9FC5D0',
+    coverAccent: '#D97706',
+    coverPatternStroke: '#1B3B61',
+    border: '#E4DFD5',
+    borderStrong: '#C8BFB0',
+    answerBg: '#E6F4F1',
+    answerBorder: '#0D7C8C',
+    answerInk: '#084C57',
     diagramBg: '#FFFFFF',
-    diagramBorder: '#DCE2E8',
-    tierSupportBg: '#EFF6FB',
-    tierSupportAccent: '#0E6BA8',
-    tierCoreBg: '#F5F7F9',
-    tierCoreAccent: '#0F2437',
-    tierChallengeBg: '#FEF6EC',
-    tierChallengeAccent: '#A34A08',
+    diagramBorder: '#DFD9CE',
+    tierSupportBg: '#EDF5F7',
+    tierSupportAccent: '#0D7C8C',
+    tierCoreBg: '#F4F1EA',
+    tierCoreAccent: '#0B1F3A',
+    tierChallengeBg: '#FDF4E7',
+    tierChallengeAccent: '#B45309',
   },
-  warm: {
-    id: 'warm',
-    label: 'Warm Classroom Cream',
-    shortLabel: 'Warm',
-    bg: '#FAF6EE',
-    surface: '#F2ECE0',
-    surfaceAlt: '#E8F1F6',
-    ink: '#1C2A36',
-    inkMuted: '#58636D',
-    accent: '#0E6BA8',
-    accentSoft: '#E5EFF6',
+  'chalkboard-botanical': {
+    id: 'chalkboard-botanical',
+    label: 'Chalkboard',
+    shortLabel: 'Chalkboard',
+    compactLabel: 'Chalkboard',
+    isDark: true,
+    swatchBg: '#122620',
+    swatchAccent: '#F5B942',
+    bg: '#122620',
+    surface: '#19322A',
+    surfaceAlt: '#1F3D33',
+    ink: '#F7F9F8',
+    inkMuted: '#B8CCC4',
+    accent: '#F5B942',
+    accentSecondary: '#6EE7B7',
+    accentSoft: '#223F35',
+    accentInk: '#0F211B',
+    coverBg: '#0C1B16',
+    coverInk: '#F7F9F8',
+    coverInkMuted: '#A3C4B8',
+    coverAccent: '#F5B942',
+    coverPatternStroke: '#24483D',
+    border: '#294A3F',
+    borderStrong: '#3D685A',
+    answerBg: '#163A2E',
+    answerBorder: '#6EE7B7',
+    answerInk: '#D1FAE5',
+    diagramBg: '#FCFBF8',
+    diagramBorder: '#3D685A',
+    tierSupportBg: '#17332B',
+    tierSupportAccent: '#6EE7B7',
+    tierCoreBg: '#1D372F',
+    tierCoreAccent: '#F7F9F8',
+    tierChallengeBg: '#2B2A1E',
+    tierChallengeAccent: '#F5B942',
+  },
+  'warm-studio': {
+    id: 'warm-studio',
+    label: 'Studio Paper',
+    shortLabel: 'Studio Paper',
+    compactLabel: 'Paper',
+    isDark: false,
+    swatchBg: '#F7F3EA',
+    swatchAccent: '#C2410C',
+    bg: '#F7F3EA',
+    surface: '#EFE8DA',
+    surfaceAlt: '#E9F0EA',
+    ink: '#1C1917',
+    inkMuted: '#57534E',
+    accent: '#C2410C',
+    accentSecondary: '#166534',
+    accentSoft: '#FBECE4',
     accentInk: '#FFFFFF',
-    border: '#DFD5C3',
-    borderStrong: '#C5B69C',
+    coverBg: '#29221E',
+    coverInk: '#F7F3EA',
+    coverInkMuted: '#D6C7B8',
+    coverAccent: '#EA580C',
+    coverPatternStroke: '#443832',
+    border: '#DED5C5',
+    borderStrong: '#C4B7A1',
     answerBg: '#E6F2EB',
-    answerBorder: '#136F4A',
-    answerInk: '#0D4E33',
-    diagramBg: '#FFFFFF',
-    diagramBorder: '#DFD5C3',
-    tierSupportBg: '#EDF3F7',
-    tierSupportAccent: '#0E6BA8',
-    tierCoreBg: '#F4EEE2',
-    tierCoreAccent: '#1C2A36',
-    tierChallengeBg: '#FBF0E1',
-    tierChallengeAccent: '#9A4408',
+    answerBorder: '#166534',
+    answerInk: '#14532D',
+    diagramBg: '#FFFDF9',
+    diagramBorder: '#D8CEBC',
+    tierSupportBg: '#EBF3ED',
+    tierSupportAccent: '#166534',
+    tierCoreBg: '#EFE8DA',
+    tierCoreAccent: '#1C1917',
+    tierChallengeBg: '#F9EBE3',
+    tierChallengeAccent: '#C2410C',
   },
-  'dark-board': {
-    id: 'dark-board',
-    label: 'High-Contrast Dark Board',
-    shortLabel: 'Dark Board',
-    bg: '#0B1928',
-    surface: '#13293F',
-    surfaceAlt: '#173552',
+  'midnight-keynote': {
+    id: 'midnight-keynote',
+    label: 'Midnight Keynote',
+    shortLabel: 'Midnight Keynote',
+    compactLabel: 'Midnight',
+    isDark: true,
+    swatchBg: '#090E1A',
+    swatchAccent: '#38BDF8',
+    bg: '#090E1A',
+    surface: '#111A2E',
+    surfaceAlt: '#15243E',
     ink: '#F8FAFC',
-    inkMuted: '#B8C7D6',
-    accent: '#56B4E9',
-    accentSoft: '#163854',
-    accentInk: '#0B1928',
-    border: '#24425E',
-    borderStrong: '#395F84',
-    answerBg: '#103529',
-    answerBorder: '#34D399',
-    answerInk: '#A7F3D0',
-    diagramBg: '#FFFFFF',
-    diagramBorder: '#2C4F70',
-    tierSupportBg: '#122E47',
-    tierSupportAccent: '#56B4E9',
-    tierCoreBg: '#162C42',
+    inkMuted: '#9EB0C9',
+    accent: '#38BDF8',
+    accentSecondary: '#FBBF24',
+    accentSoft: '#132A46',
+    accentInk: '#090E1A',
+    coverBg: '#050811',
+    coverInk: '#F8FAFC',
+    coverInkMuted: '#94A9C7',
+    coverAccent: '#FBBF24',
+    coverPatternStroke: '#1E3256',
+    border: '#1F2E4D',
+    borderStrong: '#334B78',
+    answerBg: '#0F2D3A',
+    answerBorder: '#38BDF8',
+    answerInk: '#E0F2FE',
+    diagramBg: '#FCFBF8',
+    diagramBorder: '#334B78',
+    tierSupportBg: '#10243C',
+    tierSupportAccent: '#38BDF8',
+    tierCoreBg: '#131F36',
     tierCoreAccent: '#E2E8F0',
-    tierChallengeBg: '#2B2219',
-    tierChallengeAccent: '#FDBA74',
+    tierChallengeBg: '#262015',
+    tierChallengeAccent: '#FBBF24',
   },
 };
 
 export const SLIDE_THEME_LIST: readonly SlideThemeSpec[] = [
-  SLIDE_THEMES.light,
-  SLIDE_THEMES.warm,
-  SLIDE_THEMES['dark-board'],
+  SLIDE_THEMES['maldives-editorial'],
+  SLIDE_THEMES['chalkboard-botanical'],
+  SLIDE_THEMES['warm-studio'],
+  SLIDE_THEMES['midnight-keynote'],
 ];
+
+const LEGACY_THEME_MIGRATION: Record<string, SlideThemeId> = {
+  light: 'maldives-editorial',
+  warm: 'warm-studio',
+  dark: 'midnight-keynote',
+  'dark-board': 'midnight-keynote',
+};
+
+/**
+ * Resolves any stored or legacy slide theme ID (`'light' | 'warm' | 'dark' | 'dark-board'`)
+ * safely to one of the 4 curated Studio Themes.
+ */
+export function migrateSlideThemeId(raw: unknown): SlideThemeId {
+  if (typeof raw !== 'string') return DEFAULT_SLIDE_THEME_ID;
+  const trimmed = raw.trim();
+  if (trimmed in SLIDE_THEMES) {
+    return trimmed as SlideThemeId;
+  }
+  if (trimmed in LEGACY_THEME_MIGRATION) {
+    return LEGACY_THEME_MIGRATION[trimmed];
+  }
+  return DEFAULT_SLIDE_THEME_ID;
+}
+
+export function loadSlideThemeId(): SlideThemeId {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return DEFAULT_SLIDE_THEME_ID;
+  }
+  try {
+    const stored = window.localStorage.getItem(SLIDE_THEME_STORAGE_KEY);
+    if (!stored) return DEFAULT_SLIDE_THEME_ID;
+    const migrated = migrateSlideThemeId(stored);
+    if (migrated !== stored) {
+      window.localStorage.setItem(SLIDE_THEME_STORAGE_KEY, migrated);
+    }
+    return migrated;
+  } catch {
+    return DEFAULT_SLIDE_THEME_ID;
+  }
+}
+
+export function saveSlideThemeId(themeId: SlideThemeId): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(SLIDE_THEME_STORAGE_KEY, themeId);
+  } catch {
+    // Ignore storage quota / privacy mode errors gracefully.
+  }
+}
 
 export type LessonSlideId =
   | 'slide-1'
@@ -256,6 +389,14 @@ const VISUAL_MANIPULATIVE_LABELS: Record<QuestionVisual['type'], string> = {
   'line-graph': 'Interactive Line Graph Plotter',
   'carroll-diagram': 'Interactive Carroll Diagram Sorter',
   'likelihood-scale': 'Interactive Probability Likelihood Scale',
+  'fraction-model': 'Interactive Fraction Bar Wall',
+  'mvr-money': 'Interactive Money Counter',
+  'cartesian-4q': 'Interactive 4-Quadrant Coordinate Plane',
+  'double-number-line': 'Interactive Ratio & Percentage Double Number Line',
+  'solid-net': 'Interactive 3D Solid & 2D Net Explorer',
+  'prism-3d': 'Interactive 3D Prism Volume Explorer',
+  'displacement-cylinder': 'Interactive Water Displacement Cylinder',
+  'pie-chart': 'Interactive Pie Chart & Sector Angle Explorer',
 };
 
 const IRREGULAR_THIRD_PERSON: Record<string, string> = {
@@ -338,6 +479,95 @@ function toBaseVerbWord(rawWord: string): { word: string; wasThirdPerson: boolea
   return { word: `${lower}${trailing}`, wasThirdPerson: false };
 }
 
+/**
+ * Audited map of 3rd-person singular curriculum action verbs that can appear
+ * after `"and"` or `","` in NIE outcomes/indicators, ensuring plural nouns
+ * (like `procedures`, `solutions`, `triangles`, `decimals`, `words`) are never mutated.
+ */
+const COORDINATED_THIRD_PERSON_VERBS: Record<string, string> = {
+  adds: 'add',
+  analyses: 'analyse',
+  analyzes: 'analyze',
+  applies: 'apply',
+  arranges: 'arrange',
+  brainstorms: 'brainstorm',
+  builds: 'build',
+  calculates: 'calculate',
+  checks: 'check',
+  chooses: 'choose',
+  classifies: 'classify',
+  collects: 'collect',
+  compares: 'compare',
+  completes: 'complete',
+  considers: 'consider',
+  constructs: 'construct',
+  continues: 'continue',
+  converts: 'convert',
+  counts: 'count',
+  creates: 'create',
+  demonstrates: 'demonstrate',
+  describes: 'describe',
+  determines: 'determine',
+  develops: 'develop',
+  discovers: 'discover',
+  discusses: 'discuss',
+  displays: 'display',
+  divides: 'divide',
+  draws: 'draw',
+  emphasizes: 'emphasize',
+  estimates: 'estimate',
+  evaluates: 'evaluate',
+  explains: 'explain',
+  explores: 'explore',
+  expresses: 'express',
+  extends: 'extend',
+  extracts: 'extract',
+  finds: 'find',
+  follows: 'follow',
+  gathers: 'gather',
+  gives: 'give',
+  groups: 'group',
+  identifies: 'identify',
+  interprets: 'interpret',
+  investigates: 'investigate',
+  justifies: 'justify',
+  labels: 'label',
+  locates: 'locate',
+  makes: 'make',
+  measures: 'measure',
+  multiplies: 'multiply',
+  names: 'name',
+  orders: 'order',
+  organises: 'organise',
+  organizes: 'organize',
+  performs: 'perform',
+  places: 'place',
+  plans: 'plan',
+  plays: 'play',
+  plots: 'plot',
+  predicts: 'predict',
+  prepares: 'prepare',
+  reads: 'read',
+  recognises: 'recognise',
+  recognizes: 'recognize',
+  records: 'record',
+  reflects: 'reflect',
+  relates: 'relate',
+  represents: 'represent',
+  rounds: 'round',
+  selects: 'select',
+  shows: 'show',
+  simplifies: 'simplify',
+  solves: 'solve',
+  sorts: 'sort',
+  states: 'state',
+  subtracts: 'subtract',
+  tells: 'tell',
+  uses: 'use',
+  verifies: 'verify',
+  writes: 'write',
+};
+
 function normalizeClauseToInfinitive(raw: string): string {
   const trimmed = raw.trim().replace(/\s+/g, ' ');
   if (!trimmed) return '';
@@ -346,16 +576,27 @@ function normalizeClauseToInfinitive(raw: string): string {
   const first = toBaseVerbWord(tokens[0]);
   tokens[0] = first.word;
 
-  // If the syllabus sentence used 3rd-person singular (e.g. "Measures, estimates and compares..."),
-  // convert immediate coordinated verbs in the opening verb phrase as well.
+  // If the syllabus sentence used 3rd-person singular (e.g. "Identifies the patterns of number names and writes..."),
+  // convert coordinated curriculum action verbs after "and" or "," across the main clause
+  // while leaving plural nouns ("procedures", "triangles", "words") and "Eg:" examples untouched.
   if (first.wasThirdPerson) {
-    for (let i = 1; i < Math.min(tokens.length, 7); i++) {
-      const prev = tokens[i - 1];
+    for (let i = 1; i < tokens.length; i++) {
       const curr = tokens[i];
-      if (prev.endsWith(',') || prev.toLowerCase() === 'and') {
-        const converted = toBaseVerbWord(curr);
-        if (converted.wasThirdPerson) {
-          tokens[i] = converted.word;
+      if (/^\(?eg[:.]/i.test(curr) || /^e\.g\./i.test(curr)) {
+        break;
+      }
+      const prev = tokens[i - 1];
+      const prevLower = prev.toLowerCase();
+      if (prev.endsWith(',') || prevLower === 'and' || prevLower === 'or') {
+        const match = curr.match(/^([A-Za-z]+)([^A-Za-z]*)$/);
+        if (!match) continue;
+        const lower = match[1].toLowerCase();
+        const trailing = match[2];
+        if (lower in COORDINATED_THIRD_PERSON_VERBS) {
+          tokens[i] = `${COORDINATED_THIRD_PERSON_VERBS[lower]}${trailing}`;
+        } else if (lower === 'models' && i <= 2) {
+          // "Represents, models and compares..." / "Expresses and models..." (verb, not "cards, models and number lines")
+          tokens[i] = `model${trailing}`;
         }
       }
     }
@@ -534,6 +775,197 @@ function buildGuidedPracticeNotes(
   return lines.join('\n');
 }
 
+function buildPreviewQuestion(
+  outcome: SyllabusOutcome,
+  tier: DifficultyTier,
+  slotId: string,
+  prompt: string,
+  answer: string,
+  workingSteps?: string[],
+): QuestionItem {
+  return {
+    id: `preview-${outcome.code}-${tier}-${slotId}`,
+    number: 1,
+    prompt,
+    answer,
+    workingSteps,
+  };
+}
+
+function buildComingSoonLessonDeck(
+  outcome: SyllabusOutcome,
+  normSeed: string,
+  trimmedSchool?: string,
+): LessonDeck {
+  const learningIntention = toStudentLearningIntention(outcome.outcomeText);
+  const successCriteria = buildSuccessCriteria(outcome);
+  const indicatorBlock = formatIndicatorsForNotes(outcome);
+
+  const slide1: TitleLessonSlide = {
+    id: 'slide-1',
+    slideNumber: 1,
+    navLabel: 'Title',
+    phaseLabel: 'Launch',
+    kind: 'title',
+    title: outcome.shortTitle,
+    subtitle: `Grade ${outcome.grade} · ${outcome.strandName} · ${outcome.code}`,
+    schoolName: trimmedSchool,
+    learningIntention,
+    successCriteria,
+    speakerNotes: [
+      `LAUNCH & LEARNING INTENTION - ${outcome.code} (Grade ${outcome.grade}, ${outcome.strandName})`,
+      `Sub-strand: ${outcome.subStrand}`,
+      '',
+      `Learning Intention: ${learningIntention}`,
+      '',
+      'NIE Curriculum Indicators:',
+      indicatorBlock,
+      '',
+      'Status: Procedural generator coming soon (metadata preview deck).',
+    ].join('\n'),
+  };
+
+  const warmupQ1 = buildPreviewQuestion(
+    outcome,
+    'support',
+    'w1',
+    `Warm-up preview for ${outcome.code}: ${outcome.tierSummary.support}`,
+    'Generator coming soon',
+  );
+  const warmupQ2 = buildPreviewQuestion(
+    outcome,
+    'support',
+    'w2',
+    `Discuss with your partner: ${outcome.indicators[0]?.text ?? outcome.outcomeText}`,
+    'Generator coming soon',
+  );
+
+  const slide2: WarmupLessonSlide = {
+    id: 'slide-2',
+    slideNumber: 2,
+    navLabel: 'Warm-Up',
+    phaseLabel: 'Starter',
+    kind: 'warmup',
+    title: 'Warm-Up Starter',
+    prompt: 'Procedural starter questions for this outcome are coming soon.',
+    questions: [warmupQ1, warmupQ2],
+    speakerNotes: `WARM-UP PREVIEW - ${outcome.code}\nSupport focus: ${outcome.tierSummary.support}`,
+  };
+
+  const workedQ = buildPreviewQuestion(
+    outcome,
+    'core',
+    'ido',
+    `Core focus for ${outcome.code}: ${outcome.tierSummary.core}`,
+    'Generator coming soon',
+    [
+      `Review key indicator: ${outcome.indicators[0]?.text ?? outcome.outcomeText}`,
+      `Apply ${outcome.shortTitle} strategy clearly step by step.`,
+    ],
+  );
+
+  const slide3: WorkedExampleLessonSlide = {
+    id: 'slide-3',
+    slideNumber: 3,
+    navLabel: 'I Do',
+    phaseLabel: 'I Do',
+    kind: 'worked-example',
+    title: 'Concept & Worked Example (I Do)',
+    prompt: workedQ.prompt,
+    question: workedQ,
+    steps: workedQ.workingSteps ?? [],
+    speakerNotes: `I DO PREVIEW - ${outcome.code}: ${outcome.shortTitle}\nCore focus: ${outcome.tierSummary.core}`,
+  };
+
+  const guidedQ = buildPreviewQuestion(
+    outcome,
+    'core',
+    'wedo',
+    `Guided practice preview for ${outcome.code}: ${outcome.shortTitle}`,
+    'Generator coming soon',
+    [`Model ${outcome.shortTitle} together as a class.`],
+  );
+
+  const slide4: GuidedPracticeLessonSlide = {
+    id: 'slide-4',
+    slideNumber: 4,
+    navLabel: 'We Do',
+    phaseLabel: 'We Do',
+    kind: 'guided-practice',
+    title: 'Guided Practice (We Do)',
+    prompt: guidedQ.prompt,
+    question: guidedQ,
+    steps: guidedQ.workingSteps ?? [],
+    manipulativeLabel: inferManipulativeLabel(guidedQ, outcome),
+    rerollCount: 0,
+    speakerNotes: `WE DO PREVIEW - ${outcome.code}: ${outcome.shortTitle}`,
+  };
+
+  const slide5: WhiteboardChallengeLessonSlide = {
+    id: 'slide-5',
+    slideNumber: 5,
+    navLabel: 'You Do',
+    phaseLabel: 'You Do',
+    kind: 'whiteboard-challenge',
+    title: 'Mini-Whiteboard Challenge (You Do)',
+    prompt: 'Differentiation tier overview (live generator coming soon).',
+    tiers: {
+      support: buildPreviewQuestion(
+        outcome,
+        'support',
+        'sup',
+        outcome.tierSummary.support,
+        'Coming soon',
+      ),
+      core: buildPreviewQuestion(
+        outcome,
+        'core',
+        'core',
+        outcome.tierSummary.core,
+        'Coming soon',
+      ),
+      challenge: buildPreviewQuestion(
+        outcome,
+        'challenge',
+        'chal',
+        outcome.tierSummary.challenge,
+        'Coming soon',
+      ),
+    },
+    speakerNotes: `YOU DO PREVIEW - ${outcome.code}\nSupport: ${outcome.tierSummary.support}\nCore: ${outcome.tierSummary.core}\nChallenge: ${outcome.tierSummary.challenge}`,
+  };
+
+  const exitQ = buildPreviewQuestion(
+    outcome,
+    'core',
+    'exit',
+    `Exit reflection for ${outcome.code}: Explain one key idea from ${outcome.shortTitle}.`,
+    'Teacher review',
+  );
+
+  const slide6: ExitTicketLessonSlide = {
+    id: 'slide-6',
+    slideNumber: 6,
+    navLabel: 'Exit Ticket',
+    phaseLabel: 'Reflect',
+    kind: 'exit-ticket',
+    title: 'Exit Ticket & NIE Reflection',
+    prompt: exitQ.prompt,
+    exitQuestion: exitQ,
+    reflectionStarters: NIE_REFLECTION_STARTERS,
+    mpsPrompt:
+      'Explain one strategy you used today and how you checked that your answer was reasonable.',
+    speakerNotes: `EXIT TICKET PREVIEW - ${outcome.code}: ${outcome.shortTitle}`,
+  };
+
+  return {
+    outcome,
+    seed: normSeed,
+    schoolName: trimmedSchool,
+    slides: [slide1, slide2, slide3, slide4, slide5, slide6],
+  };
+}
+
 /**
  * Deterministically generates a fresh Guided Practice (Slide 4) Core question
  * without altering Slides 1, 2, 3, 5, or 6.
@@ -552,6 +984,23 @@ export function rerollGuidedPracticeQuestion(
   speakerNotes: string;
 } {
   const normSeed = normalizeSeed(seed);
+  if (!hasGenerator(outcome.code)) {
+    const previewQ = buildPreviewQuestion(
+      outcome,
+      'core',
+      `wedo-${rerollCount}`,
+      `Guided practice preview for ${outcome.code}: ${outcome.shortTitle}`,
+      'Generator coming soon',
+      [`Model ${outcome.shortTitle} together as a class.`],
+    );
+    const steps = previewQ.workingSteps ?? [];
+    return {
+      question: previewQ,
+      steps,
+      manipulativeLabel: inferManipulativeLabel(previewQ, outcome),
+      speakerNotes: buildGuidedPracticeNotes(outcome, previewQ, steps),
+    };
+  }
   const subSeed = `${normSeed}-WEDO-${rerollCount}`;
   const pool = generatePool(outcome, 'core', 6, subSeed, schoolName);
 
@@ -580,6 +1029,9 @@ export function generateLessonDeck(
 ): LessonDeck {
   const normSeed = normalizeSeed(seed);
   const trimmedSchool = schoolName?.trim() || undefined;
+  if (!hasGenerator(outcome.code)) {
+    return buildComingSoonLessonDeck(outcome, normSeed, trimmedSchool);
+  }
   const usedPrompts = new Set<string>();
   let hasShownDhivehi = false;
 

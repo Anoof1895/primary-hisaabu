@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { QuestionVisual } from '../../engine/types';
 import { DecimalPlaceValueSVG } from './DecimalPlaceValueSVG';
+import { PartWholeBondSVG, splitBondLabel } from './DecimalVisualsSVG';
 import { FractionBarSVG } from './FractionBarSVG';
 import { NumberLineSVG } from './NumberLineSVG';
 import { QuestionVisualRenderer } from './QuestionVisualRenderer';
@@ -280,5 +281,70 @@ describe('QuestionVisualRenderer Wave 3 wiring', () => {
       <QuestionVisualRenderer visual={dpv} mode="question" spacing="spacious" />,
     );
     expect(container.firstElementChild?.className).toContain('max-h-[165px]');
+
+    // Projector/Slide fitContainer mode uses proportional full-container sizing without print caps
+    rerender(
+      <QuestionVisualRenderer
+        visual={dpv}
+        mode="question"
+        spacing="spacious"
+        fitContainer
+      />,
+    );
+    expect(container.firstElementChild?.className).toContain('h-full');
+    expect(container.firstElementChild?.className).toContain('[&>svg]:max-h-full');
+    expect(container.firstElementChild?.className).not.toContain('max-h-[165px]');
+  });
+});
+
+describe('PartWholeBondSVG long-label wrapping (MPS403 & currency bonds)', () => {
+  it('splits long labels cleanly onto 2 centered lines at natural semantic boundaries', () => {
+    expect(splitBondLabel('120')).toEqual(['120']);
+    expect(splitBondLabel('Smaller (□)')).toEqual(['Smaller', '(□)']);
+    expect(splitBondLabel('Larger (□ + 13)')).toEqual(['Larger', '(□ + 13)']);
+    expect(splitBondLabel('Aisha: 3 × □')).toEqual(['Aisha:', '3 × □']);
+    expect(splitBondLabel('4 × MVR 15.50')).toEqual(['4 ×', 'MVR 15.50']);
+  });
+
+  it('renders 2 centered <tspan> lines inside widened circles with scaled font size so labels never overflow', () => {
+    const visual: Extract<QuestionVisual, { type: 'part-whole-bond' }> = {
+      type: 'part-whole-bond',
+      whole: '85',
+      leftPart: 'Smaller (□)',
+      rightPart: 'Larger (□ + 13)',
+      missingSlot: 'none',
+      alt: 'Part-whole bond with whole 85, Smaller (□), and Larger (□ + 13)',
+    };
+
+    const { container } = render(
+      <PartWholeBondSVG visual={visual} mode="question" />,
+    );
+
+    const svg = screen.getByRole('img', { name: visual.alt });
+    expect(svg.getAttribute('preserveAspectRatio')).toBe('xMidYMid meet');
+
+    // Widened circle radius >= 36 for long labels
+    const circles = container.querySelectorAll('circle');
+    expect(circles).toHaveLength(3);
+    const radius = Number(circles[2].getAttribute('r'));
+    expect(radius).toBeGreaterThanOrEqual(36);
+
+    // Right slot renders 2 <tspan> lines cleanly
+    const rightGroup = container.querySelector('g[data-slot="right"]')!;
+    const tspans = rightGroup.querySelectorAll('tspan');
+    expect(tspans).toHaveLength(2);
+    expect(tspans[0].textContent).toBe('Larger');
+    expect(tspans[1].textContent).toBe('(□ + 13)');
+
+    // Font size scales down so longest line fits well inside the circle diameter with padding
+    const textEl = rightGroup.querySelector('text')!;
+    const fontSize = Number(textEl.getAttribute('font-size'));
+    expect(fontSize).toBeLessThanOrEqual(10);
+    const maxLineChars = Math.max(
+      tspans[0].textContent!.length,
+      tspans[1].textContent!.length,
+    );
+    const estWidth = maxLineChars * fontSize * 0.58;
+    expect(estWidth).toBeLessThan(radius * 2 - 14);
   });
 });

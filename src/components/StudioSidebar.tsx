@@ -96,9 +96,9 @@ export function StudioSidebar({
         <div
           role="tablist"
           aria-label="Select grade"
-          className="grid grid-cols-2 rounded-lg border border-border bg-stage/60 p-0.5"
+          className="grid grid-cols-3 rounded-lg border border-border bg-stage/60 p-0.5"
         >
-          {([4, 5] as const).map((g) => {
+          {([4, 5, 6] as const).map((g) => {
             const active = grade === g;
             return (
               <button
@@ -107,7 +107,7 @@ export function StudioSidebar({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onGradeChange(g)}
-                className={`studio-transition rounded-md py-1.5 text-[13px] font-semibold ${
+                className={`studio-transition rounded-md px-1 py-1.5 text-[12.5px] font-semibold whitespace-nowrap sm:text-[13px] ${
                   active
                     ? 'bg-surface-elevated text-ink shadow-xs'
                     : 'text-ink-muted hover:text-ink'

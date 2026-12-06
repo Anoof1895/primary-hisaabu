@@ -10,6 +10,7 @@ import type {
   PaperOptions,
   QuestionItem,
 } from '../engine/types';
+import { ArabicIndicText } from './puzzles/MathText';
 import { QuestionVisualRenderer } from './visuals/QuestionVisualRenderer';
 
 export interface AnswerKeyPageProps {
@@ -216,7 +217,7 @@ export function AnswerKeyPage({
               )}
             </div>
             <p className="mt-0.5 text-[0.94em] leading-snug font-bold text-[#111111]">
-              {question.answer}
+              <ArabicIndicText text={question.answer} />
             </p>
             {question.visual && (
               <div className="mt-1.5 min-w-0">
@@ -230,7 +231,9 @@ export function AnswerKeyPage({
             {question.workingSteps && question.workingSteps.length > 0 && (
               <ul className="mt-1 space-y-0.5 text-[0.84em] leading-snug text-[#444444]">
                 {question.workingSteps.map((step, idx) => (
-                  <li key={idx}>• {step}</li>
+                  <li key={idx}>
+                    • <ArabicIndicText text={step} />
+                  </li>
                 ))}
               </ul>
             )}

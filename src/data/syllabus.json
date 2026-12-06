@@ -2580,5 +2580,1249 @@
       "challenge": "Deducing missing row/column criteria from a completed Carroll diagram."
     },
     "status": "ready"
+  },
+  {
+    "code": "MPS601",
+    "grade": 6,
+    "strandId": "MPS",
+    "strandName": "Mathematical Process Skills",
+    "subStrand": "Reasoning, communication and connection (MPS1)",
+    "shortTitle": "Mathematical Reasoning & Connections",
+    "outcomeText": "Recognise and use connections among mathematical procedures and mathematical concepts, between mathematical concepts and other disciplines and provide valid reasons by communicating mathematical thoughts using relevant vocabulary and tools.",
+    "indicators": [
+      {
+        "code": "MPS601.a",
+        "text": "Uses appropriate terminology to carry out mathematical conversations and symbols to represent mathematical procedures and concepts."
+      },
+      {
+        "code": "MPS601.b",
+        "text": "Compares strategies, procedures and explains reasons for supporting the strategies and solutions."
+      },
+      {
+        "code": "MPS601.c",
+        "text": "Makes connections among mathematical concepts, between mathematical concepts and other disciplines."
+      }
+    ],
+    "isProcessSkill": true,
+    "visuals": [
+      "reflection-box",
+      "double-number-line"
+    ],
+    "localization": [
+      "Maldivian classroom & cross-curricular marine/science connections"
+    ],
+    "tierSummary": {
+      "support": "Guided mathematical vocabulary prompts linking procedures to models.",
+      "core": "Compare two solution strategies and justify reasoning with formal notation.",
+      "challenge": "Connect algebraic, geometric, and data concepts across disciplines."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "MPS602",
+    "grade": 6,
+    "strandId": "MPS",
+    "strandName": "Mathematical Process Skills",
+    "subStrand": "Problem solving and application (MPS 2)",
+    "shortTitle": "Problem Solving & Reflection",
+    "outcomeText": "Analyse, plan, carry out the plan and reflect on the process in problem solving situations.",
+    "indicators": [
+      {
+        "code": "MPS602.a",
+        "text": "Analyses and selects the most suitable problem-solving strategies in solving problems in the contexts of Mathematics and real life."
+      },
+      {
+        "code": "MPS602.b",
+        "text": "Explores and solves problems using suitable tools."
+      },
+      {
+        "code": "MPS602.c",
+        "text": "Reflects on the results or answers, considers whether the results are reasonable and draws simple conclusions."
+      }
+    ],
+    "isProcessSkill": true,
+    "visuals": [
+      "reflection-box",
+      "double-number-line"
+    ],
+    "localization": [
+      "Atoll trip budgeting, MVR savings plans & island logistics"
+    ],
+    "tierSummary": {
+      "support": "Structured 4-step problem-solving checklist with reasonableness check.",
+      "core": "Select an efficient strategy, solve multi-step tasks, and verify reasonableness.",
+      "challenge": "Evaluate competing real-life plans and defend conclusions mathematically."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "MPS603",
+    "grade": 6,
+    "strandId": "MPS",
+    "strandName": "Mathematical Process Skills",
+    "subStrand": "Mathematical thinking skills (MPS 3)",
+    "shortTitle": "Non-Routine Mathematical Thinking",
+    "outcomeText": "Use mathematical thinking to solve non-routine problems systematically and efficiently in Mathematics class and real-life contexts.",
+    "indicators": [
+      {
+        "code": "MPS603.a",
+        "text": "Uses mathematical thinking to solve challenging or non-routine problems that are beyond the daily routine questions."
+      },
+      {
+        "code": "MPS603.b",
+        "text": "Identifies suitable problem-solving approaches and tools to solve challenging problems systematically and efficiently."
+      }
+    ],
+    "isProcessSkill": true,
+    "visuals": [
+      "reflection-box",
+      "cartesian-4q"
+    ],
+    "localization": [
+      "Maldivian ferry timetables, reef conservation logic & optimization puzzles"
+    ],
+    "tierSummary": {
+      "support": "Scaffolded systematic listing and pattern-table investigations.",
+      "core": "Solve non-routine multi-constraint problems using organized tables or models.",
+      "challenge": "Generalize rules and prove why an optimization or logic solution is unique."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAN604",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Number concept (N)",
+    "shortTitle": "Rounding Whole Numbers & Decimals",
+    "outcomeText": "Round numbers to a specified place value (include rounding decimals), e.g. round 6 462 893 to the nearest million and use vocabulary related to estimation.",
+    "indicators": [
+      {
+        "code": "NAN604.a",
+        "text": "Uses place values to round numbers."
+      },
+      {
+        "code": "NAN604.b",
+        "text": "Uses appropriate vocabulary in the context of estimation."
+      },
+      {
+        "code": "NAN604.c",
+        "text": "Plays games using number cards for place value identification and rounding."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "place-value-chart",
+      "number-line"
+    ],
+    "localization": [
+      "Maldives population figures, island reef areas & decimal measurements"
+    ],
+    "tierSummary": {
+      "support": "Rounding 6-digit numbers and 1-decimal-place numbers using a place-value chart.",
+      "core": "Rounding numbers up to millions and decimals to nearest whole, tenth, or hundredth.",
+      "challenge": "Finding the range of numbers that round to a target value and justifying estimates."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAA605",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Algebra (A)",
+    "shortTitle": "Integer, Fraction & Decimal Sequences",
+    "outcomeText": "Continue and create patterns involving integers, fractions and decimals and describe the rule used to create the sequence.",
+    "indicators": [
+      {
+        "code": "NAA605.a",
+        "text": "Continues and creates number patterns using integers, fractions and decimals."
+      },
+      {
+        "code": "NAA605.b",
+        "text": "Describes how number patterns have been created and how they can be continued."
+      },
+      {
+        "code": "NAA605.c",
+        "text": "Uses number properties to continue and create patterns."
+      },
+      {
+        "code": "NAA605.d",
+        "text": "Plays games for completing and describing patterns."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "number-line"
+    ],
+    "localization": [
+      "Tide height decimal changes, temperature drops & fractional recipe scaling"
+    ],
+    "tierSummary": {
+      "support": "Continuing constant-step integer and simple decimal sequences.",
+      "core": "Extending and stating term-to-term rules for negative integers, fractions, and decimals.",
+      "challenge": "Finding missing middle terms and predicting distant terms from pattern rules."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAA606",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Algebra (A)",
+    "shortTitle": "Tables of Values & 4-Quadrant Cartesian Plane",
+    "outcomeText": "Analyse geometric and number patterns, construct and complete table of values for number patterns and locate points on the Cartesian plane.",
+    "indicators": [
+      {
+        "code": "NAA606.a",
+        "text": "Creates a geometric pattern and completes a table of values for the geometric pattern."
+      },
+      {
+        "code": "NAA606.b",
+        "text": "Completes a table of values for number patterns involving one operation (include decreasing patterns)."
+      },
+      {
+        "code": "NAA606.c",
+        "text": "Locates points on a Cartesian plane."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "cartesian-4q",
+      "dot-array"
+    ],
+    "localization": [
+      "4-quadrant atoll navigation grid & island geometric tile patterns"
+    ],
+    "tierSummary": {
+      "support": "Completing single-operation tables of values and reading points in all 4 quadrants.",
+      "core": "Plotting positive and negative ordered pairs (x, y) and completing decreasing tables.",
+      "challenge": "Connecting plotted pattern rules across quadrants and finding missing polygon vertices."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAA607",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Algebra (A)",
+    "shortTitle": "Writing Simple Algebraic Expressions",
+    "outcomeText": "Use words and simple algebraic expressions to describe quantities and situations.",
+    "indicators": [
+      {
+        "code": "NAA607.a",
+        "text": "Uses concrete objects or draws diagrams to model simple algebraic expressions."
+      },
+      {
+        "code": "NAA607.b",
+        "text": "Describes quantities and situations using simple algebraic expressions."
+      },
+      {
+        "code": "NAA607.c",
+        "text": "Applies algebraic expressions in practical situations (e.g. a + 3, 4 - b, 3a, a/5)."
+      },
+      {
+        "code": "NAA607.d",
+        "text": "Plays games using words and simple algebraic expressions to describe quantities and situations."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "part-whole-bond"
+    ],
+    "localization": [
+      "MVR pocket money, dhoni passenger counts & school supply expressions"
+    ],
+    "tierSummary": {
+      "support": "Matching word phrases to one-step algebraic expressions (a + 3, 3a).",
+      "core": "Translating real-life Maldivian word situations into algebraic expressions and vice versa.",
+      "challenge": "Writing two-step expressions from perimeter, age, and shopping contexts."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAA608",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Algebra (A)",
+    "shortTitle": "Simplifying, Substituting & Solving Linear Equations",
+    "outcomeText": "Simplify simple linear expressions using substitution and by adding or subtracting like terms.",
+    "indicators": [
+      {
+        "code": "NAA608.a",
+        "text": "Evaluates simple linear expressions using substitution."
+      },
+      {
+        "code": "NAA608.b",
+        "text": "Adds or subtracts like terms to simplify expressions."
+      },
+      {
+        "code": "NAA608.c",
+        "text": "Solves simple linear equations with whole number coefficients."
+      },
+      {
+        "code": "NAA608.d",
+        "text": "Creates stories using algebraic expressions."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "part-whole-bond"
+    ],
+    "localization": [
+      "Balanced market weights & MVR cost equations"
+    ],
+    "tierSummary": {
+      "support": "Substituting whole numbers into single-variable expressions and combining two like terms.",
+      "core": "Simplifying multi-term linear expressions and solving one- and two-step equations.",
+      "challenge": "Forming and solving linear equations from word stories and perimeter diagrams."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAO609",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Four operations (O)",
+    "shortTitle": "Integer Operations, Laws & BODMAS",
+    "outcomeText": "Select and apply appropriate strategies for addition, subtraction, multiplication and division of integers, apply the order of operations to calculations and use appropriate vocabulary.",
+    "indicators": [
+      {
+        "code": "NAO609.a",
+        "text": "Uses personal strategies/shortcuts in addition, subtraction, multiplication and division."
+      },
+      {
+        "code": "NAO609.b",
+        "text": "Uses the associative, commutative and distributive laws to aid mental and written computations."
+      },
+      {
+        "code": "NAO609.c",
+        "text": "Applies the order of operations to solve problems involving integers."
+      },
+      {
+        "code": "NAO609.d",
+        "text": "Applies the four operations for integers in practical situations."
+      },
+      {
+        "code": "NAO609.e",
+        "text": "Creates stories using integers."
+      },
+      {
+        "code": "NAO609.f",
+        "text": "Plays games involving addition, subtraction, multiplication and division to achieve mastery."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "integer-counters",
+      "number-line"
+    ],
+    "localization": [
+      "Sea-level dive depths, elevation changes & cold-storage temperatures"
+    ],
+    "tierSummary": {
+      "support": "Applying commutative/distributive shortcuts and two-step BODMAS with integers.",
+      "core": "Evaluating multi-operation integer expressions using brackets and BODMAS.",
+      "challenge": "Inserting brackets to reach target integer values and solving multi-step integer problems."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAO610",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Four operations (O)",
+    "shortTitle": "Rufiyaa & Laari Money Operations",
+    "outcomeText": "Solve problems involving money (combination of Rufiyaa and laari) in practical situations and explain the problem-solving process.",
+    "indicators": [
+      {
+        "code": "NAO610.a",
+        "text": "Applies addition, subtraction, multiplication and division strategies in solving money problems."
+      },
+      {
+        "code": "NAO610.b",
+        "text": "Applies the knowledge of decimal addition, subtraction, multiplication, and division to solve money problems involving Rufiyaa and Laari."
+      },
+      {
+        "code": "NAO610.c",
+        "text": "Solves money problems in practical situations such as shopping and role plays that involve the importance of saving and economizing."
+      },
+      {
+        "code": "NAO610.d",
+        "text": "Creates stories involving money problems."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "mvr-money"
+    ],
+    "localization": [
+      "Maldivian Rufiyaa (MVR) & Laari market bills, change & savings"
+    ],
+    "tierSummary": {
+      "support": "Adding and subtracting MVR and laari prices to find totals and change.",
+      "core": "Multiplying unit MVR prices and dividing bills equally among friends.",
+      "challenge": "Multi-item shopping receipts with savings goals and unit-cost comparisons."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAO611",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Four operations (O)",
+    "shortTitle": "Simple Financial Plans & Budgets",
+    "outcomeText": "Create simple financial plans using the knowledge of addition, subtraction, multiplication and division.",
+    "indicators": [
+      {
+        "code": "NAO611.a",
+        "text": "Creates a financial plan, such as a budget (e.g. organize a class celebration)."
+      },
+      {
+        "code": "NAO611.b",
+        "text": "Discusses the ways in which Islam emphasizes spending resources and money wisely."
+      },
+      {
+        "code": "NAO611.c",
+        "text": "Records the expenses in a simple spreadsheet and uses general functions such as sum and filling a column with a series of numbers."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "mvr-money"
+    ],
+    "localization": [
+      "Class Eid/Independence Day celebration MVR budgets & responsible spending"
+    ],
+    "tierSummary": {
+      "support": "Completing a 3-item class celebration budget table and finding the total.",
+      "core": "Calculating line-item totals, remaining balance, and spreadsheet SUM totals.",
+      "challenge": "Adjusting quantities within a fixed MVR budget cap while prioritizing essentials."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAF612",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Fractions, decimals and percentages (F)",
+    "shortTitle": "Adding & Subtracting 3+ Fractions & Mixed Numbers",
+    "outcomeText": "Solve problems involving addition and subtraction of more than 2 fractions with different denominators and mixed numbers.",
+    "indicators": [
+      {
+        "code": "NAF612.a",
+        "text": "Adds or subtracts two or more fractions and gives the answer in its simplest form."
+      },
+      {
+        "code": "NAF612.b",
+        "text": "Uses models to add or subtract fractions."
+      },
+      {
+        "code": "NAF612.c",
+        "text": "Creates stories involving addition and subtraction of fractions."
+      },
+      {
+        "code": "NAF612.d",
+        "text": "Plays games involving addition and subtraction of fractions."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "fraction-bar",
+      "fraction-model"
+    ],
+    "localization": [
+      "Maldivian hedhikaa trays, ribbon lengths & boat fuel fractions"
+    ],
+    "tierSummary": {
+      "support": "Adding three proper fractions with related denominators (e.g. halves, quarters, eighths).",
+      "core": "Adding and subtracting 3+ unlike fractions and mixed numbers in simplest form.",
+      "challenge": "Multi-step mixed-number subtraction with regrouping and missing-fraction puzzles."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAF613",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Fractions, decimals and percentages (F)",
+    "shortTitle": "Multiplying 3+ Fractions & Mixed Numbers",
+    "outcomeText": "Solve problems involving multiplication of more than 2 fractions (include all the combinations; proper, improper, mixed), writing the answer in its simplest form.",
+    "indicators": [
+      {
+        "code": "NAF613.a",
+        "text": "Multiplies two or more fractions and gives the answer in its simplest form."
+      },
+      {
+        "code": "NAF613.b",
+        "text": "Uses models to multiply fractions."
+      },
+      {
+        "code": "NAF613.c",
+        "text": "Creates stories involving multiplication and division of fractions."
+      },
+      {
+        "code": "NAF613.d",
+        "text": "Plays games involving multiplication of fractions."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "fraction-bar",
+      "fraction-model"
+    ],
+    "localization": [
+      "Scaling island kitchen recipes & garden plot areas"
+    ],
+    "tierSummary": {
+      "support": "Multiplying two or three proper fractions with visual area/bar support.",
+      "core": "Multiplying 3 fractions including improper fractions and mixed numbers in simplest form.",
+      "challenge": "Cross-cancelling products of mixed numbers in multi-step area and scaling problems."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAF614",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Fractions, decimals and percentages (F)",
+    "shortTitle": "Dividing Fractions & Reciprocals",
+    "outcomeText": "Solve problems involving division of fractions by whole numbers and division of 2 fractions (include all the combinations; proper, improper, mixed) and explain the process.",
+    "indicators": [
+      {
+        "code": "NAF614.a",
+        "text": "Uses concrete materials or visual aids to divide a fraction."
+      },
+      {
+        "code": "NAF614.b",
+        "text": "Finds reciprocal of a fraction and performs division of fractions; explains why reciprocal is used when dividing fractions."
+      },
+      {
+        "code": "NAF614.c",
+        "text": "Plays games involving division of fractions."
+      },
+      {
+        "code": "NAF614.d",
+        "text": "Creates stories involving division of fractions."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "fraction-model",
+      "fraction-bar"
+    ],
+    "localization": [
+      "Sharing pizza/roshi portions & cutting coir rope into fractional pieces"
+    ],
+    "tierSummary": {
+      "support": "Dividing unit/proper fractions by whole numbers using pizza and bar models.",
+      "core": "Finding reciprocals and dividing proper, improper, and mixed fractions.",
+      "challenge": "Solving multi-step fraction division word problems and justifying the reciprocal rule."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAF615",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Fractions, decimals and percentages (F)",
+    "shortTitle": "Multiply & Divide Decimals by 10, 100, 1000",
+    "outcomeText": "Multiply and divide decimals (up to 2 decimal places) by 10, 100, and 1000.",
+    "indicators": [
+      {
+        "code": "NAF615.a",
+        "text": "Converts measurements (km and m, m and cm, kg and g, l and ml) from a smaller unit to a larger unit in decimal form and vice versa."
+      },
+      {
+        "code": "NAF615.b",
+        "text": "Plays games involving multiplication and division of decimals."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "decimal-place-value"
+    ],
+    "localization": [
+      "Inter-island distances (km/m), tuna mass (kg/g) & water tank capacity (l/ml)"
+    ],
+    "tierSummary": {
+      "support": "Shifting digits on a decimal place-value chart for ×10, ×100, ÷10, ÷100.",
+      "core": "Multiplying and dividing 2-d.p. decimals by 10, 100, 1000 and converting metric units.",
+      "challenge": "Chained decimal metric conversions and missing-factor powers-of-10 puzzles."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAF616",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Fractions, decimals and percentages (F)",
+    "shortTitle": "Multiplying & Dividing Decimals by Whole Numbers",
+    "outcomeText": "Solve problems involving multiplication (up to 2 decimal places) and division of decimals (decimal number by whole number) using efficient strategies and explain the process.",
+    "indicators": [
+      {
+        "code": "NAF616.a",
+        "text": "Uses concrete and pictorial representations to multiply and divide decimals (e.g. find the product of 1.212 and 3; 3.69 divided by 3)."
+      },
+      {
+        "code": "NAF616.b",
+        "text": "Uses written strategies to multiply and divide decimals."
+      },
+      {
+        "code": "NAF616.c",
+        "text": "Uses multiplication and division of decimals in practical contexts (e.g. measurements, area, perimeter in decimals)."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "decimal-place-value",
+      "area-model"
+    ],
+    "localization": [
+      "Packet weights (kg), fabric lengths (m) & school classroom perimeters"
+    ],
+    "tierSummary": {
+      "support": "Multiplying and dividing decimals by 1-digit whole numbers using place-value counters.",
+      "core": "Written multiplication and division of 2-d.p. decimals by whole numbers in measurement contexts.",
+      "challenge": "Multi-step decimal perimeter, area, and unit-rate problems with estimation checks."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAF617",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Fractions, decimals and percentages (F)",
+    "shortTitle": "Equivalent Fractions, Decimals & Percentages",
+    "outcomeText": "Make connections between equivalent fractions, decimals and percentages and represent decimals as fractions and percentages and vice versa.",
+    "indicators": [
+      {
+        "code": "NAF617.a",
+        "text": "Recognizes that the symbol % means 'percent'."
+      },
+      {
+        "code": "NAF617.b",
+        "text": "Represents common percentages as fractions and decimals (e.g. 1/4 means 25%, meaning 25 out of 100 or 0.25)."
+      },
+      {
+        "code": "NAF617.c",
+        "text": "Represents decimals as fractions and percentages and vice versa (e.g. 0.6 = 6/10 = 3/5 = 60%, 2/5 = 0.4)."
+      },
+      {
+        "code": "NAF617.d",
+        "text": "Plays games involving connection between fractions, decimals and percentages to achieve mastery."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "decimal-grid-100",
+      "double-number-line"
+    ],
+    "localization": [
+      "Solar battery charge %, rainfall gauges & test score conversions"
+    ],
+    "tierSummary": {
+      "support": "Reading hundred-square grids as fractions, decimals, and percentages (10%, 25%, 50%, 75%).",
+      "core": "Converting fluently among fractions (halves, quarters, fifths, tenths, twentieths), decimals, and percentages.",
+      "challenge": "Ordering mixed lists of fractions, decimals, and percentages on aligned number lines."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAF618",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Fractions, decimals and percentages (F)",
+    "shortTitle": "Calculating Percentages, Discounts & Best Buys",
+    "outcomeText": "Solve problems involving calculation of percentages and explain the process.",
+    "indicators": [
+      {
+        "code": "NAF618.a",
+        "text": "Calculates percentages of quantities (e.g. calculate 30% of 220 kg using a percentage bar model)."
+      },
+      {
+        "code": "NAF618.b",
+        "text": "Investigates and calculates 'best buys'."
+      },
+      {
+        "code": "NAF618.c",
+        "text": "Solves problems involving discounts, including calculating percentage discounts and evaluating special offers such as 'buy-two-get-one-free' and 'buy-one-get-another-at-half-price' to determine how much is saved."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "double-number-line"
+    ],
+    "localization": [
+      "Malé shop MVR discounts, Ramadan promotions & fish market bulk weights"
+    ],
+    "tierSummary": {
+      "support": "Finding 10%, 20%, 25%, and 50% of round quantities using a percentage bar model.",
+      "core": "Calculating multi-step percentages (e.g. 30% of 220 kg) and sale prices after MVR discounts.",
+      "challenge": "Comparing 'best buy' promotions ('buy 2 get 1 free' vs percentage off) to maximize savings."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAR619",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Ratio (R)",
+    "shortTitle": "Ratio Notation & Visual Models",
+    "outcomeText": "Interpret and use ratio notation, represent a:b and b:a, where a and b are whole numbers.",
+    "indicators": [
+      {
+        "code": "NAR619.a",
+        "text": "Uses ratio notation to compare two quantities and explain ratio relationships."
+      },
+      {
+        "code": "NAR619.b",
+        "text": "Represents ratios using visual representations such as double number lines (e.g. sugar to flour ratio 2:5)."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "double-number-line",
+      "fraction-bar"
+    ],
+    "localization": [
+      "Maldivian kulhi boakibaa & foni boakibaa recipe ratios, classroom boy-to-girl ratios"
+    ],
+    "tierSummary": {
+      "support": "Writing part-to-part ratios a:b and b:a from visual models and double number lines.",
+      "core": "Interpreting order in a:b vs b:a and extending ratio double number lines.",
+      "challenge": "Translating part-to-whole statements into part-to-part ratios and explaining relationships."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "NAR620",
+    "grade": 6,
+    "strandId": "NA",
+    "strandName": "Number and Algebra",
+    "subStrand": "Ratio (R)",
+    "shortTitle": "Equivalent Ratios & Simplest Form",
+    "outcomeText": "Make connections between simplifying fractions, equivalent fractions, find equivalent ratios (equivalent ratios of fractions and percentages) and express ratios in simplest forms.",
+    "indicators": [
+      {
+        "code": "NAR620.a",
+        "text": "Finds equivalent ratios of fractions and percentages (e.g. ratio 1:1, each part represents 1/2 or 50% of the whole)."
+      },
+      {
+        "code": "NAR620.b",
+        "text": "Writes ratios in their simplest form."
+      },
+      {
+        "code": "NAR620.c",
+        "text": "Solves problems related to equivalent ratios (e.g. scaling recipe ingredients)."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "double-number-line"
+    ],
+    "localization": [
+      "Scaling Maldivian feast recipes, juice mixes & map/model scales"
+    ],
+    "tierSummary": {
+      "support": "Simplifying basic whole-number ratios using common factors and matching double number lines.",
+      "core": "Finding missing terms in equivalent ratios (e.g. 6:9 = 2:3 = 8:?) and connecting to fractions/%.",
+      "challenge": "Multi-step ratio scaling and sharing quantities in a given ratio."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "MGS621",
+    "grade": 6,
+    "strandId": "MG",
+    "strandName": "Measurement and Geometry",
+    "subStrand": "Shapes (S)",
+    "shortTitle": "3D Solid Nets (Prisms, Pyramids, Cylinders, Cones)",
+    "outcomeText": "Investigate, make, draw and identify the nets that can be used to create the prisms; cubes, cuboids, pyramids, cylinders and cones.",
+    "indicators": [
+      {
+        "code": "MGS621.a",
+        "text": "Distinguishes between (flat) nets, which are 'two-dimensional' and objects created from nets, which are 'three-dimensional'."
+      },
+      {
+        "code": "MGS621.b",
+        "text": "Deconstructs everyday packages that are prisms (including cubes) to create nets."
+      },
+      {
+        "code": "MGS621.c",
+        "text": "Identifies the nets of different prisms."
+      },
+      {
+        "code": "MGS621.d",
+        "text": "Makes models of prisms and describes key features."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "solid-net"
+    ],
+    "localization": [
+      "Everyday island grocery cartons, cylindrical tins & gift-box nets"
+    ],
+    "tierSummary": {
+      "support": "Matching clear 2D nets to cubes, cuboids, pyramids, cylinders, and cones.",
+      "core": "Distinguishing valid vs invalid cube nets and counting faces, edges, and vertices.",
+      "challenge": "Identifying opposite faces when a net is folded and sketching nets from 3D specs."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "MGS622",
+    "grade": 6,
+    "strandId": "MG",
+    "strandName": "Measurement and Geometry",
+    "subStrand": "Shapes (S)",
+    "shortTitle": "Line & Rotational Symmetry of Polygons",
+    "outcomeText": "Identify and describe the line and rotational symmetry of polygons.",
+    "indicators": [
+      {
+        "code": "MGS622.a",
+        "text": "Determines lines (axes) of symmetry and the order of rotational symmetry of polygons, including the special quadrilaterals."
+      },
+      {
+        "code": "MGS622.b",
+        "text": "Identifies line and rotational symmetry using digital technologies."
+      },
+      {
+        "code": "MGS622.c",
+        "text": "Uses appropriate vocabulary related to line and rotational symmetry."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "shape-geometry"
+    ],
+    "localization": [
+      "Traditional Maldivian lacquerware & coral-stone mosque geometric motifs"
+    ],
+    "tierSummary": {
+      "support": "Counting lines of symmetry in squares, rectangles, and equilateral triangles.",
+      "core": "Determining both line symmetry and order of rotational symmetry for special quadrilaterals.",
+      "challenge": "Classifying polygons by combined line-symmetry and rotational-order constraints."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "MGP623",
+    "grade": 6,
+    "strandId": "MG",
+    "strandName": "Measurement and Geometry",
+    "subStrand": "Positions & directions (P)",
+    "shortTitle": "Measuring & Constructing Angles & Shapes",
+    "outcomeText": "Measure and construct angles and shapes of specified degrees using a protractor and ruler, and classify them as acute, right, obtuse, reflex or straight angles.",
+    "indicators": [
+      {
+        "code": "MGP623.a",
+        "text": "Measures angles using a protractor and names them."
+      },
+      {
+        "code": "MGP623.b",
+        "text": "Draws acute, right, obtuse, reflex or straight angles using protractors."
+      },
+      {
+        "code": "MGP623.c",
+        "text": "Constructs angles of specified degrees (e.g., 30°, 45°, 60°, 90°, 120°, 180°) using a protractor and ruler."
+      },
+      {
+        "code": "MGP623.d",
+        "text": "Draws different shapes for given measurements using a ruler and a protractor (e.g. a scalene triangle with a 35° angle and a 10 cm side, or special quadrilaterals)."
+      },
+      {
+        "code": "MGP623.e",
+        "text": "Uses appropriate mathematical notation for angles (e.g., ∠ABC, ∠a)."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "protractor-angle"
+    ],
+    "localization": [
+      "Classroom geometry sets, dhoni sail angles & navigation bearings"
+    ],
+    "tierSummary": {
+      "support": "Reading acute, right, and obtuse angles on a protractor and naming with ∠ABC notation.",
+      "core": "Measuring and classifying angles up to 360° (including reflex) and drawing benchmark angles.",
+      "challenge": "Constructing triangles and quadrilaterals to exact side-and-angle specifications."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "MGP624",
+    "grade": 6,
+    "strandId": "MG",
+    "strandName": "Measurement and Geometry",
+    "subStrand": "Positions & directions (P)",
+    "shortTitle": "Angle Properties of Triangles (180°)",
+    "outcomeText": "Use angle properties of triangles to find unknown angles and explain the process.",
+    "indicators": [
+      {
+        "code": "MGP624.a",
+        "text": "Investigates and discovers that the angle sum of any triangle is 180°."
+      },
+      {
+        "code": "MGP624.b",
+        "text": "Forms equations and finds unknown angles using triangle properties (e.g. 60° + 25° + x = 180°)."
+      },
+      {
+        "code": "MGP624.c",
+        "text": "Solves problems related to angle properties of triangles and explains the process."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "shape-geometry"
+    ],
+    "localization": [
+      "Triangular roof trusses & dhoni sail angle geometry"
+    ],
+    "tierSummary": {
+      "support": "Finding one missing angle in a triangle when two angles are given.",
+      "core": "Forming equations (a + b + x = 180°) for right-angled and isosceles triangles.",
+      "challenge": "Multi-step unknown angles combining isosceles triangles and straight-line angles."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "MGP625",
+    "grade": 6,
+    "strandId": "MG",
+    "strandName": "Measurement and Geometry",
+    "subStrand": "Positions & directions (P)",
+    "shortTitle": "Angle Properties of Quadrilaterals (360°)",
+    "outcomeText": "Use angle properties of quadrilaterals to find unknown angles and explain the process.",
+    "indicators": [
+      {
+        "code": "MGP625.a",
+        "text": "Investigates and discovers that the angle sum of any quadrilateral is 360°."
+      },
+      {
+        "code": "MGP625.b",
+        "text": "Forms equations and finds unknown angles using properties of quadrilaterals."
+      },
+      {
+        "code": "MGP625.c",
+        "text": "Solves problems related to angle properties of quadrilaterals and explains the process."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "shape-geometry"
+    ],
+    "localization": [
+      "Island courtyard tile designs & quadrilateral parcel angles"
+    ],
+    "tierSummary": {
+      "support": "Finding the fourth angle of a quadrilateral using the 360° angle sum.",
+      "core": "Using opposite/adjacent angle properties of parallelograms, rhombuses, and kites.",
+      "challenge": "Forming algebraic equations for unknown angles in trapeziums and composite quadrilaterals."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "MGM626",
+    "grade": 6,
+    "strandId": "MG",
+    "strandName": "Measurement and Geometry",
+    "subStrand": "Measurement (M)",
+    "shortTitle": "Volume of Triangular & Rectangular Prisms",
+    "outcomeText": "Solve problems involving volumes and capacities of triangular and rectangular prisms and explain the process.",
+    "indicators": [
+      {
+        "code": "MGM626.a",
+        "text": "Builds triangular prisms (3D figures) with unit cubes and finds the volume in cubic units."
+      },
+      {
+        "code": "MGM626.b",
+        "text": "Finds volume of prisms when base area and height is given."
+      },
+      {
+        "code": "MGM626.c",
+        "text": "Finds base area and uses it to find volume when measurements are given."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "prism-3d",
+      "isometric-cubes"
+    ],
+    "localization": [
+      "Aquarium tanks, ice-box coolers & triangular tent/roof prism volumes"
+    ],
+    "tierSummary": {
+      "support": "Calculating prism volume from given Base Area × length/height.",
+      "core": "Computing triangular base area (1/2 × b × h) and rectangular base area to find prism volume.",
+      "challenge": "Finding a missing prism dimension from volume and converting cm³ to litres/ml capacity."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "MGM627",
+    "grade": 6,
+    "strandId": "MG",
+    "strandName": "Measurement and Geometry",
+    "subStrand": "Measurement (M)",
+    "shortTitle": "Volume of Irregular Solids (Displacement)",
+    "outcomeText": "Solve problems related to the volumes of irregular solids using a displacement strategy and explain the process.",
+    "indicators": [
+      {
+        "code": "MGM627.a",
+        "text": "Explains why and where we use displacement strategy."
+      },
+      {
+        "code": "MGM627.b",
+        "text": "Explains and calculates volume of irregular objects using displacement method."
+      },
+      {
+        "code": "MGM627.c",
+        "text": "Uses vocabulary related to displacement strategy of finding volume."
+      },
+      {
+        "code": "MGM627.d",
+        "text": "Creates stories related to volume."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "displacement-cylinder"
+    ],
+    "localization": [
+      "Measuring volume of coral stones, cowrie shells & beach pebbles in science lab cylinders"
+    ],
+    "tierSummary": {
+      "support": "Reading Before and After water levels on graduated cylinders to find V = After − Before.",
+      "core": "Calculating irregular solid volume in ml and cm³ including multi-object displacement.",
+      "challenge": "Finding the volume of one identical marble/shell from total displacement and predicting overflow."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "MGM628",
+    "grade": 6,
+    "strandId": "MG",
+    "strandName": "Measurement and Geometry",
+    "subStrand": "Measurement (M)",
+    "shortTitle": "Estimating Length, Mass, Capacity, Area, Perimeter & Time",
+    "outcomeText": "Estimate lengths, masses, capacity, area, perimeter and time using appropriate units and explain the estimation process.",
+    "indicators": [
+      {
+        "code": "MGM628.a",
+        "text": "Estimates lengths, masses, capacity, area and perimeter of a given object, figure or place."
+      },
+      {
+        "code": "MGM628.b",
+        "text": "Explains the estimation process."
+      },
+      {
+        "code": "MGM628.c",
+        "text": "Uses related terms of estimation."
+      },
+      {
+        "code": "MGM628.d",
+        "text": "Plays games involving estimation."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "composite-grid"
+    ],
+    "localization": [
+      "Estimating island jetty lengths, school hall area, water-bottle capacity & ferry duration"
+    ],
+    "tierSummary": {
+      "support": "Choosing reasonable metric units and benchmark estimates for everyday classroom objects.",
+      "core": "Estimating area on grids, perimeter, mass, capacity, and time using referent benchmarks.",
+      "challenge": "Critiquing unreasonable estimates and bounding irregular shapes between lower/upper estimates."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "MGM629",
+    "grade": 6,
+    "strandId": "MG",
+    "strandName": "Measurement and Geometry",
+    "subStrand": "Measurement (M)",
+    "shortTitle": "Time Conversions, Timetables & Schedules",
+    "outcomeText": "Solve problems involving converting between units of time, organize personal time, interpret timetables, manage scheduled activities and explain the process.",
+    "indicators": [
+      {
+        "code": "MGM629.a",
+        "text": "Solves problems related to time conversion."
+      },
+      {
+        "code": "MGM629.b",
+        "text": "Identifies the amount of time needed for different activities."
+      },
+      {
+        "code": "MGM629.c",
+        "text": "Interprets timetables, prepares a personal timetable and follows it."
+      },
+      {
+        "code": "MGM629.d",
+        "text": "Develops time consciousness, follows a sequence of activities, completes day-to-day activities on time, estimates time and uses related vocabulary."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "timeline"
+    ],
+    "localization": [
+      "RTL ferry & speedboat schedules, school timetables & Maldives prayer-time planning"
+    ],
+    "tierSummary": {
+      "support": "Converting hours/minutes/seconds and reading direct departures from a ferry timetable.",
+      "core": "Calculating multi-leg journey durations and elapsed times across 24-hour timetables.",
+      "challenge": "Planning conflict-free personal study schedules with buffer times and fractional-hour conversions."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "CDC630",
+    "grade": 6,
+    "strandId": "CD",
+    "strandName": "Chance and Handling Data",
+    "subStrand": "Chance (C)",
+    "shortTitle": "Chance Experiments & Independent Events",
+    "outcomeText": "Conduct simple chance experiments, identify and describe possible outcomes.",
+    "indicators": [
+      {
+        "code": "CDC630.a",
+        "text": "Identifies and discusses the variation in results of repeated trials of simple chance experiments (e.g. flipping a coin)."
+      },
+      {
+        "code": "CDC630.b",
+        "text": "Identifies independent events where the chance of one occurring will not be affected by the occurrence of the other (e.g. spinning a spinner twice)."
+      },
+      {
+        "code": "CDC630.c",
+        "text": "Plays games involving chance experiments."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "likelihood-scale"
+    ],
+    "localization": [
+      "Classroom coin flips, coloured spinners & dice-trial tally tables"
+    ],
+    "tierSummary": {
+      "support": "Listing all possible outcomes of a single coin, die, or spinner trial.",
+      "core": "Comparing experimental trial variation with theoretical chance and spotting independent events.",
+      "challenge": "Listing sample spaces for two independent trials and explaining why prior spins do not change odds."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "CDH631",
+    "grade": 6,
+    "strandId": "CD",
+    "strandName": "Chance and Handling Data",
+    "subStrand": "Handling data (H)",
+    "shortTitle": "Representing & Interpreting Pie Charts",
+    "outcomeText": "Represent, read, and interpret data using simple pie charts and understand the appropriate use of these charts in visual data presentation.",
+    "indicators": [
+      {
+        "code": "CDH631.a",
+        "text": "Calculates the fraction and/or percentage represented by each sector of a pie chart given the underlying raw data."
+      },
+      {
+        "code": "CDH631.b",
+        "text": "Converts raw data frequencies into the central angle (degrees) needed to accurately construct the sectors of a pie chart."
+      },
+      {
+        "code": "CDH631.c",
+        "text": "Constructs a simple, labeled pie chart using a compass and protractor (or appropriate software) when provided with a small data set."
+      },
+      {
+        "code": "CDH631.d",
+        "text": "Extracts information from a given pie chart, such as identifying the largest or smallest category and comparing the relative sizes of different sectors."
+      },
+      {
+        "code": "CDH631.e",
+        "text": "Explains when a pie chart is the most appropriate visual representation for a data set (comparing parts to a whole) versus bar graphs or line graphs."
+      },
+      {
+        "code": "CDH631.f",
+        "text": "Applies the knowledge of angles, fractions and percentages to the interpretation of pie charts and draws conclusions."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "pie-chart"
+    ],
+    "localization": [
+      "School transport modes, island recycling breakdown & favourite Maldivian sports"
+    ],
+    "tierSummary": {
+      "support": "Reading largest/smallest sectors and simple fractions (1/2, 1/4) from a labelled pie chart.",
+      "core": "Converting raw frequencies into percentages and sector angles (out of 360°) and finding category counts.",
+      "challenge": "Deducing total survey size from one sector's angle/count and justifying pie vs bar/line chart choice."
+    },
+    "status": "ready"
+  },
+  {
+    "code": "CDH632",
+    "grade": 6,
+    "strandId": "CD",
+    "strandName": "Chance and Handling Data",
+    "subStrand": "Handling data (H)",
+    "shortTitle": "Community Surveys & Multi-Graph Data Analysis",
+    "outcomeText": "Conduct simple surveys on school or community issues (e.g., environmental issues), display the data using appropriate graphs; bar charts, line graphs and Venn diagrams, and solve problems based on the data.",
+    "indicators": [
+      {
+        "code": "CDH632.a",
+        "text": "Collects data by conducting a simple survey about environmental issues in the school or community and displays data using appropriate scales and graphs."
+      },
+      {
+        "code": "CDH632.b",
+        "text": "Interprets information presented in different types of graphs and charts."
+      },
+      {
+        "code": "CDH632.c",
+        "text": "Discusses and justifies the choice of data display used."
+      },
+      {
+        "code": "CDH632.d",
+        "text": "Interprets tables and graphs from a variety of sources (e.g. newspapers, television, internet)."
+      },
+      {
+        "code": "CDH632.e",
+        "text": "Applies the knowledge of angles, fractions and percentages to the interpretation of pie charts and draws conclusions."
+      }
+    ],
+    "isProcessSkill": false,
+    "visuals": [
+      "pie-chart",
+      "bar-chart",
+      "line-graph",
+      "venn-diagram"
+    ],
+    "localization": [
+      "Island plastic-reduction surveys, beach clean-up tallies & Maldives rainfall/temperature trends"
+    ],
+    "tierSummary": {
+      "support": "Reading totals and differences from community survey bar charts, line graphs, and pie charts.",
+      "core": "Selecting the best chart type for a dataset and solving multi-step comparison problems.",
+      "challenge": "Synthesizing data across tables, Venn diagrams, and pie charts to recommend community actions."
+    },
+    "status": "ready"
   }
 ]

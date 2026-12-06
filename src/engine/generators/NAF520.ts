@@ -17,6 +17,7 @@ import type {
   SyllabusOutcome,
   WorksheetConfig,
 } from '../types';
+import { fractionModelStyleFor } from '../visualVariety';
 
 /**
  * NAF520 (Grade 5 — Fractions and decimals (F), NIE p. 50):
@@ -247,6 +248,14 @@ function buildSupportMixedByWhole(qNum: number, rng: Rng): BuiltQuestion {
       id: `naf520-q${qNum}`,
       number: qNum,
       prompt: `Multiply the mixed number by the whole number and write your answer in simplest form: ${p.w} ${p.num}/${p.den} × ${p.mult}`,
+      visual: {
+        type: 'fraction-model',
+        style: 'pizza',
+        denominator: p.den,
+        shaded: impNum,
+        label: `${p.w} ${p.num}/${p.den}`,
+        alt: `Pizza fraction model showing ${p.w} ${p.num}/${p.den} (${impNum}/${p.den}) before multiplying by ${p.mult}.`,
+      },
       answerLines: 2,
       answer: res.mixedText,
       workingSteps: [
@@ -276,6 +285,14 @@ function buildSupportWordRecipe(qNum: number, rng: Rng): BuiltQuestion {
       id: `naf520-q${qNum}`,
       number: qNum,
       prompt: `${student} needs ${c.num}/${c.den} ${c.unit} of ${c.item} for each batch. How much is needed for ${c.batches} batches? Give your answer in simplest form.`,
+      visual: {
+        type: 'fraction-model',
+        style: fractionModelStyleFor(c.den, qNum),
+        denominator: c.den,
+        shaded: c.num,
+        label: `${c.num}/${c.den} per batch`,
+        alt: `Fraction model showing ${c.num}/${c.den} for one batch.`,
+      },
       answerLines: 2,
       answer: `${res.mixedText} ${c.unit}`,
       workingSteps: [

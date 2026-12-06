@@ -106,6 +106,7 @@ export function LineGraphSVG({ visual, mode = 'question' }: LineGraphSVGProps) {
   return (
     <svg
       viewBox={`0 0 ${viewW} ${viewH}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className="block"
       style={{ maxWidth: `${Math.min(viewW, 380)}px` }}

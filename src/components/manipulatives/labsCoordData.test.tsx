@@ -6,7 +6,7 @@ import { CarrollDiagramLab } from './CarrollDiagramLab';
 
 describe('CartesianLab', () => {
   it('plots auto-labeled points A, B, C on click and removes when clicked again', () => {
-    render(<CartesianLab theme={SLIDE_THEMES.light} />);
+    render(<CartesianLab theme={SLIDE_THEMES['maldives-editorial']} />);
 
     fireEvent.click(screen.getByTestId('grid-pt-2-3'));
     fireEvent.click(screen.getByTestId('grid-pt-5-3'));
@@ -24,7 +24,7 @@ describe('CartesianLab', () => {
   });
 
   it('draws a closed polygon when Connect Shape is toggled on with >= 3 points', () => {
-    render(<CartesianLab theme={SLIDE_THEMES.warm} />);
+    render(<CartesianLab theme={SLIDE_THEMES['warm-studio']} />);
 
     fireEvent.click(screen.getByTestId('grid-pt-1-1'));
     fireEvent.click(screen.getByTestId('grid-pt-4-1'));
@@ -40,7 +40,7 @@ describe('CartesianLab', () => {
   });
 
   it('toggles (x, y) coordinate visibility on the plane and in the list', () => {
-    render(<CartesianLab theme={SLIDE_THEMES['dark-board']} />);
+    render(<CartesianLab theme={SLIDE_THEMES['chalkboard-botanical']} />);
 
     fireEvent.click(screen.getByTestId('grid-pt-3-4'));
     expect(screen.getByText('A (3, 4)')).toBeInTheDocument();
@@ -56,7 +56,7 @@ describe('CartesianLab', () => {
   });
 
   it('toggles between 0..8 and 0..10 grids', () => {
-    render(<CartesianLab theme={SLIDE_THEMES.light} />);
+    render(<CartesianLab theme={SLIDE_THEMES['maldives-editorial']} />);
 
     expect(screen.getByTestId('grid-pt-8-8')).toBeInTheDocument();
     expect(screen.queryByTestId('grid-pt-10-10')).not.toBeInTheDocument();
@@ -74,7 +74,7 @@ describe('CartesianLab', () => {
   });
 
   it('supports Rectangle, Right Triangle, and Find 4th Vertex presets plus Undo and Clear', () => {
-    render(<CartesianLab theme={SLIDE_THEMES.light} />);
+    render(<CartesianLab theme={SLIDE_THEMES['maldives-editorial']} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Rectangle' }));
     expect(screen.getByTestId('cartesian-polygon')).toBeInTheDocument();
@@ -102,11 +102,99 @@ describe('CartesianLab', () => {
     expect(screen.queryByTestId('cartesian-polygon')).not.toBeInTheDocument();
     expect(screen.getByText(/Click any grid intersection/i)).toBeInTheDocument();
   });
+
+  it('auto-selects 4 Quadrants (G6) for NAA606, reacts to outcomeCode changes, and allows manual toggling', () => {
+    const { rerender } = render(
+      <CartesianLab theme={SLIDE_THEMES['midnight-keynote']} outcomeCode="NAA606" />,
+    );
+
+    expect(screen.getByTestId('cartesian-lab')).toHaveAttribute('data-plane-mode', '4q');
+    expect(screen.getByRole('button', { name: '4 Quadrants (G6)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByTestId('grid-pt--5--5')).toBeInTheDocument();
+    expect(screen.getByTestId('grid-pt-5-5')).toBeInTheDocument();
+    expect(screen.getByTestId('cartesian-quadrant-labels')).toHaveTextContent('Quadrant I');
+    expect(screen.getByTestId('cartesian-quadrant-labels')).toHaveTextContent('Quadrant III');
+
+    // Manual toggle back to First Quadrant (G5)
+    fireEvent.click(screen.getByRole('button', { name: 'First Quadrant (G5)' }));
+    expect(screen.getByTestId('cartesian-lab')).toHaveAttribute('data-plane-mode', 'q1');
+    expect(screen.queryByTestId('grid-pt--5--5')).not.toBeInTheDocument();
+
+    // Changing outcomeCode prop from MGP532 to NAA606 switches cleanly back to 4Q
+    rerender(<CartesianLab theme={SLIDE_THEMES['midnight-keynote']} outcomeCode="MGP532" />);
+    expect(screen.getByTestId('cartesian-lab')).toHaveAttribute('data-plane-mode', 'q1');
+
+    rerender(<CartesianLab theme={SLIDE_THEMES['midnight-keynote']} outcomeCode="NAA606" />);
+    expect(screen.getByTestId('cartesian-lab')).toHaveAttribute('data-plane-mode', '4q');
+  });
+
+  it('plots across all 4 quadrants, connects polygons, hides coordinates, and loads Grade 6 presets', () => {
+    render(<CartesianLab theme={SLIDE_THEMES['maldives-editorial']} outcomeCode="NAA606" />);
+
+    fireEvent.click(screen.getByTestId('grid-pt--3-2'));
+    fireEvent.click(screen.getByTestId('grid-pt-3-2'));
+    fireEvent.click(screen.getByTestId('grid-pt-0--4'));
+
+    expect(screen.getByText('A (-3, 2)')).toBeInTheDocument();
+    expect(screen.getByText('B (3, 2)')).toBeInTheDocument();
+    expect(screen.getByText('C (0, -4)')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Shape' }));
+    expect(screen.getByTestId('cartesian-polygon')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Coordinates' }));
+    expect(screen.queryByText('A (-3, 2)')).not.toBeInTheDocument();
+    expect(screen.getAllByText(/\(\?, \?\)/)).toHaveLength(3);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show Coordinates' }));
+    expect(screen.getByText('A (-3, 2)')).toBeInTheDocument();
+
+    // Grade 6 presets
+    fireEvent.click(screen.getByRole('button', { name: '4-Quadrant Rectangle' }));
+    expect(screen.getByTestId('cartesian-polygon')).toBeInTheDocument();
+    expect(screen.getByText('A (-3, 2)')).toBeInTheDocument();
+    expect(screen.getByText('C (3, -2)')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reflection Across y-Axis' }));
+    expect(screen.getByText('A (-3, 1)')).toBeInTheDocument();
+    expect(screen.getByText('D (3, 1)')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '4-Quadrant Diamond' }));
+    expect(screen.getByText('A (0, 4)')).toBeInTheDocument();
+    expect(screen.getByText('C (0, -4)')).toBeInTheDocument();
+  });
+
+  it('keeps x and y axis labels strictly inside the 460x460 SVG viewBox in both Q1 and 4Q modes', () => {
+    render(<CartesianLab theme={SLIDE_THEMES['maldives-editorial']} outcomeCode="NAA606" />);
+
+    const assertAxisLabelsInViewBox = () => {
+      const yLabel = screen.getByText('y');
+      const xLabel = screen.getByText('x');
+      const yPos = Number(yLabel.getAttribute('y'));
+      const yFont = Number(yLabel.getAttribute('font-size'));
+      const xPos = Number(xLabel.getAttribute('x'));
+      const xFont = Number(xLabel.getAttribute('font-size'));
+
+      expect(yPos).toBeGreaterThanOrEqual(yFont);
+      expect(yPos).toBeLessThan(460);
+      expect(xPos + xFont).toBeLessThanOrEqual(460);
+    };
+
+    // 4-Quadrant mode
+    assertAxisLabelsInViewBox();
+
+    // First Quadrant mode
+    fireEvent.click(screen.getByRole('button', { name: 'First Quadrant (G5)' }));
+    assertAxisLabelsInViewBox();
+  });
 });
 
 describe('CarrollDiagramLab', () => {
   it('switches across all 4 classroom presets with expected labels and items', () => {
-    render(<CarrollDiagramLab theme={SLIDE_THEMES.light} />);
+    render(<CarrollDiagramLab theme={SLIDE_THEMES['maldives-editorial']} />);
 
     // Preset 1 (default): Even / Not Even x Multiple of 5 / Not Multiple of 5
     expect(screen.getByText('Even')).toBeInTheDocument();
@@ -138,7 +226,7 @@ describe('CarrollDiagramLab', () => {
   });
 
   it('selects a chip, places it in a quadrant, returns it on click, checks answers, reveals solution, and resets', () => {
-    render(<CarrollDiagramLab theme={SLIDE_THEMES['dark-board']} />);
+    render(<CarrollDiagramLab theme={SLIDE_THEMES['chalkboard-botanical']} />);
 
     // Select chip "10" (Even & Multiple of 5 -> row0-col0) and place it correctly
     fireEvent.click(screen.getByTestId('carroll-chip-n-10'));

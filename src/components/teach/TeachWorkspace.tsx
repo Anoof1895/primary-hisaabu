@@ -1,11 +1,14 @@
 import { BookOpen, ChevronDown, ChevronUp } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { hasGenerator } from '../../engine/generators/registry';
 import {
   applyLessonDeckEdits,
   EMPTY_LESSON_DECK_EDITS,
   generateLessonDeck,
+  loadSlideThemeId,
   normalizeQuestionKey,
   rerollGuidedPracticeQuestion,
+  saveSlideThemeId,
   SLIDE_THEMES,
   type GuidedPracticeLessonSlide,
   type LessonDeckEdits,
@@ -14,12 +17,19 @@ import {
 } from '../../engine/lessonDeck';
 import type { ManipulativeId } from '../../engine/manipulativeRegistry';
 import { exportLessonPptx } from '../../engine/pptxExport';
+import {
+  getVisibleSlideIndices,
+  loadTeachOptions,
+  saveTeachOptions,
+  type TeachOptions,
+} from '../../engine/teachOptions';
 import type {
   DifficultyTier,
   Grade,
   StrandId,
   SyllabusOutcome,
 } from '../../engine/types';
+import { ComingSoonPreview } from '../ComingSoonPreview';
 import { StudioSidebar } from '../StudioSidebar';
 import { BoardToolsPicker } from './BoardToolsPicker';
 import { FullscreenPresenter } from './FullscreenPresenter';
@@ -43,6 +53,8 @@ export interface TeachWorkspaceProps {
   onRegenerateSeed: () => void;
   schoolName: string;
   initialLabId?: ManipulativeId | null;
+  sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
 }
 
 const INITIAL_INTERACTIVE_STATE: SlideInteractiveState = {
@@ -72,8 +84,13 @@ export function TeachWorkspace({
   onRegenerateSeed,
   schoolName,
   initialLabId = null,
+  sidebarCollapsed = false,
+  onToggleSidebar,
 }: TeachWorkspaceProps) {
-  const [themeId, setThemeId] = useState<SlideThemeId>('light');
+  const [themeId, setThemeId] = useState<SlideThemeId>(() => loadSlideThemeId());
+  const [teachOptions, setTeachOptions] = useState<TeachOptions>(() =>
+    loadTeachOptions(),
+  );
   const [activeSlideIndex, setActiveSlideIndex] = useState<number>(0);
   const [edits, setEdits] = useState<LessonDeckEdits>(EMPTY_LESSON_DECK_EDITS);
   const [guidedOverride, setGuidedOverride] =
@@ -92,6 +109,28 @@ export function TeachWorkspace({
   const prevOutcomeCodeRef = useRef<string>(selectedOutcome.code);
 
   const theme = SLIDE_THEMES[themeId];
+  const visibleSlideIndices = useMemo(
+    () => getVisibleSlideIndices(teachOptions),
+    [teachOptions],
+  );
+
+  useEffect(() => {
+    saveSlideThemeId(themeId);
+  }, [themeId]);
+
+  useEffect(() => {
+    saveTeachOptions(teachOptions);
+  }, [teachOptions]);
+
+  // If the currently active slide becomes hidden via Teach Options, snap to nearest visible slide
+  useEffect(() => {
+    if (!visibleSlideIndices.includes(activeSlideIndex)) {
+      const prevVisible = [...visibleSlideIndices]
+        .reverse()
+        .find((idx) => idx < activeSlideIndex);
+      setActiveSlideIndex(prevVisible ?? visibleSlideIndices[0] ?? 0);
+    }
+  }, [activeSlideIndex, visibleSlideIndices]);
 
   // Reset per-deck state whenever outcome or seed changes
   useEffect(() => {
@@ -129,6 +168,11 @@ export function TeachWorkspace({
   );
 
   const currentSlide = effectiveDeck.slides[activeSlideIndex];
+  const visiblePos = Math.max(0, visibleSlideIndices.indexOf(activeSlideIndex));
+  const nextVisibleSlideIndex =
+    visiblePos < visibleSlideIndices.length - 1
+      ? visibleSlideIndices[visiblePos + 1]
+      : null;
 
   const hasEdits =
     Object.keys(edits.titles).length > 0 ||
@@ -271,8 +315,13 @@ export function TeachWorkspace({
 
   const handleRevealNextOnCurrentSlide = useCallback(() => {
     const slide = effectiveDeck.slides[activeSlideIndex];
+    const goNext = () => {
+      if (nextVisibleSlideIndex !== null) {
+        setActiveSlideIndex(nextVisibleSlideIndex);
+      }
+    };
     if (slide.kind === 'title') {
-      setActiveSlideIndex(1);
+      goNext();
       return;
     }
     if (slide.kind === 'warmup') {
@@ -281,7 +330,7 @@ export function TeachWorkspace({
       } else if (!interactive.warmupRevealed[1]) {
         handleToggleWarmup(1);
       } else {
-        setActiveSlideIndex(2);
+        goNext();
       }
       return;
     }
@@ -289,7 +338,7 @@ export function TeachWorkspace({
       if (interactive.workedStepsRevealed <= slide.steps.length) {
         handleAdvanceWorkedStep();
       } else {
-        setActiveSlideIndex(3);
+        goNext();
       }
       return;
     }
@@ -297,7 +346,7 @@ export function TeachWorkspace({
       if (!interactive.guidedRevealed) {
         handleToggleGuided();
       } else {
-        setActiveSlideIndex(4);
+        goNext();
       }
       return;
     }
@@ -309,7 +358,7 @@ export function TeachWorkspace({
       } else if (!interactive.whiteboardRevealed.challenge) {
         handleToggleWhiteboardTier('challenge');
       } else {
-        setActiveSlideIndex(5);
+        goNext();
       }
       return;
     }
@@ -325,6 +374,7 @@ export function TeachWorkspace({
     handleToggleWarmup,
     handleToggleWhiteboardTier,
     interactive,
+    nextVisibleSlideIndex,
   ]);
 
   const revealActionLabel = useMemo(() => {
@@ -390,12 +440,18 @@ export function TeachWorkspace({
 
       if (event.key === 'ArrowRight') {
         event.preventDefault();
-        setActiveSlideIndex((prev) =>
-          Math.min(effectiveDeck.slides.length - 1, prev + 1),
-        );
+        setActiveSlideIndex((prev) => {
+          const pos = visibleSlideIndices.indexOf(prev);
+          if (pos === -1 || pos >= visibleSlideIndices.length - 1) return prev;
+          return visibleSlideIndices[pos + 1];
+        });
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
-        setActiveSlideIndex((prev) => Math.max(0, prev - 1));
+        setActiveSlideIndex((prev) => {
+          const pos = visibleSlideIndices.indexOf(prev);
+          if (pos <= 0) return prev;
+          return visibleSlideIndices[pos - 1];
+        });
       } else if (event.key === ' ') {
         event.preventDefault();
         handleRevealNextOnCurrentSlide();
@@ -406,9 +462,9 @@ export function TeachWorkspace({
   }, [
     activeManipulativeId,
     boardToolsOpen,
-    effectiveDeck.slides.length,
     handleRevealNextOnCurrentSlide,
     isPresenting,
+    visibleSlideIndices,
   ]);
 
   const handleExportPptx = async () => {
@@ -416,7 +472,10 @@ export function TeachWorkspace({
     setIsExporting(true);
     setExportStatus(null);
     try {
-      const filename = await exportLessonPptx(effectiveDeck, { themeId });
+      const filename = await exportLessonPptx(effectiveDeck, {
+        themeId,
+        teachOptions,
+      });
       setExportStatus(`Exported ${filename}`);
     } catch (err) {
       const msg =
@@ -427,23 +486,38 @@ export function TeachWorkspace({
     }
   };
 
+  const isLabOpen = activeManipulativeId !== null;
+  const isOutcomeReady = hasGenerator(selectedOutcome.code);
+
+  const handleJumpToReady = () => {
+    onGradeChange(4);
+    onStrandChange('ALL');
+    onSearchChange('');
+    onSelectOutcome('NAN404');
+  };
+
   return (
     <div className="flex min-h-0 flex-1 w-full overflow-hidden">
       {/* Desktop Left Sidebar */}
-      <div className="no-print hidden h-full w-[296px] shrink-0 lg:block">
-        <StudioSidebar
-          grade={grade}
-          onGradeChange={onGradeChange}
-          strandId={strandId}
-          onStrandChange={onStrandChange}
-          searchQuery={searchQuery}
-          onSearchChange={onSearchChange}
-          outcomes={outcomes}
-          selectedOutcomeCode={selectedOutcome.code}
-          onSelectOutcome={onSelectOutcome}
-          hideDesktopMasthead
-        />
-      </div>
+      {!sidebarCollapsed && (
+        <div
+          data-testid="desktop-sidebar-panel"
+          className="no-print hidden h-full w-[296px] shrink-0 lg:block"
+        >
+          <StudioSidebar
+            grade={grade}
+            onGradeChange={onGradeChange}
+            strandId={strandId}
+            onStrandChange={onStrandChange}
+            searchQuery={searchQuery}
+            onSearchChange={onSearchChange}
+            outcomes={outcomes}
+            selectedOutcomeCode={selectedOutcome.code}
+            onSelectOutcome={onSelectOutcome}
+            hideDesktopMasthead
+          />
+        </div>
+      )}
 
       {/* Mobile Sidebar Drawer */}
       {mobileSidebarOpen && (
@@ -489,11 +563,24 @@ export function TeachWorkspace({
           isExporting={isExporting}
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
           onOpenBoardTools={() => setBoardToolsOpen(true)}
-          hasActiveManipulative={activeManipulativeId !== null}
+          hasActiveManipulative={isLabOpen}
+          sidebarCollapsed={sidebarCollapsed}
+          onToggleSidebar={onToggleSidebar}
+          teachOptions={teachOptions}
+          onTeachOptionsChange={setTeachOptions}
+          canPresent={isOutcomeReady}
         />
 
-        {/* Centered Responsive 16:9 Slide Stage */}
-        <main className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-2.5 py-2.5 sm:px-4 sm:py-4 lg:px-8 lg:py-5">
+        {/* Centered Responsive 16:9 Slide Stage (or Full-Stage Manipulative Lab / Coming Soon Card) */}
+        <main
+          className={`relative flex min-h-0 flex-1 flex-col ${
+            !isOutcomeReady && !isLabOpen
+              ? 'overflow-y-auto px-3 py-6 sm:px-6 lg:py-8'
+              : isLabOpen
+                ? 'items-center justify-center px-2 py-2 sm:px-3 sm:py-2.5 lg:px-4 lg:py-2.5'
+                : 'items-center justify-center px-2.5 py-2.5 sm:px-4 sm:py-4 lg:px-8 lg:py-5'
+          }`}
+        >
           {exportStatus && (
             <div
               role="status"
@@ -504,77 +591,96 @@ export function TeachWorkspace({
             </div>
           )}
 
-          <div className="min-h-0 w-full flex-1">
-            {activeManipulativeId !== null ? (
-              <ManipulativeHost
-                manipulativeId={activeManipulativeId}
-                theme={theme}
-                outcomeCode={selectedOutcome.code}
-                onSelectManipulative={setActiveManipulativeId}
-                onBackToSlide={() => setActiveManipulativeId(null)}
-              />
-            ) : (
-              <SlideCanvas
-                deck={effectiveDeck}
-                slide={currentSlide}
-                theme={theme}
-                editable
-                interactive={interactive}
-                onEditTitle={handleEditTitle}
-                onEditPrompt={handleEditPrompt}
-                onToggleWarmup={handleToggleWarmup}
-                onRevealAllWarmup={handleRevealAllWarmup}
-                onAdvanceWorkedStep={handleAdvanceWorkedStep}
-                onResetWorkedSteps={handleResetWorkedSteps}
-                onToggleGuided={handleToggleGuided}
-                onRerollGuided={handleRerollGuided}
-                onToggleWhiteboardTier={handleToggleWhiteboardTier}
-                onRevealAllWhiteboard={handleRevealAllWhiteboard}
-                onToggleExit={handleToggleExit}
-                onLaunchManipulative={setActiveManipulativeId}
-                onOpenBoardTools={() => setBoardToolsOpen(true)}
-              />
-            )}
-          </div>
+          {!isOutcomeReady && !isLabOpen ? (
+            <ComingSoonPreview
+              outcome={selectedOutcome}
+              onJumpToReady={handleJumpToReady}
+            />
+          ) : (
+            <div className="min-h-0 w-full flex-1">
+              {isLabOpen ? (
+                <ManipulativeHost
+                  manipulativeId={activeManipulativeId}
+                  theme={theme}
+                  outcomeCode={selectedOutcome.code}
+                  onSelectManipulative={setActiveManipulativeId}
+                  onBackToSlide={() => setActiveManipulativeId(null)}
+                  fill
+                />
+              ) : (
+                <SlideCanvas
+                  deck={effectiveDeck}
+                  slide={currentSlide}
+                  theme={theme}
+                  editable
+                  interactive={interactive}
+                  onEditTitle={handleEditTitle}
+                  onEditPrompt={handleEditPrompt}
+                  onToggleWarmup={handleToggleWarmup}
+                  onRevealAllWarmup={handleRevealAllWarmup}
+                  onAdvanceWorkedStep={handleAdvanceWorkedStep}
+                  onResetWorkedSteps={handleResetWorkedSteps}
+                  onToggleGuided={handleToggleGuided}
+                  onRerollGuided={handleRerollGuided}
+                  onToggleWhiteboardTier={handleToggleWhiteboardTier}
+                  onRevealAllWhiteboard={handleRevealAllWhiteboard}
+                  onToggleExit={handleToggleExit}
+                  onLaunchManipulative={setActiveManipulativeId}
+                  onOpenBoardTools={() => setBoardToolsOpen(true)}
+                  slideFont={teachOptions.slideFont}
+                  slidePosition={visiblePos + 1}
+                  slideTotal={visibleSlideIndices.length}
+                />
+              )}
+            </div>
+          )}
         </main>
 
-        {/* Collapsible Teacher Speaker Notes Bar */}
-        <div className="no-print shrink-0 border-t border-border bg-surface px-3 py-1.5 sm:px-4">
-          <div className="mx-auto max-w-[1080px]">
-            <button
-              type="button"
-              onClick={() => setNotesOpen((prev) => !prev)}
-              aria-expanded={notesOpen}
-              className="flex w-full min-w-0 items-center justify-between gap-2 py-0.5 text-[12.5px] font-medium text-ink-muted hover:text-ink sm:text-[13px]"
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <BookOpen className="h-3.5 w-3.5 shrink-0 text-accent" />
-                <span className="truncate">
-                  Teacher Speaker Notes (Slide {currentSlide.slideNumber} · Exported to PowerPoint)
+        {/* Collapsible Teacher Speaker Notes Bar (automatically hidden while Manipulative Lab is open or outcome coming soon) */}
+        {!isLabOpen && isOutcomeReady && (
+          <div
+            data-testid="teacher-speaker-notes-bar"
+            className="no-print shrink-0 border-t border-border bg-surface px-3 py-1.5 sm:px-4"
+          >
+            <div className="mx-auto max-w-[1080px]">
+              <button
+                type="button"
+                onClick={() => setNotesOpen((prev) => !prev)}
+                aria-expanded={notesOpen}
+                className="flex w-full min-w-0 items-center justify-between gap-2 py-0.5 text-[12.5px] font-medium text-ink-muted hover:text-ink sm:text-[13px]"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <BookOpen className="h-3.5 w-3.5 shrink-0 text-accent" />
+                  <span className="truncate">
+                    Teacher Speaker Notes (Slide {visiblePos + 1} · Exported to PowerPoint)
+                  </span>
                 </span>
-              </span>
-              {notesOpen ? (
-                <ChevronDown className="h-4 w-4" />
-              ) : (
-                <ChevronUp className="h-4 w-4" />
+                {notesOpen ? (
+                  <ChevronDown className="h-4 w-4" />
+                ) : (
+                  <ChevronUp className="h-4 w-4" />
+                )}
+              </button>
+
+              {notesOpen && (
+                <pre className="mt-1.5 max-h-[112px] overflow-y-auto rounded-lg border border-border bg-surface-elevated p-3 font-sans text-[13px] leading-relaxed whitespace-pre-wrap text-ink">
+                  {currentSlide.speakerNotes}
+                </pre>
               )}
-            </button>
-
-            {notesOpen && (
-              <pre className="mt-1.5 max-h-[112px] overflow-y-auto rounded-lg border border-border bg-surface-elevated p-3 font-sans text-[13px] leading-relaxed whitespace-pre-wrap text-ink">
-                {currentSlide.speakerNotes}
-              </pre>
-            )}
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* Bottom 6-Slide Filmstrip */}
-        <SlideFilmstrip
-          deck={effectiveDeck}
-          activeSlideIndex={activeSlideIndex}
-          onSelectSlide={setActiveSlideIndex}
-          theme={theme}
-        />
+        {/* Bottom Slide Filmstrip (automatically hidden while Manipulative Lab is open or outcome coming soon) */}
+        {!isLabOpen && isOutcomeReady && (
+          <SlideFilmstrip
+            deck={effectiveDeck}
+            activeSlideIndex={activeSlideIndex}
+            onSelectSlide={setActiveSlideIndex}
+            theme={theme}
+            visibleSlideIndices={visibleSlideIndices}
+          />
+        )}
       </div>
 
       {/* Fullscreen Classroom Projector Presenter */}
@@ -601,6 +707,8 @@ export function TeachWorkspace({
           onSelectManipulative={setActiveManipulativeId}
           onOpenBoardTools={() => setBoardToolsOpen(true)}
           boardToolsOpen={boardToolsOpen}
+          visibleSlideIndices={visibleSlideIndices}
+          slideFont={teachOptions.slideFont}
         />
       )}
 

@@ -1,6 +1,7 @@
 import type {
   CellFlagInfo,
   ClassSummary,
+  GradingBands,
   MarkbookClass,
   MarkbookStudent,
   MarkbookTest,
@@ -8,6 +9,48 @@ import type {
   StudentTier,
   TestStats,
 } from './markbookTypes';
+
+export const DEFAULT_GRADING_BANDS: GradingBands = {
+  supportMaxPct: 50,
+  challengeMinPct: 85,
+  showTierColumn: true,
+};
+
+/**
+ * Sanitizes custom grading bands so supportMaxPct and challengeMinPct are valid
+ * integers with 1 <= supportMaxPct < challengeMinPct <= 100.
+ */
+export function sanitizeGradingBands(raw: unknown): GradingBands {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_GRADING_BANDS };
+  }
+  const obj = raw as Record<string, unknown>;
+  const rawSupport =
+    typeof obj.supportMaxPct === 'number' && Number.isFinite(obj.supportMaxPct)
+      ? Math.round(obj.supportMaxPct)
+      : DEFAULT_GRADING_BANDS.supportMaxPct;
+  const rawChallenge =
+    typeof obj.challengeMinPct === 'number' &&
+    Number.isFinite(obj.challengeMinPct)
+      ? Math.round(obj.challengeMinPct)
+      : DEFAULT_GRADING_BANDS.challengeMinPct;
+
+  const supportMaxPct = Math.min(99, Math.max(1, rawSupport));
+  const challengeMinPct = Math.min(
+    100,
+    Math.max(supportMaxPct + 1, rawChallenge),
+  );
+  const showTierColumn =
+    typeof obj.showTierColumn === 'boolean'
+      ? obj.showTierColumn
+      : DEFAULT_GRADING_BANDS.showTierColumn;
+
+  return {
+    supportMaxPct,
+    challengeMinPct,
+    showTierColumn,
+  };
+}
 
 function roundTo1(value: number): number {
   return Math.round(value * 10) / 10;
@@ -76,20 +119,22 @@ export function getEffectiveCellFlag(
 
 /**
  * Suggested NIE differentiation tier based on attended percentage:
- * Support < 50%, Core 50%–84.9%, Challenge >= 85%.
+ * Default: Support < 50%, Core 50%–84.9%, Challenge >= 85%.
  */
 export function getTierForPercentage(
   percentage: number | null,
+  bands: Pick<GradingBands, 'supportMaxPct' | 'challengeMinPct'> = DEFAULT_GRADING_BANDS,
 ): StudentTier | null {
   if (percentage === null || !Number.isFinite(percentage)) return null;
-  if (percentage < 50) return 'Support';
-  if (percentage < 85) return 'Core';
+  if (percentage < bands.supportMaxPct) return 'Support';
+  if (percentage < bands.challengeMinPct) return 'Core';
   return 'Challenge';
 }
 
 export function computeStudentStats(
   student: MarkbookStudent,
   tests: readonly MarkbookTest[],
+  bands: Pick<GradingBands, 'supportMaxPct' | 'challengeMinPct'> = DEFAULT_GRADING_BANDS,
 ): StudentStats {
   let total = 0;
   let attempted = 0;
@@ -117,7 +162,7 @@ export function computeStudentStats(
     maxPossibleAttended,
     avgAttended,
     percentage,
-    tier: getTierForPercentage(percentage),
+    tier: getTierForPercentage(percentage, bands),
   };
 }
 
@@ -160,7 +205,10 @@ export function computeTestStats(
   };
 }
 
-export function computeClassSummary(cls: MarkbookClass): ClassSummary {
+export function computeClassSummary(
+  cls: MarkbookClass,
+  bands: Pick<GradingBands, 'supportMaxPct' | 'challengeMinPct'> = DEFAULT_GRADING_BANDS,
+): ClassSummary {
   const studentStatsById: Record<string, StudentStats> = {};
   const testStatsById: Record<string, TestStats> = {};
   const tierCounts = {
@@ -181,7 +229,7 @@ export function computeClassSummary(cls: MarkbookClass): ClassSummary {
   let pctCount = 0;
 
   for (const student of cls.students) {
-    const stats = computeStudentStats(student, cls.tests);
+    const stats = computeStudentStats(student, cls.tests, bands);
     studentStatsById[student.id] = stats;
 
     if (stats.tier) {

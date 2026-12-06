@@ -1,4 +1,4 @@
-import { Check, Pencil, RefreshCw, RotateCcw } from 'lucide-react';
+import { Check, Pencil, RefreshCw, RotateCcw, X } from 'lucide-react';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_PAPER_OPTIONS,
@@ -14,6 +14,7 @@ import type {
   PaperSpacing,
   QuestionItem,
 } from '../engine/types';
+import { ArabicIndicText } from './puzzles/MathText';
 import { QuestionVisualRenderer } from './visuals/QuestionVisualRenderer';
 
 export interface StudentWorksheetPageProps {
@@ -26,6 +27,8 @@ export interface StudentWorksheetPageProps {
   onSwapQuestion?: (index: number) => void;
   onEditQuestionPrompt?: (index: number, prompt: string) => void;
   onResetQuestionPrompt?: (index: number) => void;
+  onRemoveQuestion?: (index: number) => void;
+  canRemoveQuestion?: boolean;
   editedQuestionIndices?: ReadonlySet<number>;
 }
 
@@ -125,6 +128,8 @@ export function StudentWorksheetPage({
   onSwapQuestion,
   onEditQuestionPrompt,
   onResetQuestionPrompt,
+  onRemoveQuestion,
+  canRemoveQuestion = false,
   editedQuestionIndices,
 }: StudentWorksheetPageProps) {
   const { outcome, config, questions, instructions, layout, mpsPrompts } =
@@ -283,97 +288,137 @@ export function StudentWorksheetPage({
         </div>
       ))}
 
-      {/* Worksheet Header */}
-      <header
-        className={`shrink-0 border-b-[1.5px] border-[#111111] ${styles.headerPb}`}
-      >
-        {/* Optional School Name Row */}
-        {paperOptions.showSchoolHeader && (
-          <div className="mb-1 flex items-start justify-between gap-4">
-            <input
-              type="text"
-              value={paperOptions.schoolName}
-              onChange={(e) => onSchoolNameChange?.(e.target.value)}
-              placeholder="School Name"
-              aria-label="School Name"
-              spellCheck={false}
-              className="no-print sheet-inline-input min-w-0 flex-1 text-[1.12em] font-bold tracking-[-0.015em] text-[#111111]"
-            />
-            <p className="hidden min-w-0 flex-1 text-[1.12em] leading-snug font-bold tracking-[-0.015em] text-[#111111] print:block">
-              {paperOptions.schoolName}
-            </p>
-          </div>
-        )}
+      {/* Worksheet Header (hidden completely when all header elements are turned OFF) */}
+      {(() => {
+        const showTitleRow =
+          paperOptions.showTopicTitle ||
+          paperOptions.showGradeLabel ||
+          paperOptions.showDifficultyBadge;
+        const showStudentDetailsRow =
+          paperOptions.showNameAndClass ||
+          paperOptions.showDateField ||
+          paperOptions.showQuestionMarks;
+        const showHeader =
+          paperOptions.showSchoolHeader ||
+          showTitleRow ||
+          paperOptions.showCodeAndDirections ||
+          showStudentDetailsRow;
 
-        {/* Minimalist Topic Header: Inline-Editable Topic Title + Subtle Grade Label */}
-        <div className="flex items-baseline justify-between gap-4">
-          <input
-            type="text"
-            value={titleValue}
-            onChange={(e) => onCustomTitleChange?.(e.target.value)}
-            placeholder={worksheet.title}
-            aria-label="Worksheet title"
-            spellCheck={false}
-            className="no-print sheet-inline-input min-w-0 flex-1 text-[1.35em] font-bold tracking-[-0.015em] text-[#111111]"
-          />
-          <h1 className="hidden min-w-0 flex-1 text-[1.35em] leading-snug font-bold tracking-[-0.015em] text-[#111111] print:block">
-            {displayTitle}
-          </h1>
+        if (!showHeader) return null;
 
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="text-[0.86em] font-medium text-[#555555]">
-              Grade {outcome.grade}
-            </span>
-            {paperOptions.showDifficultyBadge && (
-              <span className="border border-[#111111] px-2 py-0.5 text-[0.78em] font-semibold text-[#111111]">
-                {TIER_LABEL[config.tier]}
-              </span>
+        return (
+          <header
+            className={`shrink-0 border-b-[1.5px] border-[#111111] ${styles.headerPb}`}
+          >
+            {/* Optional School Name Row */}
+            {paperOptions.showSchoolHeader && (
+              <div className="mb-1 flex items-start justify-between gap-4">
+                <input
+                  type="text"
+                  value={paperOptions.schoolName}
+                  onChange={(e) => onSchoolNameChange?.(e.target.value)}
+                  placeholder="School Name"
+                  aria-label="School Name"
+                  spellCheck={false}
+                  className="no-print sheet-inline-input min-w-0 flex-1 text-[1.12em] font-bold tracking-[-0.015em] text-[#111111]"
+                />
+                <p className="hidden min-w-0 flex-1 text-[1.12em] leading-snug font-bold tracking-[-0.015em] text-[#111111] print:block">
+                  {paperOptions.schoolName}
+                </p>
+              </div>
             )}
-          </div>
-        </div>
 
-        {/* Optional NIE Code & Strand Subtitle */}
-        {paperOptions.showCodeAndDirections && (
-          <p className="mt-0.5 text-[0.82em] text-[#444444]">
-            <span className="tabular-nums font-bold text-[#111111]">
-              {outcome.code}
-            </span>
-            {' · '}Key Stage 2 Mathematics · {outcome.strandName}
-          </p>
-        )}
+            {/* Minimalist Topic Header: Inline-Editable Topic Title + Subtle Grade Label */}
+            {showTitleRow && (
+              <div className="flex items-baseline justify-between gap-4">
+                {paperOptions.showTopicTitle ? (
+                  <>
+                    <input
+                      type="text"
+                      value={titleValue}
+                      onChange={(e) => onCustomTitleChange?.(e.target.value)}
+                      placeholder={worksheet.title}
+                      aria-label="Worksheet title"
+                      spellCheck={false}
+                      className="no-print sheet-inline-input min-w-0 flex-1 text-[1.35em] font-bold tracking-[-0.015em] text-[#111111]"
+                    />
+                    <h1 className="hidden min-w-0 flex-1 text-[1.35em] leading-snug font-bold tracking-[-0.015em] text-[#111111] print:block">
+                      {displayTitle}
+                    </h1>
+                  </>
+                ) : (
+                  <div className="min-w-0 flex-1" aria-hidden="true" />
+                )}
 
-        {/* Student Details Row: Name & Class (+ optional Date and Score Box) */}
-        <div
-          className={`${styles.detailsMt} flex items-baseline gap-x-4 text-[#111111] ${
-            paperOptions.showDateField || paperOptions.showQuestionMarks
-              ? 'text-[0.86em]'
-              : 'text-[0.9em]'
-          }`}
-        >
-          <div className="flex min-w-0 flex-[2.2] items-baseline gap-2">
-            <span className="shrink-0 font-semibold">Name:</span>
-            <span className="flex-1 border-b border-[#444444]" />
-          </div>
-          <div className="flex min-w-0 flex-[1] items-baseline gap-2">
-            <span className="shrink-0 font-semibold">Class:</span>
-            <span className="flex-1 border-b border-[#444444]" />
-          </div>
-          {paperOptions.showDateField && (
-            <div className="flex min-w-0 flex-[1] items-baseline gap-1.5">
-              <span className="shrink-0 font-semibold">Date:</span>
-              <span className="flex-1 border-b border-[#444444]" />
-            </div>
-          )}
-          {paperOptions.showQuestionMarks && (
-            <div
-              data-testid="student-score-box"
-              className="tabular-nums shrink-0 whitespace-nowrap border border-[#111111] px-2 py-0.5 font-semibold"
-            >
-              Score: ____ / {totalMarks}
-            </div>
-          )}
-        </div>
-      </header>
+                {(paperOptions.showGradeLabel ||
+                  paperOptions.showDifficultyBadge) && (
+                  <div className="flex shrink-0 items-center gap-2">
+                    {paperOptions.showGradeLabel && (
+                      <span className="text-[0.86em] font-medium text-[#555555]">
+                        Grade {outcome.grade}
+                      </span>
+                    )}
+                    {paperOptions.showDifficultyBadge && (
+                      <span className="border border-[#111111] px-2 py-0.5 text-[0.78em] font-semibold text-[#111111]">
+                        {TIER_LABEL[config.tier]}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Optional NIE Code & Strand Subtitle */}
+            {paperOptions.showCodeAndDirections && (
+              <p className="mt-0.5 text-[0.82em] text-[#444444]">
+                <span className="tabular-nums font-bold text-[#111111]">
+                  {outcome.code}
+                </span>
+                {' · '}Key Stage 2 Mathematics · {outcome.strandName}
+              </p>
+            )}
+
+            {/* Student Details Row: Optional Name & Class (+ optional Date and Score Box) */}
+            {showStudentDetailsRow && (
+              <div
+                data-testid="student-details-row"
+                className={`${styles.detailsMt} flex items-baseline gap-x-4 text-[#111111] ${
+                  paperOptions.showDateField || paperOptions.showQuestionMarks
+                    ? 'text-[0.86em]'
+                    : 'text-[0.9em]'
+                }`}
+              >
+                {paperOptions.showNameAndClass && (
+                  <>
+                    <div className="flex min-w-0 flex-[2.2] items-baseline gap-2">
+                      <span className="shrink-0 font-semibold">Name:</span>
+                      <span className="flex-1 border-b border-[#444444]" />
+                    </div>
+                    <div className="flex min-w-0 flex-[1] items-baseline gap-2">
+                      <span className="shrink-0 font-semibold">Class:</span>
+                      <span className="flex-1 border-b border-[#444444]" />
+                    </div>
+                  </>
+                )}
+                {paperOptions.showDateField && (
+                  <div className="flex min-w-0 flex-[1] items-baseline gap-1.5">
+                    <span className="shrink-0 font-semibold">Date:</span>
+                    <span className="flex-1 border-b border-[#444444]" />
+                  </div>
+                )}
+                {paperOptions.showQuestionMarks && (
+                  <div
+                    data-testid="student-score-box"
+                    className="tabular-nums ml-auto shrink-0 whitespace-nowrap border border-[#111111] px-2 py-0.5 font-semibold"
+                  >
+                    Score: ____ / {totalMarks}
+                  </div>
+                )}
+              </div>
+            )}
+          </header>
+        );
+      })()}
 
       {/* Optional Directions Strip */}
       {paperOptions.showCodeAndDirections && (
@@ -381,7 +426,7 @@ export function StudentWorksheetPage({
           className={`${styles.directionsMt} shrink-0 text-[0.9em] leading-snug text-[#111111]`}
         >
           <span className="font-semibold">Directions: </span>
-          {instructions}
+          <ArabicIndicText text={instructions} />
         </p>
       )}
 
@@ -397,7 +442,7 @@ export function StudentWorksheetPage({
           const isEditing = editingIndex === index;
           const isEdited = editedQuestionIndices?.has(index) ?? false;
           const hasQuestionActions = Boolean(
-            onSwapQuestion || onEditQuestionPrompt,
+            onSwapQuestion || onEditQuestionPrompt || onRemoveQuestion,
           );
 
           return (
@@ -405,7 +450,7 @@ export function StudentWorksheetPage({
               key={question.id}
               className={`question-card group relative flex min-w-0 flex-col justify-between border-t border-[#CCCCCC] ${styles.cardPt}`}
             >
-              {/* Screen-only subtle hover controls (Swap & Edit) */}
+              {/* Screen-only subtle hover controls (Edit, Swap, Remove) */}
               {hasQuestionActions && !isEditing && (
                 <div
                   style={{ fontFamily: 'var(--font-sans)' }}
@@ -434,6 +479,25 @@ export function StudentWorksheetPage({
                       className="studio-transition inline-flex h-6 w-6 items-center justify-center rounded text-ink-muted hover:bg-accent-soft hover:text-accent"
                     >
                       <RefreshCw className="h-3 w-3" />
+                    </button>
+                  )}
+                  {onRemoveQuestion && (
+                    <button
+                      type="button"
+                      disabled={!canRemoveQuestion}
+                      onClick={() => {
+                        setEditingIndex(null);
+                        onRemoveQuestion(index);
+                      }}
+                      aria-label={`Remove question ${question.number}`}
+                      title={
+                        canRemoveQuestion
+                          ? 'Remove question'
+                          : 'At least 1 question is required'
+                      }
+                      className="studio-transition inline-flex h-6 w-6 items-center justify-center rounded text-ink-muted hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      <X className="h-3 w-3" />
                     </button>
                   )}
                 </div>
@@ -502,14 +566,14 @@ export function StudentWorksheetPage({
                       <p
                         className={`hidden min-w-0 text-[#111111] print:block ${styles.promptText}`}
                       >
-                        {question.prompt}
+                        <ArabicIndicText text={question.prompt} />
                       </p>
                     </div>
                   ) : (
                     <p
                       className={`min-w-0 flex-1 text-[#111111] ${styles.promptText}`}
                     >
-                      {question.prompt}
+                      <ArabicIndicText text={question.prompt} />
                     </p>
                   )}
 
@@ -694,7 +758,7 @@ export function StudentWorksheetPage({
               <li key={index}>
                 <p className="leading-tight">
                   <span className="mr-1.5 font-semibold">•</span>
-                  {prompt}
+                  <ArabicIndicText text={prompt} />
                 </p>
                 <div className="mt-2 h-2.5 border-b border-[#BDBDBD]" />
               </li>

@@ -104,20 +104,20 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
 
   return (
     <div
-      className="h-full w-full flex flex-col gap-3 select-none"
+      className="h-full w-full flex flex-col gap-2 select-none"
       style={{ color: tokens.ink }}
     >
       {/* Top Row: Presets + Add/Clear Controls */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5"
+        className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl px-2.5 py-1.5"
         style={{
           backgroundColor: tokens.panelBg,
           border: `1.5px solid ${tokens.border}`,
         }}
       >
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span
-            className="text-xs font-bold uppercase tracking-wider mr-1"
+            className="text-[11px] font-bold uppercase tracking-wider mr-0.5"
             style={{ color: tokens.inkMuted }}
           >
             Presets
@@ -129,7 +129,7 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
                 key={preset.id}
                 type="button"
                 onClick={() => applyPreset(preset)}
-                className="rounded-lg px-3 py-1.5 text-sm tabular-nums transition-opacity hover:opacity-90"
+                className="rounded-lg px-2.5 py-1 text-xs sm:text-sm tabular-nums transition-opacity hover:opacity-90"
                 style={getLabButtonStyle(theme, isActive ? 'active' : 'secondary')}
               >
                 {preset.label}
@@ -139,19 +139,19 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
           <button
             type="button"
             onClick={handleClear}
-            className="rounded-lg px-3 py-1.5 text-sm transition-opacity hover:opacity-90"
+            className="rounded-lg px-2.5 py-1 text-xs sm:text-sm transition-opacity hover:opacity-90"
             style={getLabButtonStyle(theme, 'secondary')}
           >
             Clear
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={handleAddPos}
             disabled={posCount >= MAX_PER_SIGN}
-            className="rounded-lg px-4 py-2 text-sm font-bold tabular-nums transition-opacity disabled:opacity-45"
+            className="rounded-lg px-3 py-1.5 text-xs sm:text-sm font-bold tabular-nums transition-opacity disabled:opacity-45"
             style={{
               backgroundColor: tokens.positiveBg,
               border: `2px solid ${tokens.positiveBorder}`,
@@ -165,7 +165,7 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
             type="button"
             onClick={handleAddNeg}
             disabled={negCount >= MAX_PER_SIGN}
-            className="rounded-lg px-4 py-2 text-sm font-bold tabular-nums transition-opacity disabled:opacity-45"
+            className="rounded-lg px-3 py-1.5 text-xs sm:text-sm font-bold tabular-nums transition-opacity disabled:opacity-45"
             style={{
               backgroundColor: tokens.negativeBg,
               border: `2px solid ${tokens.negativeBorder}`,
@@ -180,17 +180,17 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
 
       {/* Main Projector Counter Mat */}
       <div
-        className="flex-1 min-h-0 rounded-2xl p-4 flex flex-col justify-between gap-3 overflow-y-auto"
+        className="flex-1 rounded-2xl px-3.5 py-2.5 flex flex-col justify-between gap-2"
         style={{
           backgroundColor: tokens.cardBg,
           border: `2px solid ${tokens.borderStrong}`,
         }}
       >
         {/* Mat header with live counts */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold tabular-nums">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-semibold tabular-nums">
             <span
-              className="rounded-md px-2.5 py-1"
+              className="rounded-md px-2 py-0.5"
               style={{
                 backgroundColor: tokens.positiveBg,
                 border: `1.5px solid ${tokens.positiveBorder}`,
@@ -200,7 +200,7 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
               Positive (+1): {posCount}
             </span>
             <span
-              className="rounded-md px-2.5 py-1"
+              className="rounded-md px-2 py-0.5"
               style={{
                 backgroundColor: tokens.negativeBg,
                 border: `1.5px solid ${tokens.negativeBorder}`,
@@ -211,7 +211,7 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
             </span>
             {pairedCount > 0 && (
               <span
-                className="rounded-md px-2.5 py-1"
+                className="rounded-md px-2 py-0.5"
                 style={{
                   backgroundColor: tokens.highlightBg,
                   border: `1.5px dashed ${tokens.highlightBorder}`,
@@ -228,10 +228,10 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
         </div>
 
         {/* Counters Workspace */}
-        <div className="flex-1 flex flex-col items-center justify-center gap-4 py-2">
+        <div className="flex-1 flex flex-col items-center justify-center gap-2.5 py-1">
           {posCount === 0 && negCount === 0 ? (
             <div
-              className="flex flex-col items-center justify-center rounded-2xl px-8 py-6 text-center"
+              className="flex flex-col items-center justify-center rounded-2xl px-8 py-5 text-center"
               style={{
                 backgroundColor: tokens.panelAltBg,
                 border: `2px dashed ${tokens.borderStrong}`,
@@ -239,7 +239,7 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
               data-testid="empty-mat-zero"
             >
               <div
-                className="text-5xl font-extrabold tabular-nums leading-none mb-2"
+                className="text-4xl font-extrabold tabular-nums leading-none mb-1.5"
                 style={{ color: tokens.ink }}
               >
                 0
@@ -249,22 +249,22 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
               </div>
             </div>
           ) : (
-            <div className="w-full flex flex-col items-center gap-4">
+            <div className="w-full flex flex-col items-center gap-2.5">
               {/* Paired Zero Pairs Row */}
               {pairedCount > 0 && (
-                <div className="w-full flex flex-col items-center gap-2">
+                <div className="w-full flex flex-col items-center gap-1.5">
                   <div
                     className="text-xs font-bold uppercase tracking-wider"
                     style={{ color: tokens.highlightInk }}
                   >
                     Paired Zero Pairs (+1 and −1 cancel to 0)
                   </div>
-                  <div className="flex flex-wrap items-center justify-center gap-3">
+                  <div className="flex flex-wrap items-center justify-center gap-2">
                     {Array.from({ length: pairedCount }, (_, idx) => (
                       <div
                         key={`pair-${idx}`}
                         data-testid="zero-pair-group"
-                        className="flex items-center gap-2 rounded-full px-3 py-2"
+                        className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5"
                         style={{
                           backgroundColor: tokens.highlightBg,
                           border: `2px dashed ${tokens.highlightBorder}`,
@@ -274,7 +274,7 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
                           type="button"
                           onClick={handleRemovePos}
                           aria-label={`Remove paired +1 counter ${idx + 1}`}
-                          className="h-12 w-12 rounded-full flex items-center justify-center text-lg font-extrabold tabular-nums transition-transform hover:scale-105 cursor-pointer"
+                          className="h-10 w-10 rounded-full flex items-center justify-center text-base font-extrabold tabular-nums transition-transform hover:scale-105 cursor-pointer"
                           style={{
                             backgroundColor: tokens.positiveBg,
                             border: `2.5px solid ${tokens.positiveBorder}`,
@@ -287,7 +287,7 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
                           type="button"
                           onClick={handleRemoveNeg}
                           aria-label={`Remove paired −1 counter ${idx + 1}`}
-                          className="h-12 w-12 rounded-full flex items-center justify-center text-lg font-extrabold tabular-nums transition-transform hover:scale-105 cursor-pointer"
+                          className="h-10 w-10 rounded-full flex items-center justify-center text-base font-extrabold tabular-nums transition-transform hover:scale-105 cursor-pointer"
                           style={{
                             backgroundColor: tokens.negativeBg,
                             border: `2.5px solid ${tokens.negativeBorder}`,
@@ -314,7 +314,7 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
 
               {/* Unmatched Positive Counters */}
               {unmatchedPos > 0 && (
-                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <div className="flex flex-wrap items-center justify-center gap-2">
                   {Array.from({ length: unmatchedPos }, (_, idx) => (
                     <button
                       key={`pos-${idx}`}
@@ -322,7 +322,7 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
                       onClick={handleRemovePos}
                       data-testid="pos-counter"
                       aria-label={`Remove +1 counter ${idx + 1}`}
-                      className="h-14 w-14 rounded-full flex items-center justify-center text-xl font-extrabold tabular-nums shadow-sm transition-transform hover:scale-105 cursor-pointer"
+                      className="h-11 w-11 sm:h-12 sm:w-12 rounded-full flex items-center justify-center text-lg font-extrabold tabular-nums shadow-sm transition-transform hover:scale-105 cursor-pointer"
                       style={{
                         backgroundColor: tokens.positiveBg,
                         border: `2.5px solid ${tokens.positiveBorder}`,
@@ -337,7 +337,7 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
 
               {/* Unmatched Negative Counters */}
               {unmatchedNeg > 0 && (
-                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <div className="flex flex-wrap items-center justify-center gap-2">
                   {Array.from({ length: unmatchedNeg }, (_, idx) => (
                     <button
                       key={`neg-${idx}`}
@@ -345,7 +345,7 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
                       onClick={handleRemoveNeg}
                       data-testid="neg-counter"
                       aria-label={`Remove −1 counter ${idx + 1}`}
-                      className="h-14 w-14 rounded-full flex items-center justify-center text-xl font-extrabold tabular-nums shadow-sm transition-transform hover:scale-105 cursor-pointer"
+                      className="h-11 w-11 sm:h-12 sm:w-12 rounded-full flex items-center justify-center text-lg font-extrabold tabular-nums shadow-sm transition-transform hover:scale-105 cursor-pointer"
                       style={{
                         backgroundColor: tokens.negativeBg,
                         border: `2.5px solid ${tokens.negativeBorder}`,
@@ -362,12 +362,12 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
         </div>
 
         {/* Zero-Pair Action Buttons */}
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-0.5">
           <button
             type="button"
             onClick={handlePairZeroPairs}
             disabled={!canPair}
-            className="rounded-xl px-5 py-2.5 text-base font-bold transition-opacity disabled:opacity-40"
+            className="rounded-xl px-4 py-1.5 text-sm sm:text-base font-bold transition-opacity disabled:opacity-40"
             style={{
               ...getLabButtonStyle(theme, canPair ? 'primary' : 'secondary'),
               cursor: canPair ? 'pointer' : 'not-allowed',
@@ -379,7 +379,7 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
             type="button"
             onClick={handleCancelZeroPairs}
             disabled={!canCancel}
-            className="rounded-xl px-5 py-2.5 text-base font-bold transition-opacity disabled:opacity-40"
+            className="rounded-xl px-4 py-1.5 text-sm sm:text-base font-bold transition-opacity disabled:opacity-40"
             style={{
               ...getLabButtonStyle(theme, canCancel ? 'danger' : 'secondary'),
               cursor: canCancel ? 'pointer' : 'not-allowed',
@@ -392,14 +392,14 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
 
       {/* Bottom Live Equation Bar */}
       <div
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2"
         style={{
           backgroundColor: showNetValue ? tokens.answerBg : tokens.panelAltBg,
           border: `2px solid ${showNetValue ? tokens.answerBorder : tokens.borderStrong}`,
           color: showNetValue ? tokens.answerInk : tokens.ink,
         }}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <span
             className="text-xs font-bold uppercase tracking-wider"
             style={{ color: showNetValue ? tokens.answerInk : tokens.inkMuted }}
@@ -407,7 +407,7 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
             Equation
           </span>
           <span
-            className="text-2xl font-extrabold tabular-nums tracking-tight"
+            className="text-xl sm:text-2xl font-extrabold tabular-nums tracking-tight"
             data-testid="integer-equation"
           >
             {equationText}
@@ -417,7 +417,7 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
         <button
           type="button"
           onClick={() => setShowNetValue((prev) => !prev)}
-          className="rounded-lg px-4 py-2 text-sm font-bold transition-opacity hover:opacity-90"
+          className="rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-bold transition-opacity hover:opacity-90"
           style={getLabButtonStyle(theme, showNetValue ? 'answer' : 'secondary')}
         >
           {showNetValue ? 'Hide Net Value' : 'Show Net Value'}

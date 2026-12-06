@@ -7,11 +7,21 @@ import {
   listRegisteredCodes,
 } from './registry';
 
-describe('generator registry & 100% NIE curriculum coverage (68/68 outcomes)', () => {
-  it('registers all 68 NIE outcomes as ready and generates deterministic worksheets for identical seeds', () => {
+describe('generator registry & 100% KS2 NIE curriculum coverage (100/100 outcomes ready)', () => {
+  it('registers all 100 NIE outcomes (33 G4, 35 G5, 32 G6) with 0 coming_soon and generates deterministic worksheets', () => {
     const registered = listRegisteredCodes();
-    expect(SYLLABUS_OUTCOMES).toHaveLength(68);
-    expect(registered).toHaveLength(68);
+    const readyOutcomes = SYLLABUS_OUTCOMES.filter((o) => o.status === 'ready');
+    const comingSoonOutcomes = SYLLABUS_OUTCOMES.filter(
+      (o) => o.status === 'coming_soon',
+    );
+
+    expect(SYLLABUS_OUTCOMES).toHaveLength(100);
+    expect(readyOutcomes).toHaveLength(100);
+    expect(comingSoonOutcomes).toHaveLength(0);
+    expect(registered).toHaveLength(100);
+    expect(SYLLABUS_OUTCOMES.filter((o) => o.grade === 4)).toHaveLength(33);
+    expect(SYLLABUS_OUTCOMES.filter((o) => o.grade === 5)).toHaveLength(35);
+    expect(SYLLABUS_OUTCOMES.filter((o) => o.grade === 6)).toHaveLength(32);
 
     for (const outcome of SYLLABUS_OUTCOMES) {
       expect(outcome.status).toBe('ready');
@@ -42,11 +52,29 @@ describe('generator registry & 100% NIE curriculum coverage (68/68 outcomes)', (
       expect(ws1).toEqual(ws2);
       expect(ws1?.questions).not.toEqual(ws3?.questions);
     }
+
+    // Unregistered outcome code returns null cleanly
+    expect(hasGenerator('UNKNOWN999')).toBe(false);
+    expect(
+      generateWorksheet(
+        {
+          outcomeCode: 'UNKNOWN999',
+          tier: 'core',
+          questionCount: 6,
+          seed: 'MV-4K9P',
+          includeAnswerKey: true,
+          includeMpsReflection: false,
+          schoolName: 'FAEC',
+        },
+        { ...SYLLABUS_OUTCOMES[0], code: 'UNKNOWN999' },
+      ),
+    ).toBeNull();
   });
 
-  it('supports all difficulty tiers and question counts with non-empty unique prompts across all 68 outcomes', () => {
+  it('supports all difficulty tiers and question counts with non-empty unique prompts across all 100 outcomes', () => {
     const tiers: DifficultyTier[] = ['support', 'core', 'challenge'];
     const counts: QuestionCount[] = [4, 6, 8, 10];
+    expect(SYLLABUS_OUTCOMES).toHaveLength(100);
 
     for (const outcome of SYLLABUS_OUTCOMES) {
       for (const tier of tiers) {

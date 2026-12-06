@@ -100,6 +100,7 @@ export function BarChartSVG({ visual, mode = 'question' }: BarChartSVGProps) {
   return (
     <svg
       viewBox={`0 0 ${viewW} ${viewH}`}
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       className="block"
       style={{ maxWidth: `${Math.min(viewW, 360)}px` }}

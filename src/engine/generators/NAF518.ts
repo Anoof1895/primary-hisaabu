@@ -18,6 +18,7 @@ import type {
   SyllabusOutcome,
   WorksheetConfig,
 } from '../types';
+import { fractionModelStyleFor } from '../visualVariety';
 
 /**
  * NAF518 (Grade 5 — Fractions and decimals (F), NIE p. 48–49):
@@ -229,6 +230,19 @@ function buildSupportContextCompare(qNum: number, rng: Rng): BuiltQuestion {
       id: `naf518-q${qNum}`,
       number: qNum,
       prompt: `${studentA} has ${c.a.num}/${c.a.den} ${c.unit} ${c.item} and ${studentB} has ${c.b.num}/${c.b.den} ${c.unit}. Who has the greater amount?`,
+      visual: {
+        type: 'fraction-model',
+        style: fractionModelStyleFor(c.b.den, qNum),
+        denominator: c.a.den,
+        shaded: c.a.num,
+        label: `${c.a.num}/${c.a.den}`,
+        compareWith: {
+          denominator: c.b.den,
+          shaded: c.b.num,
+          label: `${c.b.num}/${c.b.den}`,
+        },
+        alt: `Two equal-sized fraction models comparing ${c.a.num}/${c.a.den} and ${c.b.num}/${c.b.den}.`,
+      },
       answerLines: 2,
       answer: `${winner} (${c.a.num}/${c.a.den} ${sym} ${c.b.num}/${c.b.den})`,
       workingSteps: [

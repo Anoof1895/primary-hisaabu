@@ -18,6 +18,7 @@ import type {
   SyllabusOutcome,
   WorksheetConfig,
 } from '../types';
+import { fractionModelStyleFor } from '../visualVariety';
 
 /**
  * NAF519 (Grade 5 — Fractions and decimals (F), NIE p. 49):
@@ -151,6 +152,19 @@ function buildSupportAddRelated(qNum: number, rng: Rng): BuiltQuestion {
       id: `naf519-q${qNum}`,
       number: qNum,
       prompt: `Add the fractions and write your answer in simplest form: ${fmtFrac(a)} + ${fmtFrac(b)}`,
+      visual: {
+        type: 'fraction-model',
+        style: fractionModelStyleFor(cd, qNum),
+        denominator: a.den,
+        shaded: a.num,
+        label: fmtFrac(a),
+        compareWith: {
+          denominator: b.den,
+          shaded: b.num,
+          label: fmtFrac(b),
+        },
+        alt: `Two fraction models showing ${fmtFrac(a)} and ${fmtFrac(b)} to add together.`,
+      },
       answerLines: 2,
       answer: res.mixedText,
       workingSteps: [
@@ -185,6 +199,14 @@ function buildSupportWordAdd(qNum: number, rng: Rng): BuiltQuestion {
       id: `naf519-q${qNum}`,
       number: qNum,
       prompt: `At the market in ${island.display}, ${student} buys ${fmtFrac(c.a)} ${c.unit} of ${c.item} in the morning and ${fmtFrac(c.b)} ${c.unit} in the afternoon. How much ${c.item} does ${student} buy altogether? Simplify your answer.`,
+      visual: {
+        type: 'fraction-model',
+        style: 'pie',
+        denominator: cd,
+        shaded: aS,
+        secondShaded: bS,
+        alt: `Pie fraction model divided into ${cd} equal parts with ${aS} parts shaded and ${bS} additional parts shaded.`,
+      },
       answerLines: 2,
       answer: `${res.mixedText} ${c.unit}`,
       workingSteps: [
