@@ -8,7 +8,7 @@ import type {
   SyllabusOutcome,
 } from '../engine/types';
 
-export type WorksheetBuilderMode = 'single' | 'exam';
+export type WorksheetBuilderMode = 'single' | 'exam' | 'drills';
 
 export interface StudioSidebarProps {
   grade: Grade;
@@ -22,12 +22,13 @@ export interface StudioSidebarProps {
   onSelectOutcome: (code: string) => void;
   onCloseMobile?: () => void;
   hideDesktopMasthead?: boolean;
-  /** Optional Worksheets-only Exam Builder toggle & blueprint state */
+  /** Optional Worksheets-only mode toggle, Exam Builder blueprint, & Drills panel */
   worksheetMode?: WorksheetBuilderMode;
   onWorksheetModeChange?: (mode: WorksheetBuilderMode) => void;
   examBlueprint?: ExamBlueprint;
   onToggleBlueprintOutcome?: (code: string) => void;
   examPanel?: ReactNode;
+  drillsPanel?: ReactNode;
 }
 
 export function StudioSidebar({
@@ -47,8 +48,10 @@ export function StudioSidebar({
   examBlueprint,
   onToggleBlueprintOutcome,
   examPanel,
+  drillsPanel,
 }: StudioSidebarProps) {
   const isExamMode = worksheetMode === 'exam' && Boolean(examBlueprint);
+  const isDrillsMode = worksheetMode === 'drills';
   const blueprintCountMap = new Map<string, number>();
   if (isExamMode && examBlueprint) {
     for (const item of examBlueprint.items) {
@@ -119,17 +122,18 @@ export function StudioSidebar({
           })}
         </div>
 
-        {/* Optional Single Topic | Exam Builder Segmented Toggle (Worksheets mode only) */}
+        {/* Optional Single Topic | Exam Builder | Drills Segmented Toggle (Worksheets mode only) */}
         {worksheetMode && onWorksheetModeChange && (
           <div
             role="tablist"
             aria-label="Worksheet builder mode"
-            className="mt-2.5 grid grid-cols-2 rounded-lg border border-border bg-stage/60 p-0.5"
+            className="mt-2.5 grid grid-cols-[1.12fr_1.12fr_0.76fr] rounded-lg border border-border bg-stage/60 p-0.5"
           >
             {(
               [
                 { id: 'single', label: 'Single Topic' },
                 { id: 'exam', label: 'Exam Builder' },
+                { id: 'drills', label: 'Drills' },
               ] as const
             ).map((tab) => {
               const active = worksheetMode === tab.id;
@@ -139,8 +143,9 @@ export function StudioSidebar({
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  data-testid={`worksheet-mode-${tab.id}`}
                   onClick={() => onWorksheetModeChange(tab.id)}
-                  className={`studio-transition rounded-md py-1.5 text-[12.5px] font-semibold ${
+                  className={`studio-transition rounded-md px-1 py-1.5 text-[11.5px] font-semibold whitespace-nowrap ${
                     active
                       ? 'bg-accent text-white shadow-xs'
                       : 'text-ink-muted hover:text-ink'
@@ -153,160 +158,168 @@ export function StudioSidebar({
           </div>
         )}
 
-        {/* Search Input */}
-        <div className="relative mt-3">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-muted"
-          />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search NIE code or topic..."
-            aria-label="Search syllabus outcomes"
-            className="studio-transition w-full rounded-lg border border-border bg-surface-elevated py-2 pr-8 pl-9 text-[13px] text-ink placeholder:text-ink-muted/80 focus:border-accent focus:outline-none"
-          />
-          {searchQuery.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onSearchChange('')}
-              aria-label="Clear search"
-              className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-ink-muted hover:text-ink"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
+        {/* Search Input (Single Topic & Exam Builder only) */}
+        {!isDrillsMode && (
+          <div className="relative mt-3">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-muted"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Search NIE code or topic..."
+              aria-label="Search syllabus outcomes"
+              className="studio-transition w-full rounded-lg border border-border bg-surface-elevated py-2 pr-8 pl-9 text-[13px] text-ink placeholder:text-ink-muted/80 focus:border-accent focus:outline-none"
+            />
+            {searchQuery.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                aria-label="Clear search"
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-ink-muted hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Exam Blueprint Panel (Exam Builder mode only) */}
-      {isExamMode && examPanel}
+      {isDrillsMode ? (
+        drillsPanel
+      ) : (
+        <>
+          {/* Exam Blueprint Panel (Exam Builder mode only) */}
+          {isExamMode && examPanel}
 
-      {/* Strand Filter Tabs */}
-      <div
-        role="tablist"
-        aria-label="Filter by NIE strand"
-        className="flex flex-wrap gap-1 border-b border-border px-4 py-2.5"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={strandId === 'ALL'}
-          onClick={() => onStrandChange('ALL')}
-          className={`studio-transition rounded-md px-2.5 py-1 text-[13px] font-medium ${
-            strandId === 'ALL'
-              ? 'bg-ink text-white'
-              : 'text-ink-muted hover:bg-border/50 hover:text-ink'
-          }`}
-        >
-          All strands
-        </button>
-        {STRANDS.map((strand) => {
-          const active = strandId === strand.id;
-          return (
+          {/* Strand Filter Tabs */}
+          <div
+            role="tablist"
+            aria-label="Filter by NIE strand"
+            className="flex flex-wrap gap-1 border-b border-border px-4 py-2.5"
+          >
             <button
-              key={strand.id}
               type="button"
               role="tab"
-              aria-selected={active}
-              onClick={() => onStrandChange(strand.id)}
-              title={strand.name}
+              aria-selected={strandId === 'ALL'}
+              onClick={() => onStrandChange('ALL')}
               className={`studio-transition rounded-md px-2.5 py-1 text-[13px] font-medium ${
-                active
+                strandId === 'ALL'
                   ? 'bg-ink text-white'
                   : 'text-ink-muted hover:bg-border/50 hover:text-ink'
               }`}
             >
-              {strand.shortName}
+              All strands
             </button>
-          );
-        })}
-      </div>
-
-      {/* Outcome List */}
-      <div className="flex-1 overflow-y-auto">
-        {outcomes.length === 0 ? (
-          <div className="px-5 py-8 text-center text-[14px] text-ink-muted">
-            No syllabus outcomes match this filter.
-          </div>
-        ) : (
-          <ul className="divide-y divide-border" role="listbox" aria-label="Syllabus outcomes">
-            {outcomes.map((outcome) => {
-              const blueprintCount = isExamMode
-                ? blueprintCountMap.get(outcome.code.toUpperCase())
-                : undefined;
-              const isSelected = isExamMode
-                ? blueprintCount !== undefined
-                : outcome.code === selectedOutcomeCode;
-              const isReady = outcome.status === 'ready';
-
+            {STRANDS.map((strand) => {
+              const active = strandId === strand.id;
               return (
-                <li key={outcome.code} role="option" aria-selected={isSelected}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isExamMode && onToggleBlueprintOutcome) {
-                        onToggleBlueprintOutcome(outcome.code);
-                      } else {
-                        onSelectOutcome(outcome.code);
-                        onCloseMobile?.();
-                      }
-                    }}
-                    className={`studio-transition relative block w-full px-5 py-3.5 text-left ${
-                      isSelected
-                        ? 'bg-accent-soft'
-                        : 'bg-surface hover:bg-surface-elevated'
-                    }`}
-                  >
-                    {isSelected && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute top-0 bottom-0 left-0 w-[3px] bg-accent"
-                      />
-                    )}
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="tabular-nums text-[13px] font-bold text-ink">
-                        {outcome.code}
-                      </span>
-                      {isExamMode ? (
-                        blueprintCount !== undefined ? (
-                          <span className="tabular-nums inline-flex items-center gap-1 rounded bg-accent px-2 py-0.5 text-[12px] font-semibold text-white">
-                            <Check className="h-3 w-3" />
-                            <span>
-                              {blueprintCount} {blueprintCount === 1 ? 'Q' : 'Qs'}
-                            </span>
-                          </span>
-                        ) : (
-                          <span className="rounded bg-stage px-2 py-0.5 text-[12px] font-medium text-ink-muted">
-                            + Add
-                          </span>
-                        )
-                      ) : (
-                        <span
-                          className={`rounded px-2 py-0.5 text-[13px] font-medium ${
-                            isReady
-                              ? 'bg-ready-bg text-ready'
-                              : 'bg-stage text-ink-muted'
-                          }`}
-                        >
-                          {isReady ? 'Ready' : 'Coming Soon'}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 text-[14px] font-medium leading-snug text-ink">
-                      {outcome.shortTitle}
-                    </p>
-                    <p className="mt-0.5 text-[13px] text-ink-muted">
-                      {outcome.subStrand}
-                    </p>
-                  </button>
-                </li>
+                <button
+                  key={strand.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => onStrandChange(strand.id)}
+                  title={strand.name}
+                  className={`studio-transition rounded-md px-2.5 py-1 text-[13px] font-medium ${
+                    active
+                      ? 'bg-ink text-white'
+                      : 'text-ink-muted hover:bg-border/50 hover:text-ink'
+                  }`}
+                >
+                  {strand.shortName}
+                </button>
               );
             })}
-          </ul>
-        )}
-      </div>
+          </div>
+
+          {/* Outcome List */}
+          <div className="flex-1 overflow-y-auto">
+            {outcomes.length === 0 ? (
+              <div className="px-5 py-8 text-center text-[14px] text-ink-muted">
+                No syllabus outcomes match this filter.
+              </div>
+            ) : (
+              <ul className="divide-y divide-border" role="listbox" aria-label="Syllabus outcomes">
+                {outcomes.map((outcome) => {
+                  const blueprintCount = isExamMode
+                    ? blueprintCountMap.get(outcome.code.toUpperCase())
+                    : undefined;
+                  const isSelected = isExamMode
+                    ? blueprintCount !== undefined
+                    : outcome.code === selectedOutcomeCode;
+                  const isReady = outcome.status === 'ready';
+
+                  return (
+                    <li key={outcome.code} role="option" aria-selected={isSelected}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isExamMode && onToggleBlueprintOutcome) {
+                            onToggleBlueprintOutcome(outcome.code);
+                          } else {
+                            onSelectOutcome(outcome.code);
+                            onCloseMobile?.();
+                          }
+                        }}
+                        className={`studio-transition relative block w-full px-5 py-3.5 text-left ${
+                          isSelected
+                            ? 'bg-accent-soft'
+                            : 'bg-surface hover:bg-surface-elevated'
+                        }`}
+                      >
+                        {isSelected && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-0 bottom-0 left-0 w-[3px] bg-accent"
+                          />
+                        )}
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="tabular-nums text-[13px] font-bold text-ink">
+                            {outcome.code}
+                          </span>
+                          {isExamMode ? (
+                            blueprintCount !== undefined ? (
+                              <span className="tabular-nums inline-flex items-center gap-1 rounded bg-accent px-2 py-0.5 text-[12px] font-semibold text-white">
+                                <Check className="h-3 w-3" />
+                                <span>
+                                  {blueprintCount} {blueprintCount === 1 ? 'Q' : 'Qs'}
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="rounded bg-stage px-2 py-0.5 text-[12px] font-medium text-ink-muted">
+                                + Add
+                              </span>
+                            )
+                          ) : (
+                            <span
+                              className={`rounded px-2 py-0.5 text-[13px] font-medium ${
+                                isReady
+                                  ? 'bg-ready-bg text-ready'
+                                  : 'bg-stage text-ink-muted'
+                              }`}
+                            >
+                              {isReady ? 'Ready' : 'Coming Soon'}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-[14px] font-medium leading-snug text-ink">
+                          {outcome.shortTitle}
+                        </p>
+                        <p className="mt-0.5 text-[13px] text-ink-muted">
+                          {outcome.subStrand}
+                        </p>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
 
       {/* Curriculum Reference Footer */}
       <div className="border-t border-border px-5 py-3 text-[13px] text-ink-muted">

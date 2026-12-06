@@ -1,6 +1,8 @@
 import { RotateCcw, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { A4WorksheetPreview } from './components/A4WorksheetPreview';
+import { ArithmeticDrillPanel } from './components/ArithmeticDrillPanel';
+import { ArithmeticDrillSheet } from './components/ArithmeticDrillSheet';
 import { ComingSoonPreview } from './components/ComingSoonPreview';
 import { ExamBlueprintPanel } from './components/ExamBlueprintPanel';
 import {
@@ -21,6 +23,21 @@ import {
   getOutcomeByCode,
   SYLLABUS_OUTCOMES,
 } from './data/syllabus';
+import {
+  applyDrillPreset,
+  createDefaultDrillConfig,
+  cycleDrillItemStyle,
+  DRILL_PRESETS,
+  generateArithmeticDrillSheet,
+  generateReplacementDrillItem,
+  resolveDrillItemStyle,
+  type ArithmeticDrillConfig,
+  type ArithmeticDrillItem,
+  type DrillItemStyle,
+  type DrillPresetId,
+  type DrillQuestionCount,
+  type GeneratedDrillSheet,
+} from './engine/arithmeticDrills';
 import {
   buildLiveLabUrl,
   parseStudioDeepLink,
@@ -127,6 +144,21 @@ export function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
   const [worksheetMode, setWorksheetMode] =
     useState<WorksheetBuilderMode>('single');
+  const [drillConfig, setDrillConfig] = useState<ArithmeticDrillConfig>(() =>
+    createDefaultDrillConfig(initialDeepLink.grade ?? 4),
+  );
+  const [drillSwaps, setDrillSwaps] = useState<
+    Record<number, ArithmeticDrillItem>
+  >({});
+  const [drillSwapCounts, setDrillSwapCounts] = useState<
+    Record<number, number>
+  >({});
+  const [drillStyleOverrides, setDrillStyleOverrides] = useState<
+    Record<number, DrillItemStyle>
+  >({});
+  const [drillRemovedIndices, setDrillRemovedIndices] = useState<Set<number>>(
+    () => new Set(),
+  );
   const [examBlueprint, setExamBlueprint] = useState<ExamBlueprint>(() =>
     createDefaultBlueprintForGrade(initialDeepLink.grade ?? 4),
   );
@@ -197,10 +229,43 @@ export function App() {
     [selectedOutcomeCode],
   );
 
-  // Reset inline-edited worksheet title whenever teacher switches outcomes, mode, or preset
+  const drillGenerationSignature = useMemo(
+    () =>
+      JSON.stringify({
+        operators: drillConfig.operators,
+        addition: drillConfig.addition,
+        subtraction: drillConfig.subtraction,
+        multiplication: drillConfig.multiplication,
+        division: drillConfig.division,
+        chosenMultipliers: drillConfig.chosenMultipliers,
+        customMultipliersRaw: drillConfig.customMultipliersRaw,
+        chosenDivisors: drillConfig.chosenDivisors,
+        customDivisorsRaw: drillConfig.customDivisorsRaw,
+        timesTablesMode: drillConfig.timesTablesMode,
+        additionCarry: drillConfig.additionCarry,
+        subtractionBorrow: drillConfig.subtractionBorrow,
+        allowNegatives: drillConfig.allowNegatives,
+        divisionRemainder: drillConfig.divisionRemainder,
+        divisionAnswerFormat: drillConfig.divisionAnswerFormat,
+        problemType: drillConfig.problemType,
+        decimalPlaces: drillConfig.decimalPlaces,
+        displayStyle: drillConfig.displayStyle,
+      }),
+    [drillConfig],
+  );
+
+  // Reset inline-edited worksheet title whenever teacher switches outcomes, mode, preset, or core drill setup
   useEffect(() => {
     setCustomTitle(null);
-  }, [selectedOutcome.code, worksheetMode, examBlueprint.id]);
+  }, [selectedOutcome.code, worksheetMode, examBlueprint.id, drillGenerationSignature]);
+
+  // Reset drill per-question overrides/swaps/removals when core drill config or seed changes
+  useEffect(() => {
+    setDrillSwaps({});
+    setDrillSwapCounts({});
+    setDrillStyleOverrides({});
+    setDrillRemovedIndices(new Set());
+  }, [drillGenerationSignature, seed]);
 
   // Automatically clear per-question overrides/swaps/removals & AI remix state when outcome, blueprint, tier, or seed changes.
   // Intentionally preserves existing per-index customizations when only questionCount (4/6/8/10) changes.
@@ -288,8 +353,48 @@ export function App() {
     return set;
   }, [displayedSourceIndices, editedPrompts]);
 
+  const baseDrillSheet = useMemo(
+    () => generateArithmeticDrillSheet(drillConfig, seed, grade),
+    [drillConfig, seed, grade],
+  );
+
+  const finalizedDrill = useMemo(() => {
+    const startNumber = paperOptions.startNumber;
+    const items: ArithmeticDrillItem[] = [];
+    const sourceIndices: number[] = [];
+    baseDrillSheet.items.forEach((rawItem, srcIdx) => {
+      if (drillRemovedIndices.has(srcIdx)) return;
+      const swapped = drillSwaps[srcIdx] ?? rawItem;
+      const styleOverride = drillStyleOverrides[srcIdx];
+      items.push({
+        ...swapped,
+        number: startNumber + items.length,
+        styleOverride,
+      });
+      sourceIndices.push(srcIdx);
+    });
+    const sheet: GeneratedDrillSheet = {
+      ...baseDrillSheet,
+      items,
+    };
+    return { sheet, sourceIndices };
+  }, [
+    baseDrillSheet,
+    drillRemovedIndices,
+    drillSwaps,
+    drillStyleOverrides,
+    paperOptions.startNumber,
+  ]);
+
+  const effectiveDrillSheet = finalizedDrill.sheet;
+  const drillDisplayedSourceIndices = finalizedDrill.sourceIndices;
+
   const effectiveTitle =
-    customTitle !== null ? customTitle : (effectiveWorksheet?.title ?? '');
+    customTitle !== null
+      ? customTitle
+      : worksheetMode === 'drills'
+        ? effectiveDrillSheet.title
+        : (effectiveWorksheet?.title ?? '');
 
   const handleSwapQuestion = (displayIndex: number) => {
     if (!customizedWorksheet || !effectiveWorksheet) return;
@@ -428,6 +533,63 @@ export function App() {
     });
   };
 
+  const handleCycleDrillStyle = (displayIndex: number) => {
+    const sourceIndex = drillDisplayedSourceIndices[displayIndex];
+    const currentItem = effectiveDrillSheet.items[displayIndex];
+    if (sourceIndex === undefined || !currentItem) return;
+    const currentStyle = resolveDrillItemStyle(currentItem);
+    const nextStyle = cycleDrillItemStyle(
+      currentStyle,
+      currentItem.operator,
+      currentItem.problemType,
+    );
+    setDrillStyleOverrides((prev) => ({ ...prev, [sourceIndex]: nextStyle }));
+  };
+
+  const handleSwapDrillItem = (displayIndex: number) => {
+    const sourceIndex = drillDisplayedSourceIndices[displayIndex];
+    const currentItem = effectiveDrillSheet.items[displayIndex];
+    if (sourceIndex === undefined || !currentItem) return;
+    const nextSwapCount = (drillSwapCounts[sourceIndex] ?? 0) + 1;
+    const existingKeys = new Set(
+      effectiveDrillSheet.items.map((item) => item.canonicalKey),
+    );
+    const replacement = generateReplacementDrillItem(
+      drillConfig,
+      seed,
+      sourceIndex,
+      nextSwapCount,
+      existingKeys,
+      currentItem.operator,
+    );
+    setDrillSwaps((prev) => ({ ...prev, [sourceIndex]: replacement }));
+    setDrillSwapCounts((prev) => ({ ...prev, [sourceIndex]: nextSwapCount }));
+  };
+
+  const handleRemoveDrillItem = (displayIndex: number) => {
+    if (effectiveDrillSheet.items.length <= 1) return;
+    const sourceIndex = drillDisplayedSourceIndices[displayIndex];
+    if (sourceIndex === undefined) return;
+    setDrillRemovedIndices((prev) => {
+      const next = new Set(prev);
+      next.add(sourceIndex);
+      return next;
+    });
+  };
+
+  const handleApplyDrillPreset = (presetId: DrillPresetId) => {
+    setDrillConfig((prev) => applyDrillPreset(prev, presetId));
+    setCustomTitle(null);
+    const presetMeta = DRILL_PRESETS.find((p) => p.id === presetId);
+    if (presetMeta?.grade) {
+      setGrade(presetMeta.grade);
+    }
+  };
+
+  const handleDrillQuestionCountChange = (nextCount: DrillQuestionCount) => {
+    setDrillConfig((prev) => ({ ...prev, questionCount: nextCount }));
+  };
+
   const handleGradeChange = (nextGrade: Grade) => {
     setGrade(nextGrade);
     setStrandId('ALL');
@@ -446,6 +608,15 @@ export function App() {
         ? prev
         : createDefaultBlueprintForGrade(nextGrade),
     );
+    if (worksheetMode === 'drills' && !drillConfig.timesTablesMode) {
+      const gradePreset: DrillPresetId =
+        nextGrade === 6
+          ? 'g6-extended'
+          : nextGrade === 5
+            ? 'g5-standard'
+            : 'g4-standard';
+      setDrillConfig((prev) => applyDrillPreset(prev, gradePreset));
+    }
   };
 
   const handleToggleBlueprintOutcome = (outcomeCode: string) => {
@@ -570,6 +741,14 @@ export function App() {
     />
   );
 
+  const drillsPanelNode = (
+    <ArithmeticDrillPanel
+      config={drillConfig}
+      onChange={setDrillConfig}
+      onApplyPreset={handleApplyDrillPreset}
+    />
+  );
+
   const handleJumpToReady = () => {
     setGrade(4);
     setStrandId('ALL');
@@ -651,6 +830,7 @@ export function App() {
                 examBlueprint={examBlueprint}
                 onToggleBlueprintOutcome={handleToggleBlueprintOutcome}
                 examPanel={examPanelNode}
+                drillsPanel={drillsPanelNode}
               />
             </div>
           )}
@@ -684,13 +864,14 @@ export function App() {
                   examBlueprint={examBlueprint}
                   onToggleBlueprintOutcome={handleToggleBlueprintOutcome}
                   examPanel={examPanelNode}
+                  drillsPanel={drillsPanelNode}
                 />
               </div>
             </div>
           )}
 
           {/* Right Main Column: Action Bar + Live A4 Stage */}
-          <div className="studio-main flex min-w-0 flex-1 flex-col">
+          <div className="studio-main flex min-w-0 flex-1 flex-col overflow-x-hidden">
             <TopActionBar
               tier={tier}
               onTierChange={setTier}
@@ -703,7 +884,11 @@ export function App() {
               onToggleAnswerKey={() => setIncludeAnswerKey((v) => !v)}
               paperOptions={paperOptions}
               onPaperOptionsChange={setPaperOptions}
-              canPrint={generatedWorksheet !== null}
+              canPrint={
+                worksheetMode === 'drills'
+                  ? effectiveDrillSheet.items.length > 0
+                  : generatedWorksheet !== null
+              }
               onPrint={() => window.print()}
               onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
               sidebarCollapsed={desktopSidebarCollapsed}
@@ -711,12 +896,35 @@ export function App() {
               isExamBuilder={worksheetMode === 'exam'}
               examQuestionCount={examTotalQuestions}
               examTopicCount={examBlueprint.items.length}
-              onOpenAiRemix={() => handleOpenAiRemix({ kind: 'worksheet' })}
-              canAiRemix={effectiveWorksheet !== null}
+              isDrillsMode={worksheetMode === 'drills'}
+              drillQuestionCount={drillConfig.questionCount}
+              onDrillQuestionCountChange={handleDrillQuestionCountChange}
+              onOpenAiRemix={
+                worksheetMode === 'drills'
+                  ? undefined
+                  : () => handleOpenAiRemix({ kind: 'worksheet' })
+              }
+              canAiRemix={
+                worksheetMode !== 'drills' && effectiveWorksheet !== null
+              }
             />
 
             <main className="print-stage flex-1 overflow-y-auto px-3 py-6 sm:px-6 lg:py-8">
-              {effectiveWorksheet ? (
+              {worksheetMode === 'drills' ? (
+                <ArithmeticDrillSheet
+                  sheet={effectiveDrillSheet}
+                  paperOptions={paperOptions}
+                  includeAnswerKey={includeAnswerKey}
+                  customTitle={effectiveTitle}
+                  onCustomTitleChange={setCustomTitle}
+                  onSchoolNameChange={handleSchoolNameChange}
+                  onTightenToFitOnePage={handleTightenToFitOnePage}
+                  onCycleItemStyle={handleCycleDrillStyle}
+                  onSwapItem={handleSwapDrillItem}
+                  onRemoveItem={handleRemoveDrillItem}
+                  canRemoveItem={effectiveDrillSheet.items.length > 1}
+                />
+              ) : effectiveWorksheet ? (
                 <>
                   {visibleRemixedCount > 0 && (
                     <div

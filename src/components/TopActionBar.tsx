@@ -11,6 +11,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
+  DRILL_QUESTION_COUNTS,
+  type DrillQuestionCount,
+} from '../engine/arithmeticDrills';
+import {
   clampStartNumber,
   countActivePaperCustomizations,
   DEFAULT_PAPER_OPTIONS,
@@ -53,6 +57,10 @@ export interface TopActionBarProps {
   isExamBuilder?: boolean;
   examQuestionCount?: number;
   examTopicCount?: number;
+  /** Optional Arithmetic Drills mode props (swaps Qs to 8..30 and hides tier) */
+  isDrillsMode?: boolean;
+  drillQuestionCount?: DrillQuestionCount;
+  onDrillQuestionCountChange?: (count: DrillQuestionCount) => void;
   /** Opens the AI Worksheet Remix modal for the active worksheet */
   onOpenAiRemix?: () => void;
   canAiRemix?: boolean;
@@ -148,6 +156,9 @@ export function TopActionBar({
   isExamBuilder = false,
   examQuestionCount = 0,
   examTopicCount = 0,
+  isDrillsMode = false,
+  drillQuestionCount = 16,
+  onDrillQuestionCountChange,
   onOpenAiRemix,
   canAiRemix,
 }: TopActionBarProps) {
@@ -235,7 +246,7 @@ export function TopActionBar({
           className="studio-transition order-1 inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:border-border-strong sm:text-[13px] lg:hidden"
         >
           <Menu className="h-4 w-4" />
-          <span>Syllabus</span>
+          <span>{isDrillsMode ? 'Drills' : 'Syllabus'}</span>
         </button>
 
         {/* Desktop collapsible left sidebar toggle (lg+ only) */}
@@ -260,35 +271,70 @@ export function TopActionBar({
           </button>
         )}
 
-        {/* Difficulty Tier Segmented Control (Row 2 on <640px, first on desktop) */}
-        <div
-          role="radiogroup"
-          aria-label="Difficulty tier"
-          className="order-6 inline-flex shrink-0 rounded-lg border border-border bg-surface p-0.5 sm:order-1"
-        >
-          {TIERS.map((item) => {
-            const active = tier === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => onTierChange(item.id)}
-                className={`studio-transition rounded-md px-1.5 py-1 text-[11.5px] font-medium sm:px-2 sm:text-[12.5px] ${
-                  active
-                    ? 'bg-ink text-white'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
+        {/* Difficulty Tier Segmented Control (hidden in Drills mode) */}
+        {!isDrillsMode && (
+          <div
+            role="radiogroup"
+            aria-label="Difficulty tier"
+            className="order-6 inline-flex shrink-0 rounded-lg border border-border bg-surface p-0.5 sm:order-1"
+          >
+            {TIERS.map((item) => {
+              const active = tier === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => onTierChange(item.id)}
+                  className={`studio-transition rounded-md px-1.5 py-1 text-[11.5px] font-medium sm:px-2 sm:text-[12.5px] ${
+                    active
+                      ? 'bg-ink text-white'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
-        {/* Question Count Segmented Control (or Exam Builder Summary Badge) */}
-        {isExamBuilder ? (
+        {/* Question Count Segmented Control (Drills 8..30, Exam Summary, or Single Topic 4..10) */}
+        {isDrillsMode && onDrillQuestionCountChange ? (
+          <div className="order-6 flex shrink-0 items-center gap-1 sm:order-1">
+            <span className="hidden text-[12.5px] font-medium text-ink-muted sm:inline">
+              Qs
+            </span>
+            <div
+              role="radiogroup"
+              aria-label="Drill question count"
+              data-testid="drill-count-selector"
+              className="inline-flex rounded-lg border border-border bg-surface p-0.5"
+            >
+              {DRILL_QUESTION_COUNTS.map((count) => {
+                const active = drillQuestionCount === count;
+                return (
+                  <button
+                    key={count}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    data-testid={`drill-count-${count}`}
+                    onClick={() => onDrillQuestionCountChange(count)}
+                    className={`studio-transition tabular-nums rounded-md px-1.5 py-1 text-[11.5px] font-medium sm:px-2 sm:text-[12.5px] ${
+                      active
+                        ? 'bg-ink text-white'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    {count}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : isExamBuilder ? (
           <div
             data-testid="exam-toolbar-summary"
             className="tabular-nums order-7 inline-flex shrink-0 items-center rounded-lg border border-border bg-surface px-2 py-1 text-[11.5px] font-semibold text-ink sm:order-2 sm:px-2.5 sm:text-[12.5px]"
