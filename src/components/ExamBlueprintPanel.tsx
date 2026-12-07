@@ -1,14 +1,10 @@
 import {
   ArrowDown,
   ArrowUp,
-  BookmarkCheck,
   Minus,
   Plus,
-  Save,
-  Trash2,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
 import {
   getSectionLetter,
   MAX_TOPIC_QUESTIONS,
@@ -18,148 +14,49 @@ import type { ExamBlueprint, SyllabusOutcome } from '../engine/types';
 
 export interface ExamBlueprintPanelProps {
   blueprint: ExamBlueprint;
-  presets: readonly ExamBlueprint[];
-  savedBlueprints: readonly ExamBlueprint[];
   outcomeByCode: ReadonlyMap<string, SyllabusOutcome>;
   totalQuestions: number;
   totalMarks: number;
-  onLoadBlueprint: (blueprint: ExamBlueprint) => void;
   onUpdateItemCount: (outcomeCode: string, nextCount: number) => void;
   onMoveItem: (index: number, direction: -1 | 1) => void;
   onRemoveItem: (outcomeCode: string) => void;
   onToggleSectionHeaders: (show: boolean) => void;
-  onSaveBlueprint: () => void;
-  onDeleteSavedBlueprint: (id: string) => void;
-  onClearBlueprint: () => void;
+  onBrowseTopics?: () => void;
 }
 
 export function ExamBlueprintPanel({
   blueprint,
-  presets,
-  savedBlueprints,
   outcomeByCode,
   totalQuestions,
   totalMarks,
-  onLoadBlueprint,
   onUpdateItemCount,
   onMoveItem,
   onRemoveItem,
   onToggleSectionHeaders,
-  onSaveBlueprint,
-  onDeleteSavedBlueprint,
-  onClearBlueprint,
+  onBrowseTopics,
 }: ExamBlueprintPanelProps) {
-  const [justSaved, setJustSaved] = useState(false);
-
-  const gradeSaved = savedBlueprints.filter((b) => b.grade === blueprint.grade);
-  const allOptions = [...presets, ...gradeSaved];
-  const isCurrentSaved = gradeSaved.some((b) => b.id === blueprint.id);
-
-  const handleSaveClick = () => {
-    onSaveBlueprint();
-    setJustSaved(true);
-    window.setTimeout(() => setJustSaved(false), 1800);
-  };
-
   return (
     <section
       aria-label="Exam Paper Blueprint"
       data-testid="exam-blueprint-panel"
-      className="border-b border-border bg-stage/40 px-4 py-3"
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3.5 py-3"
     >
-      {/* Preset & Saved Blueprint Picker */}
-      <div className="flex items-center gap-1.5">
-        <label htmlFor="exam-preset-select" className="sr-only">
-          Load Unit Test Preset or Saved Blueprint
-        </label>
-        <select
-          id="exam-preset-select"
-          value={
-            allOptions.some((b) => b.id === blueprint.id) ? blueprint.id : ''
-          }
-          onChange={(e) => {
-            const target = allOptions.find((b) => b.id === e.target.value);
-            if (target) onLoadBlueprint(target);
-          }}
-          className="min-w-0 flex-1 truncate rounded-lg border border-border bg-surface-elevated px-2.5 py-1.5 text-[12px] font-semibold text-ink focus:border-accent focus:outline-none"
-        >
-          <option value="" disabled>
-            Load Grade {blueprint.grade} Preset...
-          </option>
-          <optgroup label={`Grade ${blueprint.grade} Unit Test Presets`}>
-            {presets.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-              </option>
-            ))}
-          </optgroup>
-          {gradeSaved.length > 0 && (
-            <optgroup label="Saved Blueprints">
-              {gradeSaved.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.title}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
-
-        {isCurrentSaved && (
-          <button
-            type="button"
-            onClick={() => onDeleteSavedBlueprint(blueprint.id)}
-            title="Delete saved blueprint"
-            aria-label="Delete saved blueprint"
-            className="studio-transition shrink-0 rounded-lg border border-border bg-surface-elevated p-1.5 text-ink-muted hover:border-[#fecaca] hover:bg-[#fef2f2] hover:text-[#991b1b]"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        )}
-      </div>
-
-      {/* Live Totals + Save / Clear Actions */}
-      <div className="mt-2 flex items-center justify-between gap-2">
+      {/* Live Totals + Section Headers Toggle */}
+      <div className="flex items-center justify-between gap-2 pb-2">
         <div
           data-testid="exam-blueprint-totals"
-          className="tabular-nums text-[12px] font-semibold text-ink"
+          className="tabular-nums text-[12.5px] font-semibold text-ink"
         >
           {totalQuestions} {totalQuestions === 1 ? 'Q' : 'Qs'} · {totalMarks}{' '}
           {totalMarks === 1 ? 'mark' : 'marks'}
         </div>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={handleSaveClick}
-            disabled={blueprint.items.length === 0}
-            title="Save blueprint to this browser"
-            className="studio-transition inline-flex items-center gap-1 rounded-md border border-border bg-surface-elevated px-2 py-1 text-[11.5px] font-semibold text-ink hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {justSaved ? (
-              <>
-                <BookmarkCheck className="h-3 w-3 text-ready" />
-                <span className="text-ready">Saved</span>
-              </>
-            ) : (
-              <>
-                <Save className="h-3 w-3" />
-                <span>Save</span>
-              </>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={onClearBlueprint}
-            disabled={blueprint.items.length === 0}
-            title="Clear all selected topics"
-            className="studio-transition rounded-md border border-border bg-surface-elevated px-2 py-1 text-[11.5px] font-medium text-ink-muted hover:border-border-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            Clear
-          </button>
-        </div>
+        <span className="tabular-nums rounded-md bg-stage px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
+          {blueprint.items.length}{' '}
+          {blueprint.items.length === 1 ? 'part' : 'parts'}
+        </span>
       </div>
 
-      {/* Part A/B/C Section Headers Toggle */}
-      <label className="mt-2 flex cursor-pointer items-center gap-2 text-[12px] font-medium text-ink select-none">
+      <label className="mb-2.5 flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-elevated px-2.5 py-1.5 text-[12px] font-medium text-ink select-none">
         <input
           type="checkbox"
           checked={blueprint.showSectionHeaders}
@@ -169,16 +66,18 @@ export function ExamBlueprintPanel({
         <span>Part A / B / C Section Headers</span>
       </label>
 
-      {/* Selected Topics List */}
+      {/* Full-Height Selected Topics List (Zero Nested Scrollbars) */}
       {blueprint.items.length === 0 ? (
-        <p className="mt-2 rounded-lg border border-dashed border-border-strong bg-surface px-2.5 py-2 text-center text-[11.5px] text-ink-muted">
-          Click outcomes below to add topics, or load a preset above.
-        </p>
+        <div className="rounded-lg border border-dashed border-border-strong bg-surface-elevated px-3 py-5 text-center">
+          <p className="text-[12.5px] font-medium text-ink">
+            No topics in this exam yet
+          </p>
+          <p className="mt-1 text-[11.5px] leading-snug text-ink-muted">
+            Add outcomes from Browse Topics or load a preset from the top bar.
+          </p>
+        </div>
       ) : (
-        <ul
-          aria-label="Selected exam topics"
-          className="mt-2 max-h-[168px] space-y-1.5 overflow-y-auto pr-0.5"
-        >
+        <ul aria-label="Selected exam topics" className="space-y-1.5">
           {blueprint.items.map((item, idx) => {
             const outcome = outcomeByCode.get(item.outcomeCode.toUpperCase());
             const partLetter = getSectionLetter(idx);
@@ -268,6 +167,19 @@ export function ExamBlueprintPanel({
             );
           })}
         </ul>
+      )}
+
+      {/* Quick "+ Add More Topics" button */}
+      {onBrowseTopics && (
+        <button
+          type="button"
+          onClick={onBrowseTopics}
+          data-testid="exam-add-more-topics-btn"
+          className="studio-transition mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-accent/60 bg-accent-soft/60 px-3 py-2 text-[12px] font-semibold text-accent hover:border-accent hover:bg-accent hover:text-white"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>Add More Topics</span>
+        </button>
       )}
     </section>
   );

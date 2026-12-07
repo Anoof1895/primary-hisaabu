@@ -524,7 +524,7 @@ export function MarkbookWorkspace() {
                   }
                   spellCheck={false}
                   placeholder="Mental Maths"
-                  className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none sm:w-[150px] sm:flex-none"
+                  className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none sm:w-[130px] sm:flex-none xl:w-[150px] xl:text-[13px]"
                 />
                 <label htmlFor="markbook-class-name" className="sr-only">
                   Class name
@@ -541,7 +541,7 @@ export function MarkbookWorkspace() {
                   }
                   spellCheck={false}
                   placeholder="4B"
-                  className="w-[64px] shrink-0 rounded-lg border border-border bg-surface px-2 py-1.5 text-[13px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none sm:w-[68px] sm:px-2.5"
+                  className="w-[58px] shrink-0 rounded-lg border border-border bg-surface px-2 py-1.5 text-[12.5px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none sm:w-[62px] xl:w-[68px] xl:text-[13px]"
                 />
                 <div
                   role="radiogroup"
@@ -557,7 +557,7 @@ export function MarkbookWorkspace() {
                       onClick={() =>
                         mutateActiveClass((cls) => ({ ...cls, grade: g }))
                       }
-                      className={`studio-transition rounded-md px-2 py-1 text-[12.5px] font-semibold ${
+                      className={`studio-transition rounded-md px-1.5 py-1 text-[12px] font-semibold xl:px-2 xl:text-[12.5px] ${
                         activeClass.grade === g
                           ? 'bg-ink text-white'
                           : 'text-ink-muted hover:text-ink'
@@ -571,45 +571,46 @@ export function MarkbookWorkspace() {
             </div>
 
             {/* Right: Scan AI (Primary CTA), Print Blank Register, Export Excel, Scanner Settings, More */}
-            <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:gap-2">
+            <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
               <button
                 type="button"
                 onClick={() => setShowScanReview(true)}
-                className="studio-transition inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-[13.5px] font-semibold text-white hover:bg-accent-hover sm:min-h-0 sm:w-auto sm:py-1.5 sm:text-[13px]"
+                className="studio-transition inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-2.5 py-2 text-[13px] font-semibold text-white hover:bg-accent-hover sm:min-h-0 sm:w-auto sm:py-1.5 sm:text-[12.5px] xl:px-3 xl:text-[13px]"
               >
-                <Camera className="h-4 w-4" />
-                <span>Scan Paper Photo (AI)</span>
+                <Camera className="h-4 w-4 shrink-0" />
+                <span className="xl:hidden">Scan Photo (AI)</span>
+                <span className="hidden xl:inline">Scan Paper Photo (AI)</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => downloadMarkbookExcel(activeClass, gradingBands)}
-                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 sm:text-[13px]"
+                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[12px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 xl:px-2.5 xl:text-[13px]"
               >
-                <FileSpreadsheet className="h-4 w-4 text-ready" />
-                <span className="sm:hidden">Excel</span>
-                <span className="hidden sm:inline">Export Excel (.xlsx)</span>
+                <FileSpreadsheet className="h-4 w-4 shrink-0 text-ready" />
+                <span className="xl:hidden">Excel</span>
+                <span className="hidden xl:inline">Export Excel (.xlsx)</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 sm:text-[13px]"
+                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[12px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 xl:px-2.5 xl:text-[13px]"
               >
-                <Printer className="h-4 w-4 text-ink-muted" />
-                <span className="sm:hidden">Register</span>
-                <span className="hidden sm:inline">Print Blank Register</span>
+                <Printer className="h-4 w-4 shrink-0 text-ink-muted" />
+                <span className="xl:hidden">Register</span>
+                <span className="hidden xl:inline">Print Blank Register</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowScannerSettings(true)}
-                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 sm:text-[13px]"
+                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[12px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 xl:px-2.5 xl:text-[13px]"
               >
-                <Settings className="h-4 w-4 text-ink-muted" />
-                <span className="sm:hidden">Settings</span>
-                <span className="hidden sm:inline">Scanner Settings</span>
-                <span className="tabular-nums text-[12px] text-ink-muted">
+                <Settings className="h-4 w-4 shrink-0 text-ink-muted" />
+                <span className="xl:hidden">Scanner</span>
+                <span className="hidden xl:inline">Scanner Settings</span>
+                <span className="tabular-nums text-[11.5px] text-ink-muted">
                   ({proxyStatus.configured ? proxyStatus.keyCount : keyPool.keys.length})
                 </span>
               </button>

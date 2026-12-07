@@ -11,6 +11,7 @@ import {
 } from './components/StudioModeHeader';
 import {
   StudioSidebar,
+  type ExamSidebarSubTab,
   type WorksheetBuilderMode,
 } from './components/StudioSidebar';
 import { TopActionBar } from './components/TopActionBar';
@@ -151,6 +152,7 @@ export function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
   const [worksheetMode, setWorksheetMode] =
     useState<WorksheetBuilderMode>('single');
+  const [examSubTab, setExamSubTab] = useState<ExamSidebarSubTab>('my-exam');
   const [drillConfig, setDrillConfig] = useState<ArithmeticDrillConfig>(() =>
     createDefaultDrillConfig(initialDeepLink.grade ?? 4),
   );
@@ -730,21 +732,16 @@ export function App() {
   const examPanelNode = (
     <ExamBlueprintPanel
       blueprint={examBlueprint}
-      presets={gradePresets}
-      savedBlueprints={savedBlueprints}
       outcomeByCode={outcomeByCode}
       totalQuestions={examTotalQuestions}
       totalMarks={examTotalMarks}
-      onLoadBlueprint={handleLoadBlueprint}
       onUpdateItemCount={handleUpdateBlueprintCount}
       onMoveItem={handleMoveBlueprintItem}
       onRemoveItem={handleRemoveBlueprintItem}
       onToggleSectionHeaders={(show) =>
         setExamBlueprint((prev) => ({ ...prev, showSectionHeaders: show }))
       }
-      onSaveBlueprint={handleSaveCurrentBlueprint}
-      onDeleteSavedBlueprint={handleDeleteSavedBlueprint}
-      onClearBlueprint={handleClearBlueprint}
+      onBrowseTopics={() => setExamSubTab('browse')}
     />
   );
 
@@ -882,6 +879,8 @@ export function App() {
                 onToggleBlueprintOutcome={handleToggleBlueprintOutcome}
                 examPanel={examPanelNode}
                 drillsPanel={drillsPanelNode}
+                examSubTab={examSubTab}
+                onExamSubTabChange={setExamSubTab}
               />
             </div>
           )}
@@ -916,6 +915,8 @@ export function App() {
                   onToggleBlueprintOutcome={handleToggleBlueprintOutcome}
                   examPanel={examPanelNode}
                   drillsPanel={drillsPanelNode}
+                  examSubTab={examSubTab}
+                  onExamSubTabChange={setExamSubTab}
                 />
               </div>
             </div>
@@ -947,6 +948,13 @@ export function App() {
               isExamBuilder={worksheetMode === 'exam'}
               examQuestionCount={examTotalQuestions}
               examTopicCount={examBlueprint.items.length}
+              examBlueprint={examBlueprint}
+              examPresets={gradePresets}
+              examSavedBlueprints={savedBlueprints}
+              onLoadExamBlueprint={handleLoadBlueprint}
+              onSaveExamBlueprint={handleSaveCurrentBlueprint}
+              onDeleteSavedExamBlueprint={handleDeleteSavedBlueprint}
+              onClearExamBlueprint={handleClearBlueprint}
               isDrillsMode={worksheetMode === 'drills'}
               drillQuestionCount={drillConfig.questionCount}
               onDrillQuestionCountChange={handleDrillQuestionCountChange}

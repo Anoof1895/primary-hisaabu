@@ -59,7 +59,7 @@ export function PuzzlesSidebar({
       </div>
 
       {/* Grade Segmented Toggle */}
-      <div className="border-b border-border px-4 py-3">
+      <div className="border-b border-border px-3.5 py-2.5">
         <div
           role="tablist"
           aria-label="Select puzzle grade"
@@ -74,7 +74,7 @@ export function PuzzlesSidebar({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onGradeChange(g)}
-                className={`studio-transition rounded-md px-1 py-1.5 text-[12.5px] font-semibold whitespace-nowrap sm:text-[13px] ${
+                className={`studio-transition rounded-md px-1 py-1 text-[12.5px] font-semibold whitespace-nowrap ${
                   active
                     ? 'bg-surface-elevated text-ink shadow-xs'
                     : 'text-ink-muted hover:text-ink'
@@ -87,9 +87,9 @@ export function PuzzlesSidebar({
         </div>
       </div>
 
-      {/* Curriculum Units List */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        <h3 className="px-2 pb-2 text-[13px] font-semibold text-ink-muted">
+      {/* Curriculum Units + Covered Outcomes (Single Smooth Scroll Container) */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5">
+        <h3 className="px-2 pb-1.5 text-[12px] font-semibold text-ink-muted">
           Grade {grade} Curriculum Units
         </h3>
         {units.length === 0 ? (
@@ -113,7 +113,7 @@ export function PuzzlesSidebar({
           </div>
         ) : (
           <>
-            <div role="listbox" aria-label="Curriculum units" className="space-y-1">
+            <div role="listbox" aria-label="Curriculum units" className="space-y-0.5">
               {units.map((unit) => {
                 const active = unit.id === selectedUnitId;
                 return (
@@ -126,7 +126,7 @@ export function PuzzlesSidebar({
                       onSelectUnit(unit.id);
                       onCloseMobile?.();
                     }}
-                    className={`studio-transition flex w-full flex-col rounded-lg border px-3 py-2 text-left ${
+                    className={`studio-transition flex w-full flex-col rounded-lg border px-2.5 py-1.5 text-left ${
                       active
                         ? 'border-accent/45 bg-accent-soft text-ink'
                         : 'border-transparent bg-transparent text-ink hover:border-border hover:bg-surface-elevated'
@@ -134,14 +134,14 @@ export function PuzzlesSidebar({
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <span
-                        className={`text-[13.5px] font-semibold leading-snug ${
+                        className={`text-[13px] font-semibold leading-snug ${
                           active ? 'text-accent' : 'text-ink'
                         }`}
                       >
                         {unit.shortCode} · {unit.title}
                       </span>
                     </div>
-                    <span className="tabular-nums mt-0.5 text-[12px] text-ink-muted">
+                    <span className="tabular-nums mt-0.5 text-[11.5px] text-ink-muted">
                       {unit.codeRangeLabel} ({unit.outcomeCodes.length} outcomes)
                     </span>
                   </button>
@@ -149,12 +149,12 @@ export function PuzzlesSidebar({
               })}
             </div>
 
-            {/* Included NIE Outcomes Coverage Summary */}
-            <div className="mt-4 border-t border-border px-2 pt-3">
-              <h4 className="text-[12.5px] font-semibold text-ink">
+            {/* Included NIE Outcomes Coverage Summary (Same Single Scroll Flow) */}
+            <div className="mt-3 border-t border-border px-2 pt-2.5">
+              <h4 className="text-[12px] font-semibold text-ink">
                 Covered NIE Outcomes ({activeOutcomes.length})
               </h4>
-              <ul className="mt-1.5 space-y-1.5 text-[12px] leading-snug text-ink-muted">
+              <ul className="mt-1.5 space-y-1 text-[11.5px] leading-snug text-ink-muted">
                 {activeOutcomes.map((o) => (
                   <li key={o.code} className="flex gap-1.5">
                     <span className="tabular-nums shrink-0 font-semibold text-ink">

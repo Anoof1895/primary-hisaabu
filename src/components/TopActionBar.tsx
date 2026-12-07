@@ -1,13 +1,18 @@
 import {
+  BookmarkCheck,
+  Check,
   ChevronDown,
+  FolderOpen,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Printer,
   RefreshCw,
   RotateCcw,
+  Save,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -28,6 +33,7 @@ import type {
   AnswerLinesOption,
   ColumnLayoutOption,
   DifficultyTier,
+  ExamBlueprint,
   PaperOptions,
   PaperOrientation,
   PaperSpacing,
@@ -53,10 +59,17 @@ export interface TopActionBarProps {
   onOpenMobileSidebar: () => void;
   sidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
-  /** Optional Exam Builder summary displayed in place of single-topic Qs selector */
+  /** Optional Exam Builder summary & Presets/Saved popover props */
   isExamBuilder?: boolean;
   examQuestionCount?: number;
   examTopicCount?: number;
+  examBlueprint?: ExamBlueprint;
+  examPresets?: readonly ExamBlueprint[];
+  examSavedBlueprints?: readonly ExamBlueprint[];
+  onLoadExamBlueprint?: (blueprint: ExamBlueprint) => void;
+  onSaveExamBlueprint?: () => void;
+  onDeleteSavedExamBlueprint?: (id: string) => void;
+  onClearExamBlueprint?: () => void;
   /** Optional Arithmetic Drills mode props (swaps Qs to 8..30 and hides tier) */
   isDrillsMode?: boolean;
   drillQuestionCount?: DrillQuestionCount;
@@ -156,6 +169,13 @@ export function TopActionBar({
   isExamBuilder = false,
   examQuestionCount = 0,
   examTopicCount = 0,
+  examBlueprint,
+  examPresets = [],
+  examSavedBlueprints = [],
+  onLoadExamBlueprint,
+  onSaveExamBlueprint,
+  onDeleteSavedExamBlueprint,
+  onClearExamBlueprint,
   isDrillsMode = false,
   drillQuestionCount = 16,
   onDrillQuestionCountChange,
@@ -163,28 +183,44 @@ export function TopActionBar({
   canAiRemix,
 }: TopActionBarProps) {
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const [justSavedExam, setJustSavedExam] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const presetsPopoverRef = useRef<HTMLDivElement>(null);
 
   const activeCount = countActivePaperCustomizations(paperOptions);
   const hasAnyCustomization =
     activeCount > 0 ||
     paperOptions.schoolName !== DEFAULT_PAPER_OPTIONS.schoolName;
 
+  const gradeSavedBlueprints = examBlueprint
+    ? examSavedBlueprints.filter((b) => b.grade === examBlueprint.grade)
+    : [];
+
   useEffect(() => {
-    if (!optionsOpen) return;
+    if (!optionsOpen && !presetsOpen) return;
 
     const handlePointerDown = (event: MouseEvent) => {
       if (
+        optionsOpen &&
         popoverRef.current &&
         !popoverRef.current.contains(event.target as Node)
       ) {
         setOptionsOpen(false);
+      }
+      if (
+        presetsOpen &&
+        presetsPopoverRef.current &&
+        !presetsPopoverRef.current.contains(event.target as Node)
+      ) {
+        setPresetsOpen(false);
       }
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOptionsOpen(false);
+        setPresetsOpen(false);
       }
     };
 
@@ -194,7 +230,14 @@ export function TopActionBar({
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [optionsOpen]);
+  }, [optionsOpen, presetsOpen]);
+
+  const handleSaveExamClick = () => {
+    if (!onSaveExamBlueprint) return;
+    onSaveExamBlueprint();
+    setJustSavedExam(true);
+    window.setTimeout(() => setJustSavedExam(false), 1800);
+  };
 
   const setOrientation = (orientation: PaperOrientation) => {
     onPaperOptionsChange((prev) => ({ ...prev, orientation }));
@@ -335,12 +378,222 @@ export function TopActionBar({
             </div>
           </div>
         ) : isExamBuilder ? (
-          <div
-            data-testid="exam-toolbar-summary"
-            className="tabular-nums order-7 inline-flex shrink-0 items-center rounded-lg border border-border bg-surface px-2 py-1 text-[11.5px] font-semibold text-ink sm:order-2 sm:px-2.5 sm:text-[12.5px]"
-          >
-            {examQuestionCount} {examQuestionCount === 1 ? 'Q' : 'Qs'} ·{' '}
-            {examTopicCount} {examTopicCount === 1 ? 'Topic' : 'Topics'}
+          <div className="order-7 flex shrink-0 items-center gap-1.5 sm:order-2">
+            <div
+              data-testid="exam-toolbar-summary"
+              title={`${examQuestionCount} ${examQuestionCount === 1 ? 'Question' : 'Questions'} across ${examTopicCount} ${examTopicCount === 1 ? 'Topic' : 'Topics'}`}
+              className="tabular-nums inline-flex shrink-0 items-center rounded-lg border border-border bg-surface px-2 py-1 text-[11.5px] font-semibold text-ink sm:text-[12px] 2xl:px-2.5 2xl:text-[12.5px]"
+            >
+              <span className="2xl:hidden">
+                {examQuestionCount}Q · {examTopicCount}T
+              </span>
+              <span className="hidden 2xl:inline">
+                {examQuestionCount} {examQuestionCount === 1 ? 'Q' : 'Qs'} ·{' '}
+                {examTopicCount} {examTopicCount === 1 ? 'Topic' : 'Topics'}
+              </span>
+            </div>
+
+            {examBlueprint && onLoadExamBlueprint && (
+              <div ref={presetsPopoverRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setPresetsOpen((v) => !v)}
+                  aria-expanded={presetsOpen}
+                  aria-haspopup="dialog"
+                  data-testid="exam-presets-popover-btn"
+                  className={`studio-transition inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[11.5px] font-semibold sm:px-2.5 sm:text-[12.5px] ${
+                    presetsOpen
+                      ? 'border-accent bg-accent-soft text-accent'
+                      : justSavedExam
+                        ? 'border-ready/40 bg-ready-bg text-ready'
+                        : 'border-border bg-surface text-ink hover:border-border-strong'
+                  }`}
+                >
+                  {justSavedExam ? (
+                    <BookmarkCheck className="h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <FolderOpen className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+                  )}
+                  <span className="whitespace-nowrap">
+                    {justSavedExam
+                      ? 'Saved'
+                      : gradeSavedBlueprints.length > 0
+                        ? `Presets (${gradeSavedBlueprints.length})`
+                        : 'Presets'}
+                  </span>
+                  <ChevronDown
+                    className={`studio-transition h-3 w-3 shrink-0 opacity-75 ${
+                      presetsOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {presetsOpen && (
+                  <>
+                    <div
+                      aria-hidden="true"
+                      onClick={() => setPresetsOpen(false)}
+                      className="fixed inset-0 z-40 bg-ink/35 sm:hidden"
+                    />
+                    <div
+                      role="dialog"
+                      aria-label="Exam Presets and Saved Blueprints"
+                      data-testid="exam-presets-popover"
+                      className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[78dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3 shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:mt-1.5 sm:w-[300px] sm:pb-3 sm:shadow-lg"
+                    >
+                      {/* Save & Clear Actions */}
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={handleSaveExamClick}
+                          disabled={examBlueprint.items.length === 0}
+                          data-testid="exam-save-blueprint-btn"
+                          className={`studio-transition inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
+                            justSavedExam
+                              ? 'bg-ready text-white'
+                              : 'bg-ink text-white hover:bg-ink/90'
+                          }`}
+                        >
+                          {justSavedExam ? (
+                            <>
+                              <BookmarkCheck className="h-3.5 w-3.5" />
+                              <span>Saved ✓</span>
+                            </>
+                          ) : (
+                            <>
+                              <Save className="h-3.5 w-3.5" />
+                              <span>Save Blueprint</span>
+                            </>
+                          )}
+                        </button>
+                        {onClearExamBlueprint && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClearExamBlueprint();
+                              setPresetsOpen(false);
+                            }}
+                            disabled={examBlueprint.items.length === 0}
+                            data-testid="exam-clear-blueprint-btn"
+                            className="studio-transition rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12px] font-medium text-ink-muted hover:border-[#fecaca] hover:bg-[#fef2f2] hover:text-[#991b1b] disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Curated Grade Unit Test Presets */}
+                      <div className="mt-2.5 border-t border-border pt-2.5">
+                        <p className="mb-1.5 text-[10.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase">
+                          Grade {examBlueprint.grade} Unit Test Presets
+                        </p>
+                        <ul className="space-y-1">
+                          {examPresets.map((preset) => {
+                            const active = preset.id === examBlueprint.id;
+                            const totalPresetQs = preset.items.reduce(
+                              (sum, i) => sum + i.count,
+                              0,
+                            );
+                            return (
+                              <li key={preset.id}>
+                                <button
+                                  type="button"
+                                  data-testid={`exam-preset-item-${preset.id}`}
+                                  onClick={() => {
+                                    onLoadExamBlueprint(preset);
+                                    setPresetsOpen(false);
+                                  }}
+                                  className={`studio-transition flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left ${
+                                    active
+                                      ? 'border-accent/50 bg-accent-soft text-accent'
+                                      : 'border-border bg-surface text-ink hover:border-border-strong'
+                                  }`}
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <div className="truncate text-[12px] font-semibold">
+                                      {preset.title}
+                                    </div>
+                                    <div className="tabular-nums text-[10.5px] text-ink-muted">
+                                      {totalPresetQs} Qs · {preset.items.length}{' '}
+                                      topics
+                                    </div>
+                                  </div>
+                                  {active && (
+                                    <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
+                                  )}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+
+                      {/* Saved Blueprints */}
+                      <div className="mt-2.5 border-t border-border pt-2.5">
+                        <p className="mb-1.5 text-[10.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase">
+                          Saved Blueprints ({gradeSavedBlueprints.length})
+                        </p>
+                        {gradeSavedBlueprints.length === 0 ? (
+                          <p className="py-1.5 text-center text-[11.5px] text-ink-muted">
+                            No saved Grade {examBlueprint.grade} blueprints yet.
+                          </p>
+                        ) : (
+                          <ul className="space-y-1">
+                            {gradeSavedBlueprints.map((saved) => {
+                              const active = saved.id === examBlueprint.id;
+                              const totalSavedQs = saved.items.reduce(
+                                (sum, i) => sum + i.count,
+                                0,
+                              );
+                              return (
+                                <li
+                                  key={saved.id}
+                                  className={`flex items-center justify-between gap-1.5 rounded-lg border px-2 py-1.5 ${
+                                    active
+                                      ? 'border-accent/50 bg-accent-soft'
+                                      : 'border-border bg-surface'
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onLoadExamBlueprint(saved);
+                                      setPresetsOpen(false);
+                                    }}
+                                    className="min-w-0 flex-1 text-left"
+                                  >
+                                    <div className="truncate text-[12px] font-semibold text-ink">
+                                      {saved.title}
+                                    </div>
+                                    <div className="tabular-nums text-[10.5px] text-ink-muted">
+                                      {totalSavedQs} Qs · {saved.items.length}{' '}
+                                      topics
+                                    </div>
+                                  </button>
+                                  {onDeleteSavedExamBlueprint && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onDeleteSavedExamBlueprint(saved.id)
+                                      }
+                                      title="Delete saved blueprint"
+                                      aria-label={`Delete ${saved.title}`}
+                                      className="rounded p-1 text-ink-muted hover:bg-[#fef2f2] hover:text-[#991b1b]"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <div className="order-7 flex shrink-0 items-center gap-1 sm:order-2">
@@ -423,8 +676,8 @@ export function TopActionBar({
               }`}
             />
           </button>
-          <span className="whitespace-nowrap sm:hidden">Key</span>
-          <span className="hidden whitespace-nowrap sm:inline">Answer Key</span>
+          <span className="whitespace-nowrap 2xl:hidden">Key</span>
+          <span className="hidden whitespace-nowrap 2xl:inline">Answer Key</span>
         </label>
 
         {/* Sheet Options Popover Trigger & Panel (Row 1 on <640px) */}
@@ -442,10 +695,10 @@ export function TopActionBar({
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-            <span className="sm:hidden" aria-hidden="true">
+            <span className="2xl:hidden" aria-hidden="true">
               Options
             </span>
-            <span className="hidden sm:inline">Sheet Options</span>
+            <span className="hidden 2xl:inline">Sheet Options</span>
             {activeCount > 0 && (
               <span
                 data-testid="sheet-options-badge"
@@ -830,7 +1083,8 @@ export function TopActionBar({
             className="studio-transition order-3 inline-flex shrink-0 items-center gap-1 rounded-lg border border-accent/40 bg-accent-soft px-2 py-1.5 text-[12px] font-semibold text-accent whitespace-nowrap hover:border-accent hover:bg-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-45 sm:order-6 sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[12.5px] lg:ml-auto"
           >
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
-            <span>AI Remix</span>
+            <span className="2xl:hidden">Remix</span>
+            <span className="hidden 2xl:inline">AI Remix</span>
           </button>
         )}
 

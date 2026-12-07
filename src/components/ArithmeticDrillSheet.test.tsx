@@ -33,8 +33,15 @@ describe('Arithmetic Drills UI, Sidebar Integration & Answer Key Sync', () => {
     render(<App />);
     fireEvent.click(screen.getByTestId('worksheet-mode-drills'));
 
-    // Enable Place-Value Grid Boxes for Addition vertical stack
+    // Advanced Options is collapsed by default for clean laptop screens
+    expect(
+      screen.queryByTestId('drill-grid-boxes-checkbox'),
+    ).not.toBeInTheDocument();
+
+    // Expand Advanced Options and enable Place-Value Grid Boxes for Addition vertical stack
+    fireEvent.click(screen.getByTestId('drill-advanced-toggle'));
     fireEvent.click(screen.getByTestId('drill-grid-boxes-checkbox'));
+    expect(screen.getByTestId('drill-advanced-badge')).toHaveTextContent('1');
     expect(screen.getByTestId('drill-render-vertical-grid-1')).toBeInTheDocument();
 
     // Switch to Times Tables Sprint preset -> enables Horizontal + Timed Sprint Strip + 24 Qs

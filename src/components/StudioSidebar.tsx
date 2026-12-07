@@ -1,5 +1,5 @@
 import { Check, Search, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { STRANDS } from '../data/syllabus';
 import type {
   ExamBlueprint,
@@ -9,6 +9,14 @@ import type {
 } from '../engine/types';
 
 export type WorksheetBuilderMode = 'single' | 'exam' | 'drills';
+export type ExamSidebarSubTab = 'my-exam' | 'browse';
+
+const COMPACT_STRAND_LABELS: Record<StrandId, string> = {
+  NA: 'Number',
+  MG: 'Geometry',
+  CD: 'Data',
+  MPS: 'MPS',
+};
 
 export interface StudioSidebarProps {
   grade: Grade;
@@ -29,6 +37,9 @@ export interface StudioSidebarProps {
   onToggleBlueprintOutcome?: (code: string) => void;
   examPanel?: ReactNode;
   drillsPanel?: ReactNode;
+  /** Controlled or uncontrolled Exam Builder 2-tab state (`My Exam` | `Browse Topics`) */
+  examSubTab?: ExamSidebarSubTab;
+  onExamSubTabChange?: (tab: ExamSidebarSubTab) => void;
 }
 
 export function StudioSidebar({
@@ -49,15 +60,32 @@ export function StudioSidebar({
   onToggleBlueprintOutcome,
   examPanel,
   drillsPanel,
+  examSubTab: controlledExamSubTab,
+  onExamSubTabChange,
 }: StudioSidebarProps) {
+  const [internalExamSubTab, setInternalExamSubTab] =
+    useState<ExamSidebarSubTab>('my-exam');
+
+  const activeExamSubTab = controlledExamSubTab ?? internalExamSubTab;
+  const setExamSubTab = (tab: ExamSidebarSubTab) => {
+    if (onExamSubTabChange) {
+      onExamSubTabChange(tab);
+    } else {
+      setInternalExamSubTab(tab);
+    }
+  };
+
   const isExamMode = worksheetMode === 'exam' && Boolean(examBlueprint);
   const isDrillsMode = worksheetMode === 'drills';
+  const showBrowseOutcomes = !isDrillsMode && (!isExamMode || activeExamSubTab === 'browse');
+
   const blueprintCountMap = new Map<string, number>();
   if (isExamMode && examBlueprint) {
     for (const item of examBlueprint.items) {
       blueprintCountMap.set(item.outcomeCode.toUpperCase(), item.count);
     }
   }
+
   return (
     <aside
       aria-label="NIE Syllabus Browser"
@@ -65,13 +93,13 @@ export function StudioSidebar({
     >
       {/* Masthead */}
       <div
-        className={`flex items-start justify-between border-b border-border px-5 py-4 ${
+        className={`flex items-start justify-between border-b border-border px-4 py-3 ${
           hideDesktopMasthead ? 'lg:hidden' : ''
         }`}
       >
         <div>
-          <div className="flex items-baseline gap-2.5">
-            <h1 className="text-[20px] font-bold tracking-[-0.025em] text-ink leading-tight">
+          <div className="flex items-baseline gap-2">
+            <h1 className="text-[19px] font-bold tracking-[-0.025em] text-ink leading-tight">
               Primary Hisaabu
             </h1>
           </div>
@@ -94,8 +122,8 @@ export function StudioSidebar({
         )}
       </div>
 
-      {/* Grade Segmented Toggle */}
-      <div className="border-b border-border px-5 py-3.5">
+      {/* Top Controls: Grade + Mode Switch + Optional Exam Sub-Tabs + Search */}
+      <div className="border-b border-border px-3.5 py-2.5">
         <div
           role="tablist"
           aria-label="Select grade"
@@ -110,7 +138,7 @@ export function StudioSidebar({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onGradeChange(g)}
-                className={`studio-transition rounded-md px-1 py-1.5 text-[12.5px] font-semibold whitespace-nowrap sm:text-[13px] ${
+                className={`studio-transition rounded-md px-1 py-1 text-[12.5px] font-semibold whitespace-nowrap ${
                   active
                     ? 'bg-surface-elevated text-ink shadow-xs'
                     : 'text-ink-muted hover:text-ink'
@@ -127,7 +155,7 @@ export function StudioSidebar({
           <div
             role="tablist"
             aria-label="Worksheet builder mode"
-            className="mt-2.5 grid grid-cols-[1.12fr_1.12fr_0.76fr] rounded-lg border border-border bg-stage/60 p-0.5"
+            className="mt-2 grid grid-cols-[1.12fr_1.12fr_0.76fr] rounded-lg border border-border bg-stage/60 p-0.5"
           >
             {(
               [
@@ -145,7 +173,7 @@ export function StudioSidebar({
                   aria-selected={active}
                   data-testid={`worksheet-mode-${tab.id}`}
                   onClick={() => onWorksheetModeChange(tab.id)}
-                  className={`studio-transition rounded-md px-1 py-1.5 text-[11.5px] font-semibold whitespace-nowrap ${
+                  className={`studio-transition rounded-md px-1 py-1 text-[11.5px] font-semibold whitespace-nowrap ${
                     active
                       ? 'bg-accent text-white shadow-xs'
                       : 'text-ink-muted hover:text-ink'
@@ -158,12 +186,50 @@ export function StudioSidebar({
           </div>
         )}
 
-        {/* Search Input (Single Topic & Exam Builder only) */}
-        {!isDrillsMode && (
-          <div className="relative mt-3">
+        {/* Exam Builder 2-Tab Switch: My Exam (N) | Browse Topics (Zero Nested Scrollbars) */}
+        {isExamMode && examBlueprint && (
+          <div
+            role="tablist"
+            aria-label="Exam builder view"
+            className="mt-2 grid grid-cols-2 rounded-lg border border-border bg-stage/55 p-0.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeExamSubTab === 'my-exam'}
+              data-testid="exam-subtab-my-exam"
+              onClick={() => setExamSubTab('my-exam')}
+              className={`studio-transition tabular-nums rounded-md px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap ${
+                activeExamSubTab === 'my-exam'
+                  ? 'bg-ink text-white shadow-xs'
+                  : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              My Exam ({examBlueprint.items.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeExamSubTab === 'browse'}
+              data-testid="exam-subtab-browse"
+              onClick={() => setExamSubTab('browse')}
+              className={`studio-transition rounded-md px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap ${
+                activeExamSubTab === 'browse'
+                  ? 'bg-ink text-white shadow-xs'
+                  : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              Browse Topics
+            </button>
+          </div>
+        )}
+
+        {/* Search Input (Single Topic, Teach & Exam Browse Topics only) */}
+        {showBrowseOutcomes && (
+          <div className="relative mt-2">
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-muted"
+              className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
             />
             <input
               type="search"
@@ -171,14 +237,14 @@ export function StudioSidebar({
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search NIE code or topic..."
               aria-label="Search syllabus outcomes"
-              className="studio-transition w-full rounded-lg border border-border bg-surface-elevated py-2 pr-8 pl-9 text-[13px] text-ink placeholder:text-ink-muted/80 focus:border-accent focus:outline-none"
+              className="studio-transition w-full rounded-lg border border-border bg-surface-elevated py-1.5 pr-7 pl-8 text-[12.5px] text-ink placeholder:text-ink-muted/80 focus:border-accent focus:outline-none"
             />
             {searchQuery.length > 0 && (
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
                 aria-label="Clear search"
-                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-ink-muted hover:text-ink"
+                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 text-ink-muted hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -187,31 +253,33 @@ export function StudioSidebar({
         )}
       </div>
 
+      {/* Main Single-Scroll Body Area */}
       {isDrillsMode ? (
         drillsPanel
+      ) : isExamMode && activeExamSubTab === 'my-exam' ? (
+        examPanel
       ) : (
         <>
-          {/* Exam Blueprint Panel (Exam Builder mode only) */}
-          {isExamMode && examPanel}
-
-          {/* Strand Filter Tabs */}
+          {/* Compact Single-Row Strand Filter Strip */}
           <div
             role="tablist"
             aria-label="Filter by NIE strand"
-            className="flex flex-wrap gap-1 border-b border-border px-4 py-2.5"
+            data-testid="sidebar-strand-strip"
+            className="grid grid-cols-5 gap-0.5 border-b border-border bg-surface px-2.5 py-1.5"
           >
             <button
               type="button"
               role="tab"
               aria-selected={strandId === 'ALL'}
               onClick={() => onStrandChange('ALL')}
-              className={`studio-transition rounded-md px-2.5 py-1 text-[13px] font-medium ${
+              title="All strands"
+              className={`studio-transition rounded-md px-1 py-1 text-center text-[11px] font-semibold whitespace-nowrap ${
                 strandId === 'ALL'
                   ? 'bg-ink text-white'
                   : 'text-ink-muted hover:bg-border/50 hover:text-ink'
               }`}
             >
-              All strands
+              All
             </button>
             {STRANDS.map((strand) => {
               const active = strandId === strand.id;
@@ -223,26 +291,30 @@ export function StudioSidebar({
                   aria-selected={active}
                   onClick={() => onStrandChange(strand.id)}
                   title={strand.name}
-                  className={`studio-transition rounded-md px-2.5 py-1 text-[13px] font-medium ${
+                  className={`studio-transition rounded-md px-1 py-1 text-center text-[11px] font-semibold whitespace-nowrap ${
                     active
                       ? 'bg-ink text-white'
                       : 'text-ink-muted hover:bg-border/50 hover:text-ink'
                   }`}
                 >
-                  {strand.shortName}
+                  {COMPACT_STRAND_LABELS[strand.id]}
                 </button>
               );
             })}
           </div>
 
-          {/* Outcome List */}
-          <div className="flex-1 overflow-y-auto">
+          {/* Full-Height Outcome List (Single Scroll Container) */}
+          <div className="min-h-0 flex-1 overflow-y-auto">
             {outcomes.length === 0 ? (
-              <div className="px-5 py-8 text-center text-[14px] text-ink-muted">
+              <div className="px-4 py-8 text-center text-[13px] text-ink-muted">
                 No syllabus outcomes match this filter.
               </div>
             ) : (
-              <ul className="divide-y divide-border" role="listbox" aria-label="Syllabus outcomes">
+              <ul
+                className="divide-y divide-border"
+                role="listbox"
+                aria-label="Syllabus outcomes"
+              >
                 {outcomes.map((outcome) => {
                   const blueprintCount = isExamMode
                     ? blueprintCountMap.get(outcome.code.toUpperCase())
@@ -253,7 +325,11 @@ export function StudioSidebar({
                   const isReady = outcome.status === 'ready';
 
                   return (
-                    <li key={outcome.code} role="option" aria-selected={isSelected}>
+                    <li
+                      key={outcome.code}
+                      role="option"
+                      aria-selected={isSelected}
+                    >
                       <button
                         type="button"
                         onClick={() => {
@@ -264,7 +340,7 @@ export function StudioSidebar({
                             onCloseMobile?.();
                           }
                         }}
-                        className={`studio-transition relative block w-full px-5 py-3.5 text-left ${
+                        className={`studio-transition relative block w-full px-4 py-2.5 text-left ${
                           isSelected
                             ? 'bg-accent-soft'
                             : 'bg-surface hover:bg-surface-elevated'
@@ -277,25 +353,26 @@ export function StudioSidebar({
                           />
                         )}
                         <div className="flex items-center justify-between gap-2">
-                          <span className="tabular-nums text-[13px] font-bold text-ink">
+                          <span className="tabular-nums text-[12.5px] font-bold text-ink">
                             {outcome.code}
                           </span>
                           {isExamMode ? (
                             blueprintCount !== undefined ? (
-                              <span className="tabular-nums inline-flex items-center gap-1 rounded bg-accent px-2 py-0.5 text-[12px] font-semibold text-white">
+                              <span className="tabular-nums inline-flex items-center gap-1 rounded bg-accent px-2 py-0.5 text-[11px] font-semibold text-white">
                                 <Check className="h-3 w-3" />
                                 <span>
-                                  {blueprintCount} {blueprintCount === 1 ? 'Q' : 'Qs'}
+                                  {blueprintCount}{' '}
+                                  {blueprintCount === 1 ? 'Q' : 'Qs'}
                                 </span>
                               </span>
                             ) : (
-                              <span className="rounded bg-stage px-2 py-0.5 text-[12px] font-medium text-ink-muted">
+                              <span className="rounded bg-stage px-2 py-0.5 text-[11px] font-medium text-ink-muted">
                                 + Add
                               </span>
                             )
                           ) : (
                             <span
-                              className={`rounded px-2 py-0.5 text-[13px] font-medium ${
+                              className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
                                 isReady
                                   ? 'bg-ready-bg text-ready'
                                   : 'bg-stage text-ink-muted'
@@ -305,10 +382,10 @@ export function StudioSidebar({
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 text-[14px] font-medium leading-snug text-ink">
+                        <p className="mt-0.5 text-[13px] font-medium leading-snug text-ink">
                           {outcome.shortTitle}
                         </p>
-                        <p className="mt-0.5 text-[13px] text-ink-muted">
+                        <p className="mt-0.5 text-[11.5px] text-ink-muted">
                           {outcome.subStrand}
                         </p>
                       </button>
@@ -321,9 +398,9 @@ export function StudioSidebar({
         </>
       )}
 
-      {/* Curriculum Reference Footer */}
-      <div className="border-t border-border px-5 py-3 text-[13px] text-ink-muted">
-        NIE Revised National Curriculum (Key Stage 2)
+      {/* Compact Curriculum Reference Footer */}
+      <div className="border-t border-border px-4 py-2 text-[11.5px] text-ink-muted">
+        NIE Revised National Curriculum · KS2
       </div>
     </aside>
   );

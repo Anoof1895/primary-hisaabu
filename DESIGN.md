@@ -1,7 +1,7 @@
 # Primary Hisaabu — Design System (`DESIGN.md`)
 
 > Machine-readable visual, print, presentation, and layout specification for **Primary Hisaabu** (Maldives NIE Key Stage 2 Mathematics Studio · Grades 4–6 · 100 outcomes).
-> Every workspace mode (`Worksheets`, `Teach`, `Puzzles`, `Markbook`) and every Grade 6 generator/visual worker MUST adhere to these tokens and invariants.
+> Every workspace mode (`Worksheets`, `Teach`, `Puzzles`, `Plan`, `Markbook`) and every Grade 4–6 generator/visual module MUST adhere to these tokens and invariants.
 
 ---
 
@@ -115,5 +115,15 @@ Every `QuestionVisual` SVG component MUST satisfy:
   - Canvas rasterization awaits `document.fonts?.ready` before painting SVGs or Thaana text.
 - **Verified Viewports (Zero Horizontal Overflow Mandatory)**:
   - `1280×720` — Classroom laptop
+  - `1366×768` — Standard school laptop
   - `1440×900` — Desktop / MacBook
   - `390×844` — Mobile phone (`scrollWidth <= clientWidth`, touch targets `>= 40–44px`)
+
+### Single-Scroll Sidebar & Top-Bar Utility Popovers (Mandatory Laptop Invariant)
+To keep the `296px` left sidebar calm, scannable, and clutter-free on `1280×720` and `1366×768` school laptops across every workspace mode:
+1. **Zero Nested Scrollbars Inside Sidebars**: Every left sidebar (`StudioSidebar`, `ExamBlueprintPanel`, `ArithmeticDrillPanel`, `PuzzlesSidebar`, `LessonPlanSidebar`) MUST have at most **one** primary vertical scroll container (`min-h-0 flex-1 overflow-y-auto`). Never nest a secondary `max-h-[...] overflow-y-auto` list inside a scrolling sidebar or stack two independent scroll panes vertically.
+2. **Switch, Don't Stack**: When a sidebar mode manages both a curated selection and a full catalog (e.g., `Exam Builder`'s `My Exam (N)` vs `Browse Topics`), use a clean 2-tab switch so each view receives 100% of the sidebar's vertical height.
+3. **Top-Bar Utility Popovers & Modals**: Secondary management tools that teachers open occasionally — such as `Teacher Profile & Schedule`, `Saved Plans (N)`, `Exam Presets & Saved Blueprints`, `Sheet Options`, and `Scanner Settings` — belong in crisp top-bar popovers/modals, leaving the left sidebar exclusively for active daily/weekly teaching controls.
+4. **Compact Single-Row Strips & Collapsible Advanced Options**:
+   - Strand filters (`All | Number | Geometry | Data | MPS`) and sidebar quick-jump resource chips (`Worksheet ↗ · Teach PPT ↗ · Puzzle ↗`) MUST fit on a single horizontal row without wrapping onto 2–3 rows.
+   - Secondary fine-tuning options (e.g. `Drills -> Advanced Options ▾`, `Plan -> + Add 2nd outcome`) default collapsed behind a subtle toggle with an active customization count badge.
