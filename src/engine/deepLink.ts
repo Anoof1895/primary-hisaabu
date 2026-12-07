@@ -5,7 +5,12 @@ import {
 } from './manipulativeRegistry';
 import type { Grade } from './types';
 
-export type StudioModeParam = 'worksheets' | 'teach' | 'puzzles' | 'markbook';
+export type StudioModeParam =
+  | 'worksheets'
+  | 'teach'
+  | 'puzzles'
+  | 'plan'
+  | 'markbook';
 
 export interface ParsedStudioDeepLink {
   mode?: StudioModeParam;
@@ -18,6 +23,7 @@ const VALID_MODES = new Set<StudioModeParam>([
   'worksheets',
   'teach',
   'puzzles',
+  'plan',
   'markbook',
 ]);
 

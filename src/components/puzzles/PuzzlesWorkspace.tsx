@@ -66,6 +66,7 @@ export interface PuzzlesWorkspaceProps {
   schoolName?: string;
   sidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
+  requestedUnitId?: CurriculumUnitId | null;
 }
 
 export function PuzzlesWorkspace({
@@ -75,10 +76,17 @@ export function PuzzlesWorkspace({
   schoolName,
   sidebarCollapsed = false,
   onToggleSidebar,
+  requestedUnitId = null,
 }: PuzzlesWorkspaceProps) {
-  const [selectedUnitId, setSelectedUnitId] = useState<CurriculumUnitId>(() =>
-    getDefaultUnitForGrade(grade),
+  const [selectedUnitId, setSelectedUnitId] = useState<CurriculumUnitId>(
+    () => requestedUnitId ?? getDefaultUnitForGrade(grade),
   );
+
+  useEffect(() => {
+    if (requestedUnitId) {
+      setSelectedUnitId(requestedUnitId);
+    }
+  }, [requestedUnitId]);
   const [puzzlesSubMode, setPuzzlesSubMode] = useState<
     'printable' | 'projector'
   >('printable');

@@ -16,6 +16,7 @@ import {
 import { TopActionBar } from './components/TopActionBar';
 import { WorksheetRemixModal } from './components/WorksheetRemixModal';
 import { MarkbookWorkspace } from './components/markbook/MarkbookWorkspace';
+import { LessonPlanWorkspace } from './components/plan/LessonPlanWorkspace';
 import { PuzzlesWorkspace } from './components/puzzles/PuzzlesWorkspace';
 import { TeachWorkspace } from './components/teach/TeachWorkspace';
 import {
@@ -38,6 +39,10 @@ import {
   type DrillQuestionCount,
   type GeneratedDrillSheet,
 } from './engine/arithmeticDrills';
+import {
+  getUnitForOutcomeCode,
+  type CurriculumUnitId,
+} from './engine/curriculumUnits';
 import {
   buildLiveLabUrl,
   parseStudioDeepLink,
@@ -119,6 +124,8 @@ export function App() {
   const [initialLabId] = useState<ManipulativeId | null>(
     () => initialDeepLink.labId ?? null,
   );
+  const [requestedPuzzleUnitId, setRequestedPuzzleUnitId] =
+    useState<CurriculumUnitId | null>(null);
 
   const [tier, setTier] = useState<DifficultyTier>('core');
   const [questionCount, setQuestionCount] = useState<QuestionCount>(6);
@@ -772,12 +779,55 @@ export function App() {
     });
   };
 
+  const handleOpenWorksheetFromPlan = (
+    targetGrade: Grade,
+    outcomeCode: string,
+  ) => {
+    setGrade(targetGrade);
+    setStrandId('ALL');
+    setSearchQuery('');
+    setWorksheetMode('single');
+    setSelectedOutcomeCode(outcomeCode);
+    setStudioMode('worksheets');
+  };
+
+  const handleOpenTeachFromPlan = (
+    targetGrade: Grade,
+    outcomeCode: string,
+  ) => {
+    setGrade(targetGrade);
+    setStrandId('ALL');
+    setSearchQuery('');
+    setSelectedOutcomeCode(outcomeCode);
+    setStudioMode('teach');
+  };
+
+  const handleOpenPuzzleFromPlan = (
+    targetGrade: Grade,
+    outcomeCode: string,
+  ) => {
+    const unit = getUnitForOutcomeCode(outcomeCode);
+    setGrade(targetGrade);
+    setRequestedPuzzleUnitId(unit?.id ?? null);
+    setStudioMode('puzzles');
+  };
+
   return (
     <div className="studio-shell app-viewport-shell flex w-full flex-col overflow-hidden bg-stage text-ink">
       <StudioModeHeader mode={studioMode} onModeChange={setStudioMode} />
 
       {studioMode === 'markbook' ? (
         <MarkbookWorkspace />
+      ) : studioMode === 'plan' ? (
+        <LessonPlanWorkspace
+          initialGrade={grade}
+          initialOutcomeCode={selectedOutcome.code}
+          sidebarCollapsed={desktopSidebarCollapsed}
+          onToggleSidebar={() => setDesktopSidebarCollapsed((v) => !v)}
+          onOpenMatchingWorksheet={handleOpenWorksheetFromPlan}
+          onOpenMatchingTeach={handleOpenTeachFromPlan}
+          onOpenMatchingPuzzle={handleOpenPuzzleFromPlan}
+        />
       ) : studioMode === 'puzzles' ? (
         <PuzzlesWorkspace
           grade={grade}
@@ -786,6 +836,7 @@ export function App() {
           schoolName={paperOptions.schoolName}
           sidebarCollapsed={desktopSidebarCollapsed}
           onToggleSidebar={() => setDesktopSidebarCollapsed((v) => !v)}
+          requestedUnitId={requestedPuzzleUnitId}
         />
       ) : studioMode === 'teach' ? (
         <TeachWorkspace

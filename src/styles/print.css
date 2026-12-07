@@ -85,6 +85,91 @@
   display: none;
 }
 
+/* Lesson Plan print-only plain text mirror (hides textarea chrome & scrollbars in @media print) */
+.plan-print-only {
+  display: none;
+}
+
+.plan-sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-family: "Times New Roman", Times, Georgia, serif;
+  font-size: 11pt;
+  line-height: 1.32;
+  color: #000000;
+}
+
+.plan-sheet-table th,
+.plan-sheet-table td {
+  border: 1px solid #000000;
+  padding: 4px 6px;
+  vertical-align: top;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.plan-inline-textarea {
+  display: block;
+  width: 100%;
+  min-height: 1.32em;
+  resize: none;
+  overflow: hidden;
+  border: 1px dashed transparent;
+  border-radius: 3px;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+  padding: 1px 2px;
+  margin: -1px -2px;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.plan-inline-textarea:hover {
+  border-color: rgba(14, 107, 168, 0.45);
+  background-color: rgba(235, 244, 250, 0.45);
+}
+
+.plan-inline-textarea:focus {
+  outline: none;
+  border-color: #0e6ba8;
+  background-color: #ffffff;
+}
+
+.plan-inline-minutes {
+  width: 1.75em;
+  border: 1px dashed transparent;
+  border-radius: 3px;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  text-align: center;
+  padding: 0;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.plan-inline-minutes::-webkit-outer-spin-button,
+.plan-inline-minutes::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.plan-inline-minutes:hover {
+  border-color: rgba(14, 107, 168, 0.45);
+  background-color: rgba(235, 244, 250, 0.5);
+}
+
+.plan-inline-minutes:focus {
+  outline: none;
+  border-color: #0e6ba8;
+  background-color: #ffffff;
+}
+
 @media print {
   html,
   body,
@@ -204,6 +289,34 @@
   }
 
   .print-only-register tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .plan-print-only {
+    display: block !important;
+    white-space: pre-wrap !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+  }
+
+  .plan-print-inline {
+    display: inline !important;
+  }
+
+  .plan-sheet-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .plan-sheet-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .plan-supervisor-table {
     break-inside: avoid;
     page-break-inside: avoid;
   }
