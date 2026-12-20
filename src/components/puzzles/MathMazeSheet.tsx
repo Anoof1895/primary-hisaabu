@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { getSheetFontFamilyCss } from '../../engine/paperOptions';
 import {
   DEFAULT_PUZZLE_PAPER_OPTIONS,
@@ -46,6 +46,10 @@ function MazeDiagramSvg({
   showSolution: boolean;
   compact?: boolean;
 }) {
+  const markerPrefix = useId().replace(/:/g, '');
+  const headMarkerId = `maze-head-${showSolution ? 'sol' : 'std'}-${markerPrefix}`;
+  const headDimMarkerId = `maze-head-dim-${markerPrefix}`;
+
   const is4x4 = puzzle.cols === 4;
   const boxW = is4x4 ? 128 : 168;
   const boxH = is4x4 ? 92 : 104;
@@ -81,7 +85,7 @@ function MazeDiagramSvg({
     >
       <defs>
         <marker
-          id={showSolution ? 'maze-head-sol' : 'maze-head'}
+          id={headMarkerId}
           viewBox="0 0 10 10"
           refX="8.5"
           refY="5"
@@ -92,7 +96,7 @@ function MazeDiagramSvg({
           <path d="M 0 1.2 L 9.5 5 L 0 8.8 Z" fill="#111111" />
         </marker>
         <marker
-          id="maze-head-dim"
+          id={headDimMarkerId}
           viewBox="0 0 10 10"
           refX="8.5"
           refY="5"
@@ -157,10 +161,8 @@ function MazeDiagramSvg({
               strokeDasharray={isDimmed ? '4 3' : undefined}
               markerEnd={
                 isDimmed
-                  ? 'url(#maze-head-dim)'
-                  : showSolution
-                    ? 'url(#maze-head-sol)'
-                    : 'url(#maze-head)'
+                  ? `url(#${headDimMarkerId})`
+                  : `url(#${headMarkerId})`
               }
             />
             {/* Clean white-backed pill for candidate answer */}

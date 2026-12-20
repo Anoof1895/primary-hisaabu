@@ -247,7 +247,10 @@ export function FullscreenPresenter({
         <>
           {/* Floating Classroom Timer Overlay (toggled via T or bar button) */}
           {timerOpen && (
-            <div className="fixed top-3 right-3 z-50 max-w-[calc(100vw-1.5rem)]">
+            <div
+              data-testid="fullscreen-classroom-timer"
+              className="fixed bottom-20 right-4 z-50 max-w-[calc(100vw-2rem)]"
+            >
               <ClassroomTimer
                 variant="floating"
                 defaultMinutes={2}

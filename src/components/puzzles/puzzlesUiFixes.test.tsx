@@ -1,9 +1,13 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
 import { DEFAULT_PUZZLE_PAPER_OPTIONS } from '../../engine/puzzlePaperOptions';
+import { generateMazePuzzle } from '../../engine/puzzles/mazeGenerator';
 import { A4PuzzlePreview } from './A4PuzzlePreview';
+import { MathMazeSheet } from './MathMazeSheet';
 import { ProjectorQuizWorkspace } from './ProjectorQuizWorkspace';
+import { InlineEditableClue } from './PuzzleSheetChrome';
 import { PuzzlesTopActionBar } from './PuzzlesTopActionBar';
 import { PuzzlesWorkspace } from './PuzzlesWorkspace';
 
@@ -348,5 +352,85 @@ describe('Puzzles & Projector Quiz UI/UX fixes', () => {
     );
     expect(timerDoneCalls).toHaveLength(1);
     expect(timerDoneCalls[0]).toEqual(['timer-done', true]);
+  });
+
+  it('reverts InlineEditableClue on Escape without committing on blur and shows clickable placeholder when emptied', () => {
+    const onCommit = vi.fn();
+
+    function ControlledClue() {
+      const [val, setVal] = useState('12 + 8');
+      return (
+        <InlineEditableClue
+          value={val}
+          onChange={(next) => {
+            onCommit(next);
+            setVal(next);
+          }}
+          ariaLabel="Clue 1 across"
+          testId="clue-1"
+        />
+      );
+    }
+
+    render(<ControlledClue />);
+
+    // Type a draft, press Escape, then fire blur -> must revert and NOT commit
+    fireEvent.click(screen.getByTestId('clue-1'));
+    const input = screen.getByTestId('clue-1-input');
+    fireEvent.change(input, { target: { value: '99 + 1' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    fireEvent.blur(input);
+
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(screen.getByTestId('clue-1')).toHaveTextContent('12 + 8');
+
+    // Clear and commit via Enter -> renders clickable min-width placeholder
+    fireEvent.click(screen.getByTestId('clue-1'));
+    const input2 = screen.getByTestId('clue-1-input');
+    fireEvent.change(input2, { target: { value: '   ' } });
+    fireEvent.keyDown(input2, { key: 'Enter' });
+    fireEvent.blur(input2);
+
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(onCommit).toHaveBeenCalledWith('   ');
+    const emptyTarget = screen.getByTestId('clue-1');
+    expect(emptyTarget).toHaveTextContent('Click to add…');
+    expect(emptyTarget.className).toContain('min-w-[5.5rem]');
+
+    // Clicking the empty placeholder re-opens the input
+    fireEvent.click(emptyTarget);
+    expect(screen.getByTestId('clue-1-input')).toBeInTheDocument();
+  });
+
+  it('scopes MathMazeSheet SVG marker IDs uniquely per page via useId', () => {
+    const puzzle = generateMazePuzzle({
+      unitId: 'G4-U1',
+      tier: 'core',
+      gridSize: '3x4',
+      seed: 'MV-MAZE1',
+    });
+
+    const { container } = render(
+      <MathMazeSheet puzzle={puzzle} includeAnswerKey={true} fontFamily="ibm-plex" />,
+    );
+
+    const markers = Array.from(container.querySelectorAll('svg marker'));
+    expect(markers.length).toBeGreaterThanOrEqual(4);
+    const ids = markers.map((m) => m.getAttribute('id') ?? '');
+    expect(ids.every((id) => id.length > 0 && !id.includes(':'))).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    // Every url(#...) marker-end reference resolves to a marker inside the same SVG
+    for (const svg of Array.from(container.querySelectorAll('svg'))) {
+      const localIds = new Set(
+        Array.from(svg.querySelectorAll('marker')).map((m) => m.getAttribute('id')),
+      );
+      for (const line of Array.from(svg.querySelectorAll('line[marker-end]'))) {
+        const ref = line.getAttribute('marker-end') ?? '';
+        const match = /^url\(#(.+)\)$/.exec(ref);
+        expect(match).not.toBeNull();
+        expect(localIds.has(match?.[1] ?? '')).toBe(true);
+      }
+    }
   });
 });

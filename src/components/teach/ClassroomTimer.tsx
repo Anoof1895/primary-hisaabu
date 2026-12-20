@@ -78,7 +78,7 @@ export function ClassroomTimer({
       <div
         role="region"
         aria-label="Classroom countdown timer"
-        className="w-[304px] max-w-[calc(100vw-2rem)] rounded-xl border border-[#2A4967] bg-[#0F2437]/95 p-3 text-white shadow-2xl backdrop-blur-md"
+        className="w-[288px] max-w-[calc(100vw-2rem)] rounded-xl border border-[#2A4967] bg-[#0F2437]/95 p-2.5 text-white shadow-2xl backdrop-blur-md"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[13px] font-semibold text-[#B8C7D6]">
@@ -97,30 +97,34 @@ export function ClassroomTimer({
           )}
         </div>
 
-        <div className="mt-2 flex items-baseline justify-between gap-3">
+        <div className="mt-1.5 flex items-baseline justify-between gap-3">
           <span
             data-testid="classroom-timer-display"
-            className={`tabular-nums text-[34px] font-bold leading-none tracking-tight ${
+            className={`tabular-nums text-[30px] font-bold leading-none tracking-tight ${
               isFinished ? 'text-[#FDBA74]' : 'text-white'
             }`}
           >
             {formatTime(remainingSeconds)}
           </span>
           {isFinished && (
-            <span className="text-[13px] font-semibold text-[#FDBA74]">
+            <span
+              role="status"
+              aria-live="polite"
+              className="text-[13px] font-semibold text-[#FDBA74]"
+            >
               Time&apos;s up
             </span>
           )}
         </div>
 
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
           <div
             className="studio-transition h-full rounded-full bg-[#56B4E9]"
             style={{ width: `${progressPct}%` }}
           />
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between gap-2">
+        <div className="mt-2 flex items-center justify-between gap-2">
           <div
             role="radiogroup"
             aria-label="Timer duration presets"
@@ -205,6 +209,8 @@ export function ClassroomTimer({
         </span>
         {isFinished && (
           <span
+            role="status"
+            aria-live="polite"
             className="text-[14px] font-semibold"
             style={{ color: '#D97706' }}
           >

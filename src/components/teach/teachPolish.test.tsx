@@ -2,7 +2,13 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getOutcomeByCode, SYLLABUS_OUTCOMES } from '../../data/syllabus';
 import { hasGenerator } from '../../engine/generators/registry';
+import {
+  generateLessonDeck,
+  SLIDE_THEMES,
+} from '../../engine/lessonDeck';
 import { exportLessonPptx } from '../../engine/pptxExport';
+import { ClassroomTimer } from './ClassroomTimer';
+import { SlideCanvas, type SlideInteractiveState } from './SlideCanvas';
 import { TeachWorkspace } from './TeachWorkspace';
 
 vi.mock('../../engine/pptxExport', () => ({
@@ -187,5 +193,121 @@ describe('TeachWorkspace UI/UX polish', () => {
       expect(btn.className).toContain('shrink-0');
       expect(btn.className).toContain('whitespace-nowrap');
     }
+  });
+
+  it('docks fullscreen floating ClassroomTimer at bottom-20 right-4 with viewport width clamp', () => {
+    renderTeach('NAN404');
+    fireEvent.click(screen.getByRole('button', { name: 'Present Fullscreen' }));
+    const presenter = screen.getByTestId('fullscreen-presenter');
+
+    fireEvent.click(within(presenter).getByRole('button', { name: 'Timer' }));
+    const timerWrapper = within(presenter).getByTestId('fullscreen-classroom-timer');
+    expect(timerWrapper.className).toContain('bottom-20');
+    expect(timerWrapper.className).toContain('right-4');
+    expect(timerWrapper.className).toContain('max-w-[calc(100vw-2rem)]');
+  });
+
+  it('announces Time\'s up badge via role="status" aria-live="polite" in floating and slide timer variants', () => {
+    vi.useFakeTimers();
+
+    const { rerender } = render(<ClassroomTimer variant="floating" defaultMinutes={1} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    const floatingBadge = screen.getByRole('status');
+    expect(floatingBadge).toHaveTextContent("Time's up");
+    expect(floatingBadge).toHaveAttribute('aria-live', 'polite');
+
+    rerender(<ClassroomTimer key="slide" variant="slide" defaultMinutes={1} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    const slideBadge = screen.getByRole('status');
+    expect(slideBadge).toHaveTextContent("Time's up");
+    expect(slideBadge).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('enables overflow-y-auto pr-1 scrolling on non-visual Worked Example and Guided Practice columns', () => {
+    const outcome = getOutcomeByCode('NAN404');
+    if (!outcome) throw new Error('Expected NAN404 outcome');
+    const deck = generateLessonDeck(outcome, 'PH2PTEST', 'Test Primary School');
+    const theme = SLIDE_THEMES['maldives-editorial'];
+    const interactive: SlideInteractiveState = {
+      warmupRevealed: [false, false],
+      workedStepsRevealed: 1,
+      guidedRevealed: true,
+      whiteboardRevealed: { support: false, core: false, challenge: false },
+      exitRevealed: false,
+    };
+    const noop = vi.fn();
+    const rawWorked = deck.slides.find((s) => s.kind === 'worked-example');
+    const rawGuided = deck.slides.find((s) => s.kind === 'guided-practice');
+    if (!rawWorked || rawWorked.kind !== 'worked-example') {
+      throw new Error('Expected worked-example slide');
+    }
+    if (!rawGuided || rawGuided.kind !== 'guided-practice') {
+      throw new Error('Expected guided-practice slide');
+    }
+    const nonVisualWorked = {
+      ...rawWorked,
+      question: { ...rawWorked.question, visual: undefined },
+    };
+    const nonVisualGuided = {
+      ...rawGuided,
+      question: { ...rawGuided.question, visual: undefined },
+    };
+
+    const { rerender } = render(
+      <SlideCanvas
+        deck={deck}
+        slide={nonVisualWorked}
+        theme={theme}
+        editable={true}
+        interactive={interactive}
+        onEditPrompt={noop}
+        onToggleWarmup={noop}
+        onRevealAllWarmup={noop}
+        onAdvanceWorkedStep={noop}
+        onResetWorkedSteps={noop}
+        onToggleGuided={noop}
+        onRerollGuided={noop}
+        onToggleWhiteboardTier={noop}
+        onRevealAllWhiteboard={noop}
+        onToggleExit={noop}
+      />,
+    );
+    expect(screen.queryByTestId('slide-diagram-plate')).toBeNull();
+    expect(
+      screen.getByLabelText('Edit slide 3 prompt').closest('.overflow-y-auto.pr-1'),
+    ).not.toBeNull();
+
+    rerender(
+      <SlideCanvas
+        deck={deck}
+        slide={nonVisualGuided}
+        theme={theme}
+        editable={true}
+        interactive={interactive}
+        onEditPrompt={noop}
+        onToggleWarmup={noop}
+        onRevealAllWarmup={noop}
+        onAdvanceWorkedStep={noop}
+        onResetWorkedSteps={noop}
+        onToggleGuided={noop}
+        onRerollGuided={noop}
+        onToggleWhiteboardTier={noop}
+        onRevealAllWhiteboard={noop}
+        onToggleExit={noop}
+      />,
+    );
+    expect(screen.queryByTestId('slide-diagram-plate')).toBeNull();
+    expect(
+      screen.getByLabelText('Edit slide 4 prompt').closest('.overflow-y-auto.pr-1'),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('heading', { name: 'Class Solution' }).closest('.overflow-y-auto.pr-1'),
+    ).not.toBeNull();
   });
 });

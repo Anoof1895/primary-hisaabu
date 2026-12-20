@@ -898,7 +898,7 @@ export function SlideCanvas({
           ) : (
             /* Open Typographic Text-Forward Layout (Zero Gray Box Around Prompt!) */
             <div className="mt-7 flex min-h-0 flex-1 flex-col justify-between">
-              <div className="min-h-0 flex-1">
+              <div className="min-h-0 flex-1 overflow-y-auto pr-1">
                 <div
                   className="border-l-[4px] pl-6"
                   style={{ borderColor: theme.accent }}
@@ -1164,40 +1164,45 @@ export function SlideCanvas({
           ) : (
             <div className="mt-6 grid min-h-0 flex-1 grid-cols-12 gap-9">
               {/* Left: Generous Open Display Prompt */}
-              <div className="col-span-7 flex min-h-0 flex-col justify-center gap-4 border-r pr-8" style={{ borderColor: theme.border }}>
-                <div
-                  className="border-l-[4px] pl-6"
-                  style={{ borderColor: theme.accent }}
-                >
-                  {renderEditablePrompt(
-                    slide.prompt,
-                    slide.id,
-                    `tabular-nums font-bold leading-[1.25] tracking-[-0.025em] ${
-                      slide.prompt.length > 180
-                        ? 'text-[22px]'
-                        : slide.prompt.length > 100
-                          ? 'text-[26px]'
-                          : 'text-[31px]'
-                    }`,
-                    2,
-                    theme.ink,
-                    40,
+              <div
+                className="col-span-7 flex min-h-0 flex-col justify-center border-r pr-8"
+                style={{ borderColor: theme.border }}
+              >
+                <div className="flex min-h-0 flex-col gap-4 overflow-y-auto pr-1">
+                  <div
+                    className="border-l-[4px] pl-6"
+                    style={{ borderColor: theme.accent }}
+                  >
+                    {renderEditablePrompt(
+                      slide.prompt,
+                      slide.id,
+                      `tabular-nums font-bold leading-[1.25] tracking-[-0.025em] ${
+                        slide.prompt.length > 180
+                          ? 'text-[22px]'
+                          : slide.prompt.length > 100
+                            ? 'text-[26px]'
+                            : 'text-[31px]'
+                      }`,
+                      2,
+                      theme.ink,
+                      40,
+                    )}
+                  </div>
+
+                  {slide.question.dhivehiText && (
+                    <DhivehiCallout
+                      text={slide.question.dhivehiText}
+                      theme={theme}
+                    />
                   )}
                 </div>
-
-                {slide.question.dhivehiText && (
-                  <DhivehiCallout
-                    text={slide.question.dhivehiText}
-                    theme={theme}
-                  />
-                )}
               </div>
 
               {/* Right: Open Class Solution / Discussion Guide */}
               <div className="col-span-5 flex min-h-0 flex-col justify-between py-2">
                 {revealed ? (
                   <>
-                    <div>
+                    <div className="min-h-0 flex-1 overflow-y-auto pr-1">
                       <h3
                         className="text-[17px] font-bold tracking-tight"
                         style={{ color: theme.accent }}

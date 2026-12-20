@@ -284,6 +284,9 @@ export function InlineEditableClue({
   testId?: string;
 }) {
   const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const initialValueRef = useRef(value);
+  const skipCommitRef = useRef(false);
 
   if (!onChange) {
     return (
@@ -293,31 +296,66 @@ export function InlineEditableClue({
     );
   }
 
+  const startEditing = () => {
+    initialValueRef.current = value;
+    setDraft(value);
+    skipCommitRef.current = false;
+    setEditing(true);
+  };
+
+  const commitEdit = () => {
+    if (skipCommitRef.current) {
+      skipCommitRef.current = false;
+      return;
+    }
+    setEditing(false);
+    if (draft !== initialValueRef.current) {
+      onChange(draft);
+    }
+  };
+
+  const cancelEdit = () => {
+    skipCommitRef.current = true;
+    setDraft(initialValueRef.current);
+    setEditing(false);
+  };
+
   if (editing) {
     return (
       <>
         <input
           type="text"
-          value={value}
+          value={draft}
           autoFocus
           spellCheck={false}
           aria-label={ariaLabel}
           data-testid={testId ? `${testId}-input` : undefined}
-          onChange={(e) => onChange(e.target.value)}
-          onBlur={() => setEditing(false)}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commitEdit}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === 'Escape') {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              skipCommitRef.current = true;
               setEditing(false);
+              if (draft !== initialValueRef.current) {
+                onChange(draft);
+              }
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              cancelEdit();
             }
           }}
           className={`no-print sheet-inline-input w-full ${className}`}
         />
         <span className={`hidden print:inline ${className}`}>
-          <MathText text={value} />
+          <MathText text={draft} />
         </span>
       </>
     );
   }
+
+  const isEmpty = value.trim().length === 0;
 
   return (
     <span
@@ -326,16 +364,26 @@ export function InlineEditableClue({
       title="Click to edit"
       aria-label={ariaLabel}
       data-testid={testId}
-      onClick={() => setEditing(true)}
+      onClick={startEditing}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          setEditing(true);
+          startEditing();
         }
       }}
-      className={`cursor-text rounded-[3px] border border-dashed border-transparent px-0.5 -mx-0.5 hover:border-[#b8c4ce] hover:bg-[#f6f8fa] print:border-transparent print:bg-transparent ${className}`}
+      className={`cursor-text rounded-[3px] border border-dashed px-0.5 -mx-0.5 hover:border-[#b8c4ce] hover:bg-[#f6f8fa] print:border-transparent print:bg-transparent ${
+        isEmpty
+          ? 'inline-block min-w-[5.5rem] border-[#d0d7de]'
+          : 'border-transparent'
+      } ${className}`}
     >
-      <MathText text={value} />
+      {isEmpty ? (
+        <span className="italic text-[#7a8794] print:hidden">
+          Click to add…
+        </span>
+      ) : (
+        <MathText text={value} />
+      )}
     </span>
   );
 }
