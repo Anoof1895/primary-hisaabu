@@ -35,7 +35,7 @@ const MOCK_SCANNED_RESULT = {
       scores: { 't-1': 9 },
     },
   ],
-  modelUsed: 'gemini-4-hydrogen',
+  modelUsed: 'gemini-helium',
   keyIndexUsed: 0,
 };
 
@@ -66,7 +66,7 @@ function dispatchWindowPaste(file: File, target: EventTarget = window) {
 describe('ScanReviewModal clipboard paste & mobile camera support', () => {
   const defaultSettings = {
     apiKeys: ['TEST_GEMINI_KEY'],
-    model: 'gemini-4-hydrogen',
+    model: 'gemini-helium',
   };
 
   beforeEach(() => {

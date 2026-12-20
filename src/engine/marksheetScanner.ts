@@ -9,9 +9,10 @@ import type {
 export const SCANNER_SETTINGS_STORAGE_KEY =
   'primary-hisaabu:scanner-settings:v1';
 
-export const DEFAULT_SCANNER_MODEL = 'gemini-4-hydrogen';
+export const DEFAULT_SCANNER_MODEL = 'gemini-helium';
 
 export const MODEL_FALLBACK_CHAIN = [
+  'gemini-helium',
   'gemini-4-hydrogen',
   'gemini-3.8-flash',
   'gemini-3.5-flash-lite',
@@ -44,6 +45,7 @@ function isModelOverloadStatus(status: number): boolean {
 }
 
 export const PRESET_SCANNER_MODELS = [
+  'gemini-helium',
   'gemini-4-hydrogen',
   'gemini-3.8-flash',
   'gemini-3.6-flash',

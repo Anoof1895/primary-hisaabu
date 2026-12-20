@@ -121,8 +121,8 @@ describe('lessonPlanAi (AI plan enhancement via text proxy + BYOK fallback)', ()
             },
           ],
         }),
-        usedModel: 'gemini-3.8-flash',
-        fallbackFrom: 'gemini-4-hydrogen',
+        usedModel: 'gemini-4-hydrogen',
+        fallbackFrom: 'gemini-helium',
         keyIndexUsed: 2,
       }),
     })) as unknown as typeof fetch;
@@ -133,7 +133,7 @@ describe('lessonPlanAi (AI plan enhancement via text proxy + BYOK fallback)', ()
         proxyStatus: {
           configured: true,
           keyCount: 5,
-          defaultModel: 'gemini-4-hydrogen',
+          defaultModel: 'gemini-helium',
         },
         fetchFn: mockFetch,
       },
@@ -145,8 +145,8 @@ describe('lessonPlanAi (AI plan enhancement via text proxy + BYOK fallback)', ()
     const parsedBody = JSON.parse(init.body as string);
     expect(parsedBody.mode).toBe('text');
     expect(result.transport).toBe('proxy');
-    expect(result.usedModel).toBe('gemini-3.8-flash');
-    expect(result.fallbackFrom).toBe('gemini-4-hydrogen');
+    expect(result.usedModel).toBe('gemini-4-hydrogen');
+    expect(result.fallbackFrom).toBe('gemini-helium');
 
     // Selective application preserves untouched days and reflection rows
     const applied = applyAiPlanEnhancement(samplePlan, result.proposal, {
@@ -208,15 +208,15 @@ describe('lessonPlanAi (AI plan enhancement via text proxy + BYOK fallback)', ()
     const result = await requestLessonPlanEnhancement(
       { plan: samplePlan },
       {
-        proxyStatus: { configured: false, keyCount: 0, defaultModel: 'gemini-4-hydrogen' },
-        scannerSettings: { apiKeys: ['AIzaTestKey1234567890'], model: 'gemini-4-hydrogen' },
+        proxyStatus: { configured: false, keyCount: 0, defaultModel: 'gemini-helium' },
+        scannerSettings: { apiKeys: ['AIzaTestKey1234567890'], model: 'gemini-helium' },
         fetchFn: mockFetch,
       },
     );
 
     expect(mockFetch).toHaveBeenCalledTimes(2);
     expect(result.transport).toBe('byok');
-    expect(result.usedModel).toBe('gemini-3.8-flash');
-    expect(result.fallbackFrom).toBe('gemini-4-hydrogen');
+    expect(result.usedModel).toBe('gemini-4-hydrogen');
+    expect(result.fallbackFrom).toBe('gemini-helium');
   });
 });

@@ -865,7 +865,7 @@ describe('worksheetRemix engine', () => {
               },
             ],
           }),
-          modelUsed: 'gemini-4-hydrogen',
+          modelUsed: 'gemini-helium',
           keyIndexUsed: 1,
           totalKeys: 5,
         }),
@@ -884,9 +884,9 @@ describe('worksheetRemix engine', () => {
         proxyStatus: {
           configured: true,
           keyCount: 5,
-          defaultModel: 'gemini-4-hydrogen',
+          defaultModel: 'gemini-helium',
         },
-        scannerSettings: { apiKeys: [], model: 'gemini-4-hydrogen' },
+        scannerSettings: { apiKeys: [], model: 'gemini-helium' },
         fetchFn: proxyFetch as unknown as typeof fetch,
       },
     );
@@ -951,11 +951,11 @@ describe('worksheetRemix engine', () => {
         proxyStatus: {
           configured: false,
           keyCount: 0,
-          defaultModel: 'gemini-4-hydrogen',
+          defaultModel: 'gemini-helium',
         },
         scannerSettings: {
           apiKeys: ['KEY_ONE', 'KEY_TWO'],
-          model: 'gemini-4-hydrogen',
+          model: 'gemini-helium',
         },
         fetchFn: byokFetch as unknown as typeof fetch,
       },
@@ -980,9 +980,9 @@ describe('worksheetRemix engine', () => {
           proxyStatus: {
             configured: false,
             keyCount: 0,
-            defaultModel: 'gemini-4-hydrogen',
+            defaultModel: 'gemini-helium',
           },
-          scannerSettings: { apiKeys: [], model: 'gemini-4-hydrogen' },
+          scannerSettings: { apiKeys: [], model: 'gemini-helium' },
         },
       ),
     ).rejects.toThrow(/GEMINI_API_KEYS|Scanner Settings/i);
@@ -1064,7 +1064,7 @@ describe('worksheetRemix engine', () => {
             visualMode: 'keep',
           })),
         }),
-        modelUsed: 'gemini-4-hydrogen',
+        modelUsed: 'gemini-helium',
         keyIndexUsed: 0,
         totalKeys: 5,
       }),
@@ -1083,7 +1083,7 @@ describe('worksheetRemix engine', () => {
           proxyStatus: {
             configured: true,
             keyCount: 5,
-            defaultModel: 'gemini-4-hydrogen',
+            defaultModel: 'gemini-helium',
           },
           onApply,
           onCancel,
@@ -1137,7 +1137,7 @@ describe('worksheetRemix engine', () => {
           proxyStatus: {
             configured: true,
             keyCount: 5,
-            defaultModel: 'gemini-4-hydrogen',
+            defaultModel: 'gemini-helium',
           },
           onApply: applyHandler,
           onCancel: vi.fn(),
@@ -1172,7 +1172,7 @@ describe('worksheetRemix engine', () => {
     }
   });
 
-  it('cycles modal Retry button through gemini-4-hydrogen -> gemini-3.8-flash -> gemini-3.5-flash-lite and resets on reopen', async () => {
+  it('cycles modal Retry button through gemini-helium -> gemini-4-hydrogen -> gemini-3.8-flash -> gemini-3.5-flash-lite and resets on reopen', async () => {
     const sheet = makeWorksheet('MGP625');
     const requestedModels: string[] = [];
 
@@ -1181,7 +1181,11 @@ describe('worksheetRemix engine', () => {
       const model = parsed.model ?? 'unknown';
       requestedModels.push(model);
 
-      if (model === 'gemini-4-hydrogen' || model === 'gemini-3.8-flash') {
+      if (
+        model === 'gemini-helium' ||
+        model === 'gemini-4-hydrogen' ||
+        model === 'gemini-3.8-flash'
+      ) {
         return {
           ok: false,
           status: 503,
@@ -1207,7 +1211,7 @@ describe('worksheetRemix engine', () => {
           }),
           modelUsed: 'gemini-3.5-flash-lite',
           usedModel: 'gemini-3.5-flash-lite',
-          fallbackFrom: 'gemini-4-hydrogen',
+          fallbackFrom: 'gemini-helium',
           keyIndexUsed: 0,
           totalKeys: 5,
         }),
@@ -1223,7 +1227,7 @@ describe('worksheetRemix engine', () => {
           proxyStatus: {
             configured: true,
             keyCount: 5,
-            defaultModel: 'gemini-4-hydrogen',
+            defaultModel: 'gemini-helium',
           },
           onApply: vi.fn(),
           onCancel: vi.fn(),
@@ -1238,14 +1242,22 @@ describe('worksheetRemix engine', () => {
       fireEvent.click(screen.getByTestId('remix-preset-maldives-stories'));
       fireEvent.click(screen.getByTestId('generate-preview-btn'));
 
-      // 1. Fails on gemini-4-hydrogen -> offers "Retry with gemini-3.8-flash"
+      // 1. Fails on gemini-helium -> offers "Retry with gemini-4-hydrogen"
+      await waitFor(() =>
+        expect(screen.getByTestId('retry-next-model-btn')).toHaveTextContent(
+          'Retry with gemini-4-hydrogen',
+        ),
+      );
+
+      // 2. Click Retry with gemini-4-hydrogen -> fails -> offers "Retry with gemini-3.8-flash"
+      fireEvent.click(screen.getByTestId('retry-next-model-btn'));
       await waitFor(() =>
         expect(screen.getByTestId('retry-next-model-btn')).toHaveTextContent(
           'Retry with gemini-3.8-flash',
         ),
       );
 
-      // 2. Click Retry with gemini-3.8-flash -> fails -> offers "Retry with gemini-3.5-flash-lite"
+      // 3. Click Retry with gemini-3.8-flash -> fails -> offers "Retry with gemini-3.5-flash-lite"
       fireEvent.click(screen.getByTestId('retry-next-model-btn'));
       await waitFor(() =>
         expect(screen.getByTestId('retry-next-model-btn')).toHaveTextContent(
@@ -1253,21 +1265,22 @@ describe('worksheetRemix engine', () => {
         ),
       );
 
-      // 3. Click Retry with gemini-3.5-flash-lite -> succeeds and shows quiet fallback pill
+      // 4. Click Retry with gemini-3.5-flash-lite -> succeeds and shows quiet fallback pill
       fireEvent.click(screen.getByTestId('retry-next-model-btn'));
       await waitFor(() =>
         expect(screen.getByTestId('remix-apply-btn')).toBeInTheDocument(),
       );
       expect(screen.getByTestId('remix-fallback-pill')).toHaveTextContent(
-        'Generated with gemini-3.5-flash-lite (gemini-4-hydrogen busy)',
+        'Generated with gemini-3.5-flash-lite (gemini-helium busy)',
       );
       expect(requestedModels).toEqual([
+        'gemini-helium',
         'gemini-4-hydrogen',
         'gemini-3.8-flash',
         'gemini-3.5-flash-lite',
       ]);
 
-      // 4. Close and reopen modal -> resets cleanly back to default gemini-4-hydrogen
+      // 5. Close and reopen modal -> resets cleanly back to default gemini-helium
       unmount();
       render(
         React.createElement(WorksheetRemixModal, {
@@ -1276,7 +1289,7 @@ describe('worksheetRemix engine', () => {
           proxyStatus: {
             configured: true,
             keyCount: 5,
-            defaultModel: 'gemini-4-hydrogen',
+            defaultModel: 'gemini-helium',
           },
           onApply: vi.fn(),
           onCancel: vi.fn(),
@@ -1286,10 +1299,10 @@ describe('worksheetRemix engine', () => {
       fireEvent.click(screen.getByTestId('generate-preview-btn'));
       await waitFor(() =>
         expect(screen.getByTestId('retry-next-model-btn')).toHaveTextContent(
-          'Retry with gemini-3.8-flash',
+          'Retry with gemini-4-hydrogen',
         ),
       );
-      expect(requestedModels[3]).toBe('gemini-4-hydrogen');
+      expect(requestedModels[4]).toBe('gemini-helium');
     } finally {
       vi.unstubAllGlobals();
     }

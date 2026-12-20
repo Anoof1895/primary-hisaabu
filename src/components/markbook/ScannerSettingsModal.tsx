@@ -170,6 +170,8 @@ export function ScannerSettingsModal({
                     aria-checked={active}
                     onClick={() => setModel(preset)}
                     className={`studio-transition rounded-md px-2.5 py-1.5 text-left text-[13px] font-medium ${
+                      preset === DEFAULT_SCANNER_MODEL ? 'col-span-2' : ''
+                    } ${
                       active
                         ? 'bg-ink text-white'
                         : 'text-ink-muted hover:bg-surface-elevated hover:text-ink'

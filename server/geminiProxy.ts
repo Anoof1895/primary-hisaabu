@@ -11,8 +11,9 @@
  * variables and are NEVER returned in responses, headers, or logs.
  */
 
-export const DEFAULT_PROXY_MODEL = 'gemini-4-hydrogen';
+export const DEFAULT_PROXY_MODEL = 'gemini-helium';
 export const MODEL_FALLBACK_CHAIN = [
+  'gemini-helium',
   'gemini-4-hydrogen',
   'gemini-3.8-flash',
   'gemini-3.5-flash-lite',
@@ -124,6 +125,7 @@ export function isValidGeminiModel(model: string): boolean {
 
 /**
  * Returns the ordered model fallback cascade starting at `requestedModel`.
+ * - `gemini-helium` -> `['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']`
  * - `gemini-4-hydrogen` -> `['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']`
  * - `gemini-3.8-flash`  -> `['gemini-3.8-flash', 'gemini-3.5-flash-lite']`
  * - `gemini-3.5-flash-lite` -> `['gemini-3.5-flash-lite']`

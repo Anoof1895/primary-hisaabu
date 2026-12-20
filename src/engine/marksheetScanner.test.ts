@@ -4,6 +4,7 @@ import {
   fetchProxyStatus,
   normalizeScannedMarksheet,
   parseApiKeysInput,
+  PRESET_SCANNER_MODELS,
   resetKeyRotationIndex,
   resolveActiveKeyPool,
   scanMarksheetViaProxy,
@@ -56,8 +57,10 @@ describe('marksheetScanner', () => {
     resetKeyRotationIndex();
   });
 
-  it('parses multiline/comma key pools, resolves browser-only BYOK pool, and defaults to gemini-4-hydrogen', () => {
-    expect(DEFAULT_SCANNER_MODEL).toBe('gemini-4-hydrogen');
+  it('parses multiline/comma key pools, resolves browser-only BYOK pool, and defaults to gemini-helium', () => {
+    expect(DEFAULT_SCANNER_MODEL).toBe('gemini-helium');
+    expect(PRESET_SCANNER_MODELS[0]).toBe('gemini-helium');
+    expect(PRESET_SCANNER_MODELS).toContain('gemini-4-hydrogen');
     expect(parseApiKeysInput('key1\nkey2, key3\nkey1\n  ')).toEqual([
       'key1',
       'key2',
@@ -90,7 +93,7 @@ describe('marksheetScanner', () => {
       json: async () => ({
         configured: true,
         keyCount: 5,
-        defaultModel: 'gemini-4-hydrogen',
+        defaultModel: 'gemini-helium',
       }),
     }));
 
@@ -98,7 +101,7 @@ describe('marksheetScanner', () => {
     expect(status).toEqual({
       configured: true,
       keyCount: 5,
-      defaultModel: 'gemini-4-hydrogen',
+      defaultModel: 'gemini-helium',
     });
 
     const missingFetch = vi.fn(async () => mockJsonResponse(404, {}));
@@ -111,7 +114,7 @@ describe('marksheetScanner', () => {
     const postFetch = vi.fn(async () =>
       mockJsonResponse(200, {
         text: VALID_GEMINI_PAYLOAD.candidates[0].content.parts[0].text,
-        modelUsed: 'gemini-4-hydrogen',
+        modelUsed: 'gemini-helium',
         keyIndexUsed: 2,
         totalKeys: 5,
       }),
@@ -152,8 +155,8 @@ describe('marksheetScanner', () => {
 
     expect(first.keyIndexUsed).toBe(0);
     expect(second.keyIndexUsed).toBe(1);
-    expect(calledUrls[0]).toContain('gemini-4-hydrogen:generateContent?key=KEY_1');
-    expect(calledUrls[1]).toContain('gemini-4-hydrogen:generateContent?key=KEY_2');
+    expect(calledUrls[0]).toContain('gemini-helium:generateContent?key=KEY_1');
+    expect(calledUrls[1]).toContain('gemini-helium:generateContent?key=KEY_2');
   });
 
   it('automatically fails over to Key 2 when Key 1 returns HTTP 429', async () => {
@@ -192,7 +195,7 @@ describe('marksheetScanner', () => {
     const overloadFetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       overloadUrls.push(url);
-      if (url.includes('gemini-4-hydrogen')) {
+      if (url.includes('gemini-helium')) {
         return mockJsonResponse(503, { error: { message: 'Model overloaded' } });
       }
       return mockJsonResponse(200, VALID_GEMINI_PAYLOAD);
@@ -205,8 +208,8 @@ describe('marksheetScanner', () => {
       fetchFn: overloadFetch as unknown as typeof fetch,
     });
     expect(overloadUrls).toHaveLength(2);
-    expect(cascaded.modelUsed).toBe('gemini-3.8-flash');
-    expect(cascaded.fallbackFrom).toBe('gemini-4-hydrogen');
+    expect(cascaded.modelUsed).toBe('gemini-4-hydrogen');
+    expect(cascaded.fallbackFrom).toBe('gemini-helium');
 
     const fetchMock = vi.fn(async () =>
       mockJsonResponse(429, { error: { message: 'Resource exhausted' } }),
@@ -221,8 +224,8 @@ describe('marksheetScanner', () => {
       }),
     ).rejects.toThrow(/All 3 configured Gemini API keys failed/i);
 
-    // 3 keys × 3 models in fallback chain (gemini-4-hydrogen -> gemini-3.8-flash -> gemini-3.5-flash-lite)
-    expect(fetchMock).toHaveBeenCalledTimes(9);
+    // 3 keys × 4 models in fallback chain (gemini-helium -> gemini-4-hydrogen -> gemini-3.8-flash -> gemini-3.5-flash-lite)
+    expect(fetchMock).toHaveBeenCalledTimes(12);
   });
 
   it('normalizes dash absences and automatically flags unflagged out-of-range scores', () => {
@@ -237,7 +240,7 @@ describe('marksheetScanner', () => {
         ],
         flaggedCells: [],
       },
-      { modelUsed: 'gemini-4-hydrogen', keyIndexUsed: 0 },
+      { modelUsed: 'gemini-helium', keyIndexUsed: 0 },
     );
 
     expect(draft.grade).toBe(5);

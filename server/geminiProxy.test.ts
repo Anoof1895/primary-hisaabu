@@ -58,7 +58,7 @@ describe('server/geminiProxy', () => {
       body: {
         configured: true,
         keyCount: 5,
-        defaultModel: 'gemini-4-hydrogen',
+        defaultModel: 'gemini-helium',
       },
     });
     expect(JSON.stringify(configured)).not.toContain('K1');
@@ -362,13 +362,13 @@ describe('server/geminiProxy', () => {
     expect(badSys.status).toBe(400);
   });
 
-  it('immediately cascades from gemini-4-hydrogen to gemini-3.8-flash on HTTP 503 without burning all 5 keys', async () => {
+  it('immediately cascades from gemini-helium to gemini-4-hydrogen on HTTP 503 without burning all 5 keys', async () => {
     const calls: Array<{ url: string; key: string }> = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const headers = init?.headers as Record<string, string>;
       calls.push({ url, key: headers['x-goog-api-key'] });
-      if (url.includes('gemini-4-hydrogen')) {
+      if (url.includes('gemini-helium')) {
         return mockJsonResponse(503, { error: { message: 'High demand' } });
       }
       return mockJsonResponse(200, {
@@ -383,18 +383,18 @@ describe('server/geminiProxy', () => {
     );
 
     expect(res.status).toBe(200);
-    // Only 1 attempt on overloaded gemini-4-hydrogen + 1 attempt on gemini-3.8-flash
+    // Only 1 attempt on overloaded gemini-helium + 1 attempt on gemini-4-hydrogen
     expect(calls).toHaveLength(2);
-    expect(calls[0].url).toContain('gemini-4-hydrogen:generateContent');
-    expect(calls[1].url).toContain('gemini-3.8-flash:generateContent');
+    expect(calls[0].url).toContain('gemini-helium:generateContent');
+    expect(calls[1].url).toContain('gemini-4-hydrogen:generateContent');
     if ('usedModel' in res.body) {
-      expect(res.body.usedModel).toBe('gemini-3.8-flash');
-      expect(res.body.modelUsed).toBe('gemini-3.8-flash');
-      expect(res.body.fallbackFrom).toBe('gemini-4-hydrogen');
+      expect(res.body.usedModel).toBe('gemini-4-hydrogen');
+      expect(res.body.modelUsed).toBe('gemini-4-hydrogen');
+      expect(res.body.fallbackFrom).toBe('gemini-helium');
     }
   });
 
-  it('cascades through gemini-4-hydrogen (503) -> gemini-3.8-flash (503) -> gemini-3.5-flash-lite (200)', async () => {
+  it('cascades through gemini-helium (503) -> gemini-4-hydrogen (503) -> gemini-3.8-flash (503) -> gemini-3.5-flash-lite (200)', async () => {
     const triedModels: string[] = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
@@ -414,22 +414,23 @@ describe('server/geminiProxy', () => {
 
     expect(res.status).toBe(200);
     expect(triedModels).toEqual([
+      'gemini-helium',
       'gemini-4-hydrogen',
       'gemini-3.8-flash',
       'gemini-3.5-flash-lite',
     ]);
     if ('usedModel' in res.body) {
       expect(res.body.usedModel).toBe('gemini-3.5-flash-lite');
-      expect(res.body.fallbackFrom).toBe('gemini-4-hydrogen');
+      expect(res.body.fallbackFrom).toBe('gemini-helium');
     }
   });
 
-  it('cascades to gemini-3.8-flash when all 5 keys return 429 on gemini-4-hydrogen, and stops immediately on 400', async () => {
+  it('cascades to gemini-4-hydrogen when all 5 keys return 429 on gemini-helium, and stops immediately on 400', async () => {
     const calls: string[] = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       calls.push(url);
-      if (url.includes('gemini-4-hydrogen')) {
+      if (url.includes('gemini-helium')) {
         return mockJsonResponse(429, { error: { message: 'Quota exhausted' } });
       }
       return mockJsonResponse(200, {
@@ -444,13 +445,13 @@ describe('server/geminiProxy', () => {
     );
 
     expect(res.status).toBe(200);
-    // 5 keys on gemini-4-hydrogen + 1 call on gemini-3.8-flash
+    // 5 keys on gemini-helium + 1 call on gemini-4-hydrogen
     expect(calls).toHaveLength(6);
-    expect(calls.slice(0, 5).every((u) => u.includes('gemini-4-hydrogen'))).toBe(true);
-    expect(calls[5]).toContain('gemini-3.8-flash');
+    expect(calls.slice(0, 5).every((u) => u.includes('gemini-helium'))).toBe(true);
+    expect(calls[5]).toContain('gemini-4-hydrogen');
     if ('usedModel' in res.body) {
-      expect(res.body.usedModel).toBe('gemini-3.8-flash');
-      expect(res.body.fallbackFrom).toBe('gemini-4-hydrogen');
+      expect(res.body.usedModel).toBe('gemini-4-hydrogen');
+      expect(res.body.fallbackFrom).toBe('gemini-helium');
     }
 
     // 400 bad request MUST NOT cascade

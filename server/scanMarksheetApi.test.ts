@@ -84,7 +84,7 @@ describe('api/scan-marksheet Vercel handler', () => {
     expect(JSON.parse(state.bodyText)).toEqual({
       configured: true,
       keyCount: 2,
-      defaultModel: 'gemini-4-hydrogen',
+      defaultModel: 'gemini-helium',
     });
     expect(state.bodyText).not.toContain('AIzaTestKeyOne123456');
   });
@@ -121,8 +121,8 @@ describe('api/scan-marksheet Vercel handler', () => {
     expect(state.headers['content-type']).toContain('application/json');
     expect(JSON.parse(state.bodyText)).toEqual({
       text: '{"title":"Term 1","students":[]}',
-      modelUsed: 'gemini-4-hydrogen',
-      usedModel: 'gemini-4-hydrogen',
+      modelUsed: 'gemini-helium',
+      usedModel: 'gemini-helium',
       keyIndexUsed: 0,
       totalKeys: 1,
     });
@@ -160,8 +160,8 @@ describe('api/scan-marksheet Vercel handler', () => {
     expect(state.statusCode).toBe(200);
     expect(JSON.parse(state.bodyText)).toEqual({
       text: '{"title":"Streamed","students":[]}',
-      modelUsed: 'gemini-4-hydrogen',
-      usedModel: 'gemini-4-hydrogen',
+      modelUsed: 'gemini-helium',
+      usedModel: 'gemini-helium',
       keyIndexUsed: 0,
       totalKeys: 1,
     });
