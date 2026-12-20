@@ -76,15 +76,20 @@ export function MarkbookWorkspace() {
   const [showScanReview, setShowScanReview] = useState(false);
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [undoNotice, setUndoNotice] = useState<{
+    message: string;
+    restore: () => void;
+  } | null>(null);
   const [focusCellRequest, setFocusCellRequest] = useState<{
     studentId: string;
     testId: string;
     nonce: number;
   } | null>(null);
-  const [flagCursor, setFlagCursor] = useState(0);
 
   const overflowRef = useRef<HTMLDivElement>(null);
   const restoreInputRef = useRef<HTMLInputElement>(null);
+  const lastFocusedFlagKeyRef = useRef<string | null>(null);
+  const lastFocusedFlagIndexRef = useRef<number>(0);
 
   useEffect(() => {
     saveMarkbookStore(store);
@@ -136,6 +141,12 @@ export function MarkbookWorkspace() {
     const timer = window.setTimeout(() => setStatusNotice(null), 3600);
     return () => window.clearTimeout(timer);
   }, [statusNotice]);
+
+  useEffect(() => {
+    if (!undoNotice) return;
+    const timer = window.setTimeout(() => setUndoNotice(null), 6500);
+    return () => window.clearTimeout(timer);
+  }, [undoNotice]);
 
   const activeClass = useMemo(() => {
     return (
@@ -284,6 +295,19 @@ export function MarkbookWorkspace() {
   };
 
   const handleDeleteTestColumn = (testId: string) => {
+    if (activeClass.tests.length <= 1) return;
+    const targetClassId = activeClass.id;
+    const testIndex = activeClass.tests.findIndex((t) => t.id === testId);
+    const deletedTest = activeClass.tests[testIndex];
+    if (!deletedTest) return;
+
+    const studentSnapshots = activeClass.students.map((s) => ({
+      studentId: s.id,
+      score: s.scores[testId] ?? null,
+      flag: s.flagged?.[testId],
+      verified: s.verified?.[testId],
+    }));
+
     mutateActiveClass((cls) => {
       if (cls.tests.length <= 1) return cls;
       return {
@@ -310,6 +334,60 @@ export function MarkbookWorkspace() {
           };
         }),
       };
+    });
+
+    setStatusNotice(null);
+    setUndoNotice({
+      message: `Removed test column "${deletedTest.label}".`,
+      restore: () => {
+        const snapshotByStudent = new Map(
+          studentSnapshots.map((item) => [item.studentId, item]),
+        );
+        setStore((prev) => ({
+          ...prev,
+          classes: prev.classes.map((cls) => {
+            if (cls.id !== targetClassId) return cls;
+            if (cls.tests.some((t) => t.id === deletedTest.id)) return cls;
+            const nextTests = [...cls.tests];
+            nextTests.splice(Math.min(testIndex, nextTests.length), 0, deletedTest);
+            return {
+              ...cls,
+              updatedAt: new Date().toISOString(),
+              tests: nextTests,
+              students: cls.students.map((s) => {
+                const snap = snapshotByStudent.get(s.id);
+                const nextScores = {
+                  ...s.scores,
+                  [deletedTest.id]: snap ? snap.score : null,
+                };
+                const nextFlagged = s.flagged ? { ...s.flagged } : undefined;
+                let updatedFlagged = nextFlagged;
+                if (snap?.flag) {
+                  updatedFlagged = {
+                    ...(nextFlagged ?? {}),
+                    [deletedTest.id]: snap.flag,
+                  };
+                }
+                let updatedVerified = s.verified ? { ...s.verified } : undefined;
+                if (snap?.verified) {
+                  updatedVerified = {
+                    ...(updatedVerified ?? {}),
+                    [deletedTest.id]: snap.verified,
+                  };
+                }
+                return {
+                  ...s,
+                  scores: nextScores,
+                  flagged: updatedFlagged,
+                  verified: updatedVerified,
+                };
+              }),
+            };
+          }),
+        }));
+        setUndoNotice(null);
+        setStatusNotice(`Restored test column "${deletedTest.label}".`);
+      },
     });
   };
 
@@ -371,12 +449,47 @@ export function MarkbookWorkspace() {
   };
 
   const handleDeleteStudent = (studentId: string) => {
+    const targetClassId = activeClass.id;
+    const studentIndex = activeClass.students.findIndex(
+      (s) => s.id === studentId,
+    );
+    const deletedStudent = activeClass.students[studentIndex];
+    if (!deletedStudent) return;
+
     mutateActiveClass((cls) => ({
       ...cls,
       students: renumberStudents(
         cls.students.filter((s) => s.id !== studentId),
       ),
     }));
+
+    const label = deletedStudent.name || `Student ${deletedStudent.rollNo}`;
+    setStatusNotice(null);
+    setUndoNotice({
+      message: `Removed ${label}.`,
+      restore: () => {
+        setStore((prev) => ({
+          ...prev,
+          classes: prev.classes.map((cls) => {
+            if (cls.id !== targetClassId) return cls;
+            if (cls.students.some((s) => s.id === deletedStudent.id)) return cls;
+            const nextStudents = [...cls.students];
+            nextStudents.splice(
+              Math.min(studentIndex, nextStudents.length),
+              0,
+              deletedStudent,
+            );
+            return {
+              ...cls,
+              updatedAt: new Date().toISOString(),
+              students: renumberStudents(nextStudents),
+            };
+          }),
+        }));
+        setUndoNotice(null);
+        setStatusNotice(`Restored ${label}.`);
+      },
+    });
   };
 
   const handleUpdateTestLabel = (testId: string, label: string) => {
@@ -436,8 +549,19 @@ export function MarkbookWorkspace() {
 
   const handleJumpToNextFlagged = () => {
     if (flaggedCellsList.length === 0) return;
-    const target = flaggedCellsList[flagCursor % flaggedCellsList.length];
-    setFlagCursor((c) => c + 1);
+    const prevKey = lastFocusedFlagKeyRef.current;
+    const prevIdx = prevKey
+      ? flaggedCellsList.findIndex(
+          (cell) => `${cell.studentId}:${cell.testId}` === prevKey,
+        )
+      : -1;
+    const nextIdx =
+      prevIdx >= 0
+        ? (prevIdx + 1) % flaggedCellsList.length
+        : Math.min(lastFocusedFlagIndexRef.current, flaggedCellsList.length - 1);
+    const target = flaggedCellsList[nextIdx];
+    lastFocusedFlagKeyRef.current = `${target.studentId}:${target.testId}`;
+    lastFocusedFlagIndexRef.current = nextIdx;
     setFocusCellRequest({
       studentId: target.studentId,
       testId: target.testId,
@@ -452,11 +576,11 @@ export function MarkbookWorkspace() {
         {/* Primary Class Selector & Actions Bar */}
         <section
           aria-label="Markbook actions"
-          className="border-b border-border bg-surface-elevated px-3 py-2.5 sm:px-4 lg:px-6"
+          className="border-b border-border bg-surface-elevated px-2.5 py-2 sm:px-4 sm:py-2.5 lg:px-6"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2.5">
             {/* Left: Class Selector + Editable Title & Class Name */}
-            <div className="flex min-w-0 w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="flex min-w-0 w-full flex-wrap items-center gap-1.5 sm:w-auto sm:gap-2">
               <div className="flex min-w-0 w-full items-center gap-1.5 sm:w-auto sm:gap-1">
                 <label htmlFor="markbook-class-select" className="sr-only">
                   Active class
@@ -465,7 +589,7 @@ export function MarkbookWorkspace() {
                   id="markbook-class-select"
                   value={activeClass.id}
                   onChange={(e) => handleSelectClass(e.target.value)}
-                  className="min-w-0 flex-1 truncate rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-semibold text-ink focus:border-accent focus:outline-none sm:flex-none"
+                  className="min-w-0 flex-1 truncate rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] font-semibold text-ink focus:border-accent focus:outline-none sm:max-w-[180px] sm:flex-none xl:max-w-[220px]"
                 >
                   {store.classes.map((cls) => (
                     <option key={cls.id} value={cls.id}>
@@ -564,23 +688,24 @@ export function MarkbookWorkspace() {
             </div>
 
             {/* Right: Scan AI (Primary CTA), Export Excel, Print Blank Register, More */}
-            <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
+            <div className="flex w-full items-center gap-1.5 sm:w-auto sm:flex-wrap">
               <button
                 type="button"
                 onClick={() => setShowScanReview(true)}
-                className="studio-transition inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-2.5 py-2 text-[13px] font-semibold text-white hover:bg-accent-hover sm:min-h-0 sm:w-auto sm:py-1.5 sm:text-[12.5px] xl:px-3 xl:text-[13px]"
+                className="studio-transition inline-flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-[12.5px] font-semibold text-white hover:bg-accent-hover sm:min-h-0 sm:flex-none sm:text-[12.5px] xl:px-3 xl:text-[13px]"
               >
-                <Camera className="h-4 w-4 shrink-0" />
-                <span className="xl:hidden">Scan Photo (AI)</span>
+                <Camera className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                <span className="sm:hidden">Scan AI</span>
+                <span className="hidden sm:inline xl:hidden">Scan Photo (AI)</span>
                 <span className="hidden xl:inline">Scan Paper Photo (AI)</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => downloadMarkbookExcel(activeClass, gradingBands)}
-                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[12px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 xl:px-2.5 xl:text-[13px]"
+                className="studio-transition inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[12px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 sm:min-h-0 xl:px-2.5 xl:text-[13px]"
               >
-                <FileSpreadsheet className="h-4 w-4 shrink-0 text-ready" />
+                <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-ready sm:h-4 sm:w-4" />
                 <span className="xl:hidden">Excel</span>
                 <span className="hidden xl:inline">Export Excel (.xlsx)</span>
               </button>
@@ -588,9 +713,9 @@ export function MarkbookWorkspace() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[12px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 xl:px-2.5 xl:text-[13px]"
+                className="studio-transition inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[12px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 sm:min-h-0 xl:px-2.5 xl:text-[13px]"
               >
-                <Printer className="h-4 w-4 shrink-0 text-ink-muted" />
+                <Printer className="h-3.5 w-3.5 shrink-0 text-ink-muted sm:h-4 sm:w-4" />
                 <span className="xl:hidden">Register</span>
                 <span className="hidden xl:inline">Print Blank Register</span>
               </button>
@@ -693,12 +818,12 @@ export function MarkbookWorkspace() {
         </section>
 
         {/* Secondary Grid Tools & Live Class Summary Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-3 py-2 sm:px-4 lg:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border bg-surface px-2.5 py-1.5 sm:gap-2 sm:px-4 sm:py-2 lg:px-6">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={handleAddStudent}
-              className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-2.5 py-1 text-[12.5px] font-medium text-ink hover:border-border-strong sm:text-[13px]"
+              className="studio-transition inline-flex items-center gap-1 rounded-lg border border-border bg-surface-elevated px-2 py-1 text-[12px] font-medium text-ink hover:border-border-strong sm:gap-1.5 sm:px-2.5 sm:text-[13px]"
             >
               <UserPlus className="h-3.5 w-3.5 text-ink-muted" />
               <span>Add Student</span>
@@ -706,24 +831,44 @@ export function MarkbookWorkspace() {
             <button
               type="button"
               onClick={() => setShowBulkPasteModal(true)}
-              className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-2.5 py-1 text-[12.5px] font-medium text-ink hover:border-border-strong sm:text-[13px]"
+              className="studio-transition inline-flex items-center gap-1 rounded-lg border border-border bg-surface-elevated px-2 py-1 text-[12px] font-medium text-ink hover:border-border-strong sm:gap-1.5 sm:px-2.5 sm:text-[13px]"
             >
               <ClipboardPaste className="h-3.5 w-3.5 text-ink-muted" />
-              <span>Bulk Paste Names</span>
+              <span className="sm:hidden">Paste</span>
+              <span className="hidden sm:inline">Bulk Paste Names</span>
             </button>
             <button
               type="button"
               onClick={handleAddTestColumn}
-              className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-2.5 py-1 text-[12.5px] font-medium text-ink hover:border-border-strong sm:text-[13px]"
+              className="studio-transition inline-flex items-center gap-1 rounded-lg border border-border bg-surface-elevated px-2 py-1 text-[12px] font-medium text-ink hover:border-border-strong sm:gap-1.5 sm:px-2.5 sm:text-[13px]"
             >
               <Plus className="h-3.5 w-3.5 text-ink-muted" />
-              <span>Add Test Column</span>
+              <span className="sm:hidden">Add Test</span>
+              <span className="hidden sm:inline">Add Test Column</span>
             </button>
           </div>
 
-          <div className="tabular-nums flex flex-wrap items-center gap-3 text-[13px] text-ink-muted">
-            {statusNotice && (
-              <span className="font-medium text-accent">{statusNotice}</span>
+          <div className="tabular-nums flex flex-wrap items-center gap-2 text-[12px] text-ink-muted sm:gap-3 sm:text-[13px]">
+            {undoNotice ? (
+              <span
+                role="status"
+                className="inline-flex items-center gap-1.5 rounded-md border border-accent/35 bg-accent-soft px-2 py-0.5 font-medium text-ink"
+              >
+                <span>{undoNotice.message}</span>
+                <button
+                  type="button"
+                  onClick={undoNotice.restore}
+                  className="font-semibold text-accent hover:underline"
+                >
+                  Undo
+                </button>
+              </span>
+            ) : (
+              statusNotice && (
+                <span role="status" className="font-medium text-accent">
+                  {statusNotice}
+                </span>
+              )
             )}
             <span>
               {activeClass.students.length} students · {activeClass.tests.length} tests
@@ -803,6 +948,7 @@ export function MarkbookWorkspace() {
         <ScanReviewModal
           settings={scannerSettings}
           proxyStatus={proxyStatus}
+          gradingBands={gradingBands}
           onOpenSettings={() => setShowScannerSettings(true)}
           onLoadIntoMarkbook={handleLoadScannedClass}
           onClose={() => setShowScanReview(false)}

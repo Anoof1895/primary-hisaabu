@@ -131,6 +131,22 @@ function EditableMinutesHeader({
   ariaLabel,
 }: EditableMinutesHeaderProps) {
   const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(String(minutes));
+  const skipCommitRef = useRef(false);
+
+  const commit = () => {
+    const trimmed = draft.trim();
+    if (trimmed !== '') {
+      const parsed = Number(trimmed);
+      if (Number.isFinite(parsed)) {
+        const clamped = Math.max(0, Math.min(180, Math.round(parsed)));
+        if (clamped !== minutes) {
+          onChangeMinutes(clamped);
+        }
+      }
+    }
+    setEditing(false);
+  };
 
   return (
     <div className="font-bold not-italic">
@@ -142,21 +158,32 @@ function EditableMinutesHeader({
             min={0}
             max={180}
             autoFocus
-            value={minutes}
+            value={draft}
             onChange={(e) => {
-              const parsed = Number(e.target.value);
-              if (Number.isFinite(parsed)) {
-                onChangeMinutes(Math.max(0, Math.min(180, Math.round(parsed))));
-              }
+              skipCommitRef.current = false;
+              setDraft(e.target.value);
             }}
-            onBlur={() => setEditing(false)}
+            onBlur={() => {
+              if (skipCommitRef.current) {
+                skipCommitRef.current = false;
+                return;
+              }
+              commit();
+            }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === 'Escape') {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commit();
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                skipCommitRef.current = true;
+                setDraft(String(minutes));
                 setEditing(false);
               }
             }}
             aria-label={ariaLabel}
-            style={{ width: `${Math.max(2, String(minutes).length + 1)}ch` }}
+            style={{ width: `${Math.max(2, draft.length + 1)}ch` }}
             className="plan-inline-minutes border-accent bg-white"
           />
           <span> minutes)</span>
@@ -164,7 +191,11 @@ function EditableMinutesHeader({
       ) : (
         <button
           type="button"
-          onClick={() => setEditing(true)}
+          onClick={() => {
+            skipCommitRef.current = false;
+            setDraft(String(minutes));
+            setEditing(true);
+          }}
           aria-label={`${ariaLabel}: ${minutes} minutes`}
           title="Click to edit duration"
           className="no-print rounded px-0.5 text-left font-bold hover:bg-accent-soft/70 focus:outline-none focus:ring-1 focus:ring-accent"
@@ -285,11 +316,11 @@ export function WeeklyLessonPlanSheet({
   return (
     <div
       ref={stageRef}
-      className="a4-preview-stage w-full overflow-x-hidden print:overflow-visible"
+      className="a4-preview-stage w-full overflow-x-clip print:overflow-visible"
     >
       <style>{`@page { size: A4 landscape; margin: 12mm; }`}</style>
       <div
-        className="a4-scale-container mx-auto flex items-start justify-center overflow-x-hidden print:overflow-visible"
+        className="a4-scale-container mx-auto flex items-start justify-center overflow-x-clip print:overflow-visible"
         style={{
           height: contentHeight ? `${Math.ceil(contentHeight)}px` : undefined,
         }}

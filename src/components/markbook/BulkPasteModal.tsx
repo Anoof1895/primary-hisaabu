@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { parseBulkStudentNames } from '../../engine/markbookCalc';
 
 export interface BulkPasteModalProps {
@@ -18,6 +18,16 @@ export function BulkPasteModal({
     existingCount > 0 ? 'append' : 'replace',
   );
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   const parsedNames = useMemo(
     () => parseBulkStudentNames(rawText),
     [rawText],
@@ -34,9 +44,12 @@ export function BulkPasteModal({
       role="dialog"
       aria-modal="true"
       aria-label="Bulk paste student names"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="no-print safe-pb-modal fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-[1px]"
     >
-      <div className="w-full max-w-[480px] rounded-xl border border-border-strong bg-surface-elevated shadow-xl">
+      <div className="max-h-[90dvh] w-full max-w-[480px] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated shadow-xl">
         <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
           <h2 className="text-[16px] font-bold text-ink">Bulk Paste Names</h2>
           <button

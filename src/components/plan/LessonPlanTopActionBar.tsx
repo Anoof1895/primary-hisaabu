@@ -15,7 +15,7 @@ import {
   UserCheck,
   Wand2,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
   TeacherPlanProfile,
   WeeklyLessonPlan,
@@ -34,6 +34,8 @@ export interface LessonPlanTopActionBarProps {
   onLoadPlan: (plan: WeeklyLessonPlan) => void;
   onDuplicatePlan: (planId: string) => void;
   onDeletePlan: (planId: string) => void;
+  deletedPlanLabel?: string | null;
+  onRestoreDeletedPlan?: () => void;
   onAutoFill: () => void;
   onOpenAiEnhance: () => void;
   undoLabel: string | null;
@@ -57,6 +59,8 @@ export function LessonPlanTopActionBar({
   onLoadPlan,
   onDuplicatePlan,
   onDeletePlan,
+  deletedPlanLabel = null,
+  onRestoreDeletedPlan,
   onAutoFill,
   onOpenAiEnhance,
   undoLabel,
@@ -67,7 +71,49 @@ export function LessonPlanTopActionBar({
   exportSuccessMessage,
 }: LessonPlanTopActionBarProps) {
   const [savedOpen, setSavedOpen] = useState(false);
+  const [popoverCoords, setPopoverCoords] = useState<{
+    top: number;
+    left: number;
+    width: number;
+  } | null>(null);
   const savedPopoverRef = useRef<HTMLDivElement>(null);
+  const savedButtonRef = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    if (!savedOpen) {
+      setPopoverCoords(null);
+      return;
+    }
+
+    const updatePosition = () => {
+      const btn = savedButtonRef.current;
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) {
+        setPopoverCoords(null);
+        return;
+      }
+      const margin = 12;
+      const width = Math.min(290, Math.max(220, window.innerWidth - margin * 2));
+      const left = Math.max(
+        margin,
+        Math.min(rect.left, window.innerWidth - width - margin),
+      );
+      const top = Math.min(
+        rect.bottom + 6,
+        Math.max(margin, window.innerHeight - 160),
+      );
+      setPopoverCoords({ top, left, width });
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [savedOpen]);
 
   const teacherNameTrimmed = profile.teacherName.trim();
   const hasTeacherName = teacherNameTrimmed.length > 0;
@@ -100,7 +146,7 @@ export function LessonPlanTopActionBar({
 
   return (
     <header className="no-print border-b border-border bg-surface-elevated px-2.5 py-2 sm:px-3.5 lg:px-4">
-      <div className="flex flex-wrap items-center justify-between gap-1.5 xl:flex-nowrap">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 2xl:flex-nowrap">
         {/* Left group: Sidebar toggle + Profile + Saved (N) + Auto-Fill + AI Enhance + Undo */}
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -154,6 +200,7 @@ export function LessonPlanTopActionBar({
           {/* Saved Plans Popover Trigger */}
           <div ref={savedPopoverRef} className="relative">
             <button
+              ref={savedButtonRef}
               type="button"
               onClick={() => setSavedOpen((v) => !v)}
               aria-expanded={savedOpen}
@@ -183,7 +230,21 @@ export function LessonPlanTopActionBar({
                 role="dialog"
                 aria-label="Saved Weekly Plans"
                 data-testid="plan-saved-popover"
-                className="absolute left-0 top-full z-40 mt-1.5 w-[290px] max-w-[calc(100vw-24px)] rounded-xl border border-border-strong bg-surface-elevated p-2.5 shadow-lg"
+                style={
+                  popoverCoords
+                    ? {
+                        position: 'fixed',
+                        top: popoverCoords.top,
+                        left: popoverCoords.left,
+                        width: popoverCoords.width,
+                      }
+                    : undefined
+                }
+                className={`z-40 rounded-xl border border-border-strong bg-surface-elevated p-2.5 shadow-lg ${
+                  popoverCoords
+                    ? ''
+                    : 'absolute right-0 top-full mt-1.5 w-[290px] max-w-[calc(100vw-24px)] sm:left-0 sm:right-auto'
+                }`}
               >
                 <button
                   type="button"
@@ -202,6 +263,22 @@ export function LessonPlanTopActionBar({
                   )}
                   <span>{justSaved ? 'Saved Current Plan ✓' : 'Save Current Plan'}</span>
                 </button>
+
+                {deletedPlanLabel && onRestoreDeletedPlan && (
+                  <div
+                    role="status"
+                    className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-accent/35 bg-accent-soft px-2.5 py-1.5 text-[11.5px] text-ink"
+                  >
+                    <span className="truncate">Deleted {deletedPlanLabel}</span>
+                    <button
+                      type="button"
+                      onClick={onRestoreDeletedPlan}
+                      className="shrink-0 font-semibold text-accent hover:underline"
+                    >
+                      Undo
+                    </button>
+                  </div>
+                )}
 
                 <div className="mt-2.5 border-t border-border pt-2">
                   {savedPlans.length === 0 ? (

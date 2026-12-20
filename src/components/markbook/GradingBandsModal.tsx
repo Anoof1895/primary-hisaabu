@@ -1,5 +1,5 @@
 import { RotateCcw, SlidersHorizontal, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   DEFAULT_GRADING_BANDS,
   sanitizeGradingBands,
@@ -17,15 +17,30 @@ export function GradingBandsModal({
   onSave,
   onClose,
 }: GradingBandsModalProps) {
-  const [supportMaxPct, setSupportMaxPct] = useState<number>(
-    bands.supportMaxPct,
+  const [supportDraft, setSupportDraft] = useState<string>(() =>
+    String(bands.supportMaxPct),
   );
-  const [challengeMinPct, setChallengeMinPct] = useState<number>(
-    bands.challengeMinPct,
+  const [challengeDraft, setChallengeDraft] = useState<string>(() =>
+    String(bands.challengeMinPct),
   );
   const [showTierColumn, setShowTierColumn] = useState<boolean>(
     bands.showTierColumn,
   );
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  const supportMaxPct =
+    supportDraft.trim() === '' ? NaN : Number(supportDraft);
+  const challengeMinPct =
+    challengeDraft.trim() === '' ? NaN : Number(challengeDraft);
 
   const isInvalid =
     !Number.isFinite(supportMaxPct) ||
@@ -36,7 +51,7 @@ export function GradingBandsModal({
     challengeMinPct > 100 ||
     supportMaxPct >= challengeMinPct;
 
-  const coreUpper = Math.max(supportMaxPct, challengeMinPct - 1);
+  const coreUpper = isInvalid ? 0 : Math.max(supportMaxPct, challengeMinPct - 1);
 
   const handleSave = () => {
     if (isInvalid) return;
@@ -51,19 +66,22 @@ export function GradingBandsModal({
   };
 
   const handleReset = () => {
-    setSupportMaxPct(DEFAULT_GRADING_BANDS.supportMaxPct);
-    setChallengeMinPct(DEFAULT_GRADING_BANDS.challengeMinPct);
+    setSupportDraft(String(DEFAULT_GRADING_BANDS.supportMaxPct));
+    setChallengeDraft(String(DEFAULT_GRADING_BANDS.challengeMinPct));
     setShowTierColumn(DEFAULT_GRADING_BANDS.showTierColumn);
   };
 
   return (
     <div
-      className="safe-pb-modal fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-[1px]"
+      className="no-print safe-pb-modal fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-label="Grading Bands"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-[420px] rounded-2xl border border-border-strong bg-surface-elevated p-5 shadow-xl">
+      <div className="max-h-[90dvh] w-full max-w-[420px] overflow-y-auto rounded-2xl border border-border-strong bg-surface-elevated p-5 shadow-xl">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="h-4 w-4 text-accent" />
@@ -98,8 +116,17 @@ export function GradingBandsModal({
                 type="number"
                 min={1}
                 max={99}
-                value={supportMaxPct}
-                onChange={(e) => setSupportMaxPct(Number(e.target.value))}
+                value={supportDraft}
+                onChange={(e) => setSupportDraft(e.target.value)}
+                onBlur={() => {
+                  if (supportDraft.trim() === '') return;
+                  const parsed = Number(supportDraft);
+                  if (Number.isFinite(parsed)) {
+                    setSupportDraft(
+                      String(Math.max(1, Math.min(99, Math.round(parsed)))),
+                    );
+                  }
+                }}
                 className="tabular-nums mt-1 w-full rounded-lg border border-border bg-surface px-3 py-1.5 text-[14px] font-semibold text-ink focus:border-accent focus:bg-white focus:outline-none"
               />
             </div>
@@ -116,8 +143,17 @@ export function GradingBandsModal({
                 type="number"
                 min={2}
                 max={100}
-                value={challengeMinPct}
-                onChange={(e) => setChallengeMinPct(Number(e.target.value))}
+                value={challengeDraft}
+                onChange={(e) => setChallengeDraft(e.target.value)}
+                onBlur={() => {
+                  if (challengeDraft.trim() === '') return;
+                  const parsed = Number(challengeDraft);
+                  if (Number.isFinite(parsed)) {
+                    setChallengeDraft(
+                      String(Math.max(2, Math.min(100, Math.round(parsed)))),
+                    );
+                  }
+                }}
                 className="tabular-nums mt-1 w-full rounded-lg border border-border bg-surface px-3 py-1.5 text-[14px] font-semibold text-ink focus:border-accent focus:bg-white focus:outline-none"
               />
             </div>

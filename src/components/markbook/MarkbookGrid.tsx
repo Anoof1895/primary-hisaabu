@@ -1,5 +1,5 @@
 import { AlertTriangle, Check, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   getEffectiveCellFlag,
   parseScoreInput,
@@ -51,6 +51,86 @@ interface ScoreCellInputProps {
   onVerify: () => void;
 }
 
+function MaxMarksInput({
+  value,
+  label,
+  onCommit,
+}: {
+  value: number;
+  label: string;
+  onCommit: (next: number) => void;
+}) {
+  const [draft, setDraft] = useState<string>(String(value));
+  const [isFocused, setIsFocused] = useState(false);
+  const skipCommitRef = useRef(false);
+
+  useEffect(() => {
+    if (!isFocused) {
+      setDraft(String(value));
+    }
+  }, [value, isFocused]);
+
+  const commitDraft = () => {
+    const trimmed = draft.trim();
+    if (trimmed === '') {
+      setDraft(String(value));
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setDraft(String(value));
+      return;
+    }
+    const clamped = Math.min(500, parsed);
+    if (clamped !== value) {
+      onCommit(clamped);
+    }
+    setDraft(String(clamped));
+  };
+
+  return (
+    <input
+      type="number"
+      min={1}
+      max={500}
+      step="any"
+      value={draft}
+      aria-label={`Marks out of for test ${label}`}
+      onChange={(e) => {
+        skipCommitRef.current = false;
+        setDraft(e.target.value);
+      }}
+      onFocus={(e) => {
+        skipCommitRef.current = false;
+        setIsFocused(true);
+        e.currentTarget.select();
+      }}
+      onBlur={() => {
+        setIsFocused(false);
+        if (skipCommitRef.current) {
+          skipCommitRef.current = false;
+          return;
+        }
+        commitDraft();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitDraft();
+          e.currentTarget.blur();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          skipCommitRef.current = true;
+          setDraft(String(value));
+          e.currentTarget.blur();
+        }
+      }}
+      className="tabular-nums h-8 w-full min-w-[52px] bg-transparent px-1 text-center text-[13px] font-semibold text-ink-muted focus:bg-surface-elevated focus:text-ink focus:ring-2 focus:ring-inset focus:ring-accent focus:outline-none"
+    />
+  );
+}
+
 function ScoreCellInput({
   student,
   test,
@@ -70,6 +150,15 @@ function ScoreCellInput({
   const [draft, setDraft] = useState<string>(displayValue);
   const [isFocused, setIsFocused] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [invalidFlash, setInvalidFlash] = useState(false);
+  const [tooltipCoords, setTooltipCoords] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
+
+  const skipCommitRef = useRef(false);
+  const flashTimerRef = useRef<number | null>(null);
+  const tdRef = useRef<HTMLTableCellElement>(null);
 
   useEffect(() => {
     if (!isFocused) {
@@ -77,10 +166,68 @@ function ScoreCellInput({
     }
   }, [displayValue, isFocused]);
 
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showTooltip = Boolean(flag && (isHovered || isFocused));
+
+  useLayoutEffect(() => {
+    if (!showTooltip || !tdRef.current) {
+      setTooltipCoords(null);
+      return;
+    }
+
+    const updatePosition = () => {
+      const el = tdRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) {
+        setTooltipCoords(null);
+        return;
+      }
+      const tooltipWidth = 224;
+      const estimatedHeight = 96;
+      const margin = 12;
+      const left = Math.max(
+        margin,
+        Math.min(
+          rect.left + rect.width / 2 - tooltipWidth / 2,
+          window.innerWidth - tooltipWidth - margin,
+        ),
+      );
+      const placeBelow = rowIndex < 2 || rect.top < estimatedHeight + margin;
+      const top = placeBelow
+        ? Math.min(rect.bottom + 6, window.innerHeight - estimatedHeight - margin)
+        : Math.max(margin, rect.top - estimatedHeight - 6);
+      setTooltipCoords({ top, left });
+    };
+
+    updatePosition();
+    window.addEventListener('scroll', updatePosition, true);
+    window.addEventListener('resize', updatePosition);
+    return () => {
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
+    };
+  }, [showTooltip, rowIndex]);
+
   const commitDraft = () => {
     const parsed = parseScoreInput(draft);
     if (parsed === 'invalid') {
       setDraft(displayValue);
+      setInvalidFlash(true);
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+      }
+      flashTimerRef.current = window.setTimeout(() => {
+        setInvalidFlash(false);
+        flashTimerRef.current = null;
+      }, 1200);
       return;
     }
     if (parsed !== score) {
@@ -125,20 +272,36 @@ function ScoreCellInput({
         focusCell(rowIndex, colIndex - 1);
       }
     } else if (e.key === 'Escape') {
+      e.stopPropagation();
+      skipCommitRef.current = true;
       setDraft(displayValue);
       e.currentTarget.blur();
     }
   };
 
-  const showTooltip = Boolean(flag && (isHovered || isFocused));
+  const fallbackAlignClass =
+    colIndex === 0
+      ? 'left-0'
+      : colIndex === totalCols - 1
+        ? 'right-0'
+        : 'left-1/2 -translate-x-1/2';
 
   return (
     <td
+      ref={tdRef}
       className={`relative border-r border-b border-border p-0 text-center ${
-        flag ? 'bg-[#fef3c7]/80' : 'bg-surface-elevated'
+        flag
+          ? 'bg-[#fef3c7]/80'
+          : 'bg-surface-elevated group-hover/row:bg-[#f1f7fb]'
       }`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      onFocus={() => setIsFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setIsFocused(false);
+        }
+      }}
     >
       <input
         ref={(el) => registerRef(`${rowIndex}:${colIndex}`, el)}
@@ -146,24 +309,34 @@ function ScoreCellInput({
         inputMode="decimal"
         value={draft}
         aria-label={`${student.name || `Student ${student.rollNo}`}, Test ${test.label}`}
+        aria-invalid={invalidFlash || undefined}
         data-testid={`score-cell-${student.id}-${test.id}`}
         data-flagged={flag ? 'true' : 'false'}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => {
+          skipCommitRef.current = false;
+          setDraft(e.target.value);
+        }}
         onFocus={(e) => {
+          skipCommitRef.current = false;
           setIsFocused(true);
           e.currentTarget.select();
         }}
         onBlur={() => {
-          setIsFocused(false);
+          if (skipCommitRef.current) {
+            skipCommitRef.current = false;
+            return;
+          }
           commitDraft();
         }}
         onKeyDown={handleKeyDown}
         className={`tabular-nums studio-transition h-9 w-full min-w-[52px] bg-transparent px-1 text-center text-[13.5px] focus:outline-none ${
-          flag
-            ? 'font-semibold text-[#92400e] ring-1 ring-inset ring-[#d97706] focus:bg-[#fffbeb] focus:ring-2'
-            : score === null
-              ? 'text-ink-muted/70 focus:bg-accent-soft/60 focus:text-ink focus:ring-2 focus:ring-inset focus:ring-accent'
-              : 'font-medium text-ink focus:bg-accent-soft/60 focus:ring-2 focus:ring-inset focus:ring-accent'
+          invalidFlash
+            ? 'bg-[#fef2f2] font-medium text-[#991b1b] ring-2 ring-inset ring-red-400'
+            : flag
+              ? 'font-semibold text-[#92400e] ring-1 ring-inset ring-[#d97706] focus:bg-[#fffbeb] focus:ring-2'
+              : score === null
+                ? 'text-ink-muted/70 focus:bg-accent-soft/60 focus:text-ink focus:ring-2 focus:ring-inset focus:ring-accent'
+                : 'font-medium text-ink focus:bg-accent-soft/60 focus:ring-2 focus:ring-inset focus:ring-accent'
         }`}
       />
 
@@ -177,8 +350,21 @@ function ScoreCellInput({
       {showTooltip && flag && (
         <div
           role="tooltip"
-          className={`absolute left-1/2 z-40 w-56 -translate-x-1/2 rounded-lg border border-[#d97706]/40 bg-[#fffbeb] p-2.5 text-left shadow-md ${
-            rowIndex < 2 ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
+          style={
+            tooltipCoords
+              ? {
+                  position: 'fixed',
+                  top: tooltipCoords.top,
+                  left: tooltipCoords.left,
+                }
+              : undefined
+          }
+          className={`z-50 w-56 rounded-lg border border-[#d97706]/40 bg-[#fffbeb] p-2.5 text-left shadow-lg ${
+            tooltipCoords
+              ? ''
+              : `absolute ${fallbackAlignClass} ${
+                  rowIndex < 2 ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
+                }`
           }`}
           onMouseDown={(e) => e.preventDefault()}
         >
@@ -189,7 +375,7 @@ function ScoreCellInput({
           <button
             type="button"
             onClick={onVerify}
-            className="studio-transition mt-2 inline-flex w-full items-center justify-center gap-1 rounded-md bg-[#b45309] px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#92400e]"
+            className="studio-transition mt-2 inline-flex w-full items-center justify-center gap-1 rounded-md bg-[#b45309] px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#92400e] focus:outline-none focus:ring-2 focus:ring-[#92400e]/40"
           >
             <Check className="h-3.5 w-3.5" />
             <span>Mark Verified</span>
@@ -228,6 +414,7 @@ export function MarkbookGrid({
   const focusCell = (rowIdx: number, colIdx: number) => {
     const el = cellRefs.current.get(`${rowIdx}:${colIdx}`);
     if (el) {
+      el.scrollIntoView?.({ block: 'nearest', inline: 'center' });
       el.focus();
       el.select();
     }
@@ -260,48 +447,59 @@ export function MarkbookGrid({
             <tr className="bg-surface text-ink">
               <th
                 scope="col"
-                className="sticky left-0 z-20 w-[36px] border-r border-b border-border bg-surface px-1.5 py-2.5 text-center text-[12.5px] font-semibold text-ink-muted sm:w-[46px] sm:px-2.5 sm:text-[13px]"
+                className="sticky left-0 z-20 w-[36px] border-r border-b border-border bg-surface px-1.5 py-2 text-center text-[12.5px] font-semibold text-ink-muted sm:w-[46px] sm:px-2.5 sm:py-2.5 sm:text-[13px]"
               >
                 No.
               </th>
               <th
                 scope="col"
-                className={`sticky left-[36px] z-20 border-r border-b border-border bg-surface px-2.5 py-2.5 text-[12.5px] font-semibold text-ink shadow-[2px_0_4px_-2px_rgba(15,36,55,0.1)] sm:left-[46px] sm:px-3 sm:text-[13px] ${
+                className={`sticky left-[36px] z-20 border-r border-r-border-strong border-b border-b-border bg-surface px-2.5 py-2 text-[12.5px] font-semibold text-ink shadow-[2px_0_4px_-2px_rgba(15,36,55,0.12)] sm:left-[46px] sm:px-3 sm:py-2.5 sm:text-[13px] ${
                   compact
-                    ? 'min-w-[120px] sm:min-w-[155px]'
-                    : 'min-w-[130px] sm:min-w-[185px]'
+                    ? 'min-w-[138px] max-w-[156px] sm:max-w-none sm:min-w-[155px]'
+                    : 'min-w-[152px] max-w-[168px] sm:max-w-none sm:min-w-[185px]'
                 }`}
               >
                 Student Name
               </th>
 
-              {markbook.tests.map((test) => (
-                <th
-                  key={test.id}
-                  scope="col"
-                  className="group relative min-w-[54px] border-r border-b border-border bg-surface px-1 py-1.5 text-center"
-                >
-                  <input
-                    type="text"
-                    value={test.label}
-                    aria-label={`Test ${test.label} label`}
-                    spellCheck={false}
-                    onChange={(e) => onUpdateTestLabel(test.id, e.target.value)}
-                    className="tabular-nums w-full rounded bg-transparent px-1 py-0.5 text-center text-[13px] font-semibold text-ink focus:bg-surface-elevated focus:ring-1 focus:ring-accent focus:outline-none"
-                  />
-                  {onDeleteTest && markbook.tests.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => onDeleteTest(test.id)}
-                      title={`Remove test column ${test.label}`}
-                      aria-label={`Remove test column ${test.label}`}
-                      className="studio-transition absolute top-0.5 right-0.5 rounded p-0.5 text-ink-muted/60 opacity-0 group-hover:opacity-100 hover:bg-border/60 hover:text-ink focus:opacity-100"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  )}
-                </th>
-              ))}
+              {markbook.tests.map((test) => {
+                const canDeleteTest = Boolean(
+                  onDeleteTest && markbook.tests.length > 1,
+                );
+                return (
+                  <th
+                    key={test.id}
+                    scope="col"
+                    className={`group relative border-r border-b border-border bg-surface px-1 py-1.5 text-center ${
+                      canDeleteTest ? 'min-w-[66px]' : 'min-w-[54px]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-center gap-0.5">
+                      <input
+                        type="text"
+                        value={test.label}
+                        aria-label={`Test ${test.label} label`}
+                        spellCheck={false}
+                        onChange={(e) =>
+                          onUpdateTestLabel(test.id, e.target.value)
+                        }
+                        className="tabular-nums min-w-0 flex-1 rounded bg-transparent px-1 py-0.5 text-center text-[13px] font-semibold text-ink focus:bg-surface-elevated focus:ring-1 focus:ring-accent focus:outline-none"
+                      />
+                      {canDeleteTest && onDeleteTest && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteTest(test.id)}
+                          title={`Remove test column ${test.label}`}
+                          aria-label={`Remove test column ${test.label}`}
+                          className="studio-transition shrink-0 rounded p-0.5 text-ink-muted/65 opacity-60 hover:bg-border/60 hover:text-[#991b1b] focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  </th>
+                );
+              })}
 
               <th
                 scope="col"
@@ -342,7 +540,7 @@ export function MarkbookGrid({
               <th
                 colSpan={2}
                 scope="row"
-                className="sticky left-0 z-20 border-r border-b border-border-strong bg-surface px-3 py-1.5 text-right text-[13px] font-medium text-ink-muted"
+                className="sticky left-0 z-20 border-r border-r-border-strong border-b border-b-border-strong bg-surface px-3 py-1.5 text-right text-[13px] font-medium text-ink-muted"
               >
                 Marks out of
               </th>
@@ -351,20 +549,10 @@ export function MarkbookGrid({
                   key={test.id}
                   className="border-r border-b border-border-strong bg-surface/80 p-0 text-center"
                 >
-                  <input
-                    type="number"
-                    min={1}
-                    max={500}
-                    step="any"
+                  <MaxMarksInput
                     value={test.maxMarks}
-                    aria-label={`Marks out of for test ${test.label}`}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      if (Number.isFinite(val) && val > 0) {
-                        onUpdateTestMaxMarks(test.id, val);
-                      }
-                    }}
-                    className="tabular-nums h-8 w-full min-w-[52px] bg-transparent px-1 text-center text-[13px] font-semibold text-ink-muted focus:bg-surface-elevated focus:text-ink focus:ring-2 focus:ring-inset focus:ring-accent focus:outline-none"
+                    label={test.label}
+                    onCommit={(val) => onUpdateTestMaxMarks(test.id, val)}
                   />
                 </td>
               ))}
@@ -409,31 +597,32 @@ export function MarkbookGrid({
                 return (
                   <tr
                     key={student.id}
-                    className="group/row hover:bg-accent-soft/20"
+                    className="group/row bg-surface-elevated"
                   >
-                    <td className="tabular-nums sticky left-0 z-10 border-r border-b border-border bg-surface-elevated px-1.5 py-1.5 text-center text-[12.5px] text-ink-muted sm:px-2.5 sm:text-[13px]">
+                    <td className="tabular-nums sticky left-0 z-10 border-r border-b border-border bg-surface-elevated px-1.5 py-1.5 text-center text-[12.5px] text-ink-muted group-hover/row:bg-[#f1f7fb] sm:px-2.5 sm:text-[13px]">
                       {student.rollNo}
                     </td>
 
-                    <td className="sticky left-[36px] z-10 border-r border-b border-border bg-surface-elevated p-0 shadow-[2px_0_4px_-2px_rgba(15,36,55,0.1)] sm:left-[46px]">
+                    <td className="sticky left-[36px] z-10 border-r border-r-border-strong border-b border-b-border bg-surface-elevated p-0 shadow-[2px_0_4px_-2px_rgba(15,36,55,0.12)] group-hover/row:bg-[#f1f7fb] sm:left-[46px]">
                       <div className="flex items-center">
                         <input
                           type="text"
                           value={student.name}
                           spellCheck={false}
+                          title={student.name || undefined}
                           placeholder={`Student ${student.rollNo}`}
                           aria-label={`Student ${student.rollNo} name`}
                           onChange={(e) =>
                             onUpdateStudentName(student.id, e.target.value)
                           }
-                          className="h-9 w-full bg-transparent px-2.5 text-[13px] font-medium text-ink placeholder:text-ink-muted/50 focus:bg-accent-soft/50 focus:outline-none sm:px-3 sm:text-[13.5px]"
+                          className="h-9 min-w-0 flex-1 overflow-hidden text-ellipsis bg-transparent px-2 text-[12.5px] font-medium text-ink placeholder:text-ink-muted/50 focus:bg-accent-soft/50 focus:outline-none sm:px-3 sm:text-[13.5px]"
                         />
                         <button
                           type="button"
                           onClick={() => onDeleteStudent(student.id)}
                           title={`Remove ${student.name || `Student ${student.rollNo}`}`}
                           aria-label={`Remove ${student.name || `Student ${student.rollNo}`}`}
-                          className="studio-transition mr-1.5 rounded p-1 text-ink-muted/60 opacity-0 group-hover/row:opacity-100 hover:bg-stage hover:text-[#991b1b] focus:opacity-100"
+                          className="studio-transition mr-1 shrink-0 rounded p-1 text-ink-muted/65 opacity-60 hover:bg-stage hover:text-[#991b1b] focus:opacity-100 sm:mr-1.5 sm:opacity-0 sm:group-hover/row:opacity-100 sm:focus:opacity-100"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -458,28 +647,28 @@ export function MarkbookGrid({
                       />
                     ))}
 
-                    <td className="tabular-nums border-r border-b border-border bg-surface/65 px-2.5 py-1.5 text-right text-[13.5px] font-semibold text-ink">
+                    <td className="tabular-nums border-r border-b border-border bg-surface/65 px-2.5 py-1.5 text-right text-[13.5px] font-semibold text-ink group-hover/row:bg-[#eef4f8]">
                       {stats ? stats.totalMarks : 0}
                     </td>
-                    <td className="tabular-nums border-r border-b border-border bg-surface/65 px-2.5 py-1.5 text-center text-[13px] text-ink-muted">
+                    <td className="tabular-nums border-r border-b border-border bg-surface/65 px-2.5 py-1.5 text-center text-[13px] text-ink-muted group-hover/row:bg-[#eef4f8]">
                       {stats
                         ? `${stats.testsAttempted}/${markbook.tests.length}`
                         : `0/${markbook.tests.length}`}
                     </td>
-                    <td className="tabular-nums border-r border-b border-border bg-surface/65 px-2.5 py-1.5 text-right text-[13.5px] font-medium text-ink">
+                    <td className="tabular-nums border-r border-b border-border bg-surface/65 px-2.5 py-1.5 text-right text-[13.5px] font-medium text-ink group-hover/row:bg-[#eef4f8]">
                       {stats && stats.avgAttended !== null
                         ? stats.avgAttended.toFixed(1)
                         : '-'}
                     </td>
                     <td
-                      className={`tabular-nums ${showTierColumn ? 'border-r' : ''} border-b border-border bg-surface/65 px-2.5 py-1.5 text-right text-[13.5px] font-medium text-ink`}
+                      className={`tabular-nums ${showTierColumn ? 'border-r' : ''} border-b border-border bg-surface/65 px-2.5 py-1.5 text-right text-[13.5px] font-medium text-ink group-hover/row:bg-[#eef4f8]`}
                     >
                       {stats && stats.percentage !== null
                         ? `${Math.round(stats.percentage)}%`
                         : '-'}
                     </td>
                     {showTierColumn && (
-                      <td className="border-b border-border bg-surface/65 px-2 py-1.5 text-center">
+                      <td className="border-b border-border bg-surface/65 px-2 py-1.5 text-center group-hover/row:bg-[#eef4f8]">
                         {stats?.tier ? (
                           <span
                             className={`inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${TIER_STYLES[stats.tier]}`}
@@ -502,7 +691,7 @@ export function MarkbookGrid({
               <tr className="bg-surface font-medium text-ink">
                 <td
                   colSpan={2}
-                  className="sticky left-0 z-10 border-t border-r border-border-strong bg-surface px-3 py-2 text-right text-[13px] font-semibold text-ink"
+                  className="sticky left-0 z-10 border-t border-r border-r-border-strong border-t-border-strong bg-surface px-3 py-2 text-right text-[13px] font-semibold text-ink"
                 >
                   Class Average
                 </td>
@@ -546,7 +735,7 @@ export function MarkbookGrid({
               <tr className="bg-surface/60 text-ink-muted">
                 <td
                   colSpan={2}
-                  className="sticky left-0 z-10 border-r border-border bg-surface px-3 py-1.5 text-right text-[12.5px] text-ink-muted"
+                  className="sticky left-0 z-10 border-r border-r-border-strong border-b border-b-border bg-surface px-3 py-1.5 text-right text-[12.5px] text-ink-muted"
                 >
                   High / Low (Attended)
                 </td>
@@ -567,7 +756,7 @@ export function MarkbookGrid({
                   colSpan={showTierColumn ? 5 : 4}
                   className="bg-stage/25 px-2.5 py-1.5 text-right text-[12px] text-ink-muted"
                 >
-                  Press Enter to move down, Tab to move right, type &quot;-&quot; for absent
+                  Press Enter to move down, Tab to move right, leave blank or type &quot;-&quot; for absent
                 </td>
               </tr>
             </tfoot>

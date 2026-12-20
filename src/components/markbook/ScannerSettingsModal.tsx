@@ -64,9 +64,12 @@ export function ScannerSettingsModal({
       role="dialog"
       aria-modal="true"
       aria-label="Scanner Settings"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="no-print safe-pb-modal fixed inset-0 z-[60] flex items-center justify-center bg-ink/50 p-4 backdrop-blur-[1px]"
     >
-      <div className="w-full max-w-[560px] rounded-xl border border-border-strong bg-surface-elevated shadow-xl">
+      <div className="max-h-[90dvh] w-full max-w-[560px] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated shadow-xl">
         <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <h2 className="text-[16px] font-bold text-ink">Scanner Settings</h2>
@@ -107,7 +110,7 @@ export function ScannerSettingsModal({
                   {proxyStatus.keyCount === 1 ? 'key' : 'keys'} secured on server)
                 </p>
                 <p className="mt-0.5 text-[12.5px] opacity-90">
-                  Scans are routed securely through <code>/api/scan-marksheet</code> with automatic round-robin rotation and HTTP 429/403 failover. No API keys are stored in or exposed to your browser.
+                  Scans, worksheet remixes, and lesson plan requests are routed securely through the server proxy (<code>/api/scan-marksheet</code>) with automatic round-robin rotation and HTTP 429/403 failover. No API keys are stored in or exposed to your browser.
                 </p>
               </div>
             </div>
@@ -156,7 +159,7 @@ export function ScannerSettingsModal({
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13px] leading-relaxed text-ink placeholder:text-ink-muted/65 focus:border-accent focus:bg-surface-elevated focus:outline-none"
               />
               <p className="mt-1.5 text-[12.5px] text-ink-muted">
-                Active pool: <strong className="font-semibold text-ink">{activeCount}</strong> ({activeSourceLabel}). Server proxy is unavailable; scans will rotate across your browser-saved keys and fail over on rate limits (HTTP 429 / 403).
+                Active pool: <strong className="font-semibold text-ink">{activeCount}</strong> ({activeSourceLabel}). Server proxy is unavailable; requests will rotate across your browser-saved keys and fail over on rate limits (HTTP 429 / 403).
               </p>
             </div>
           )}
@@ -164,7 +167,7 @@ export function ScannerSettingsModal({
           {/* Model Selector */}
           <div>
             <span className="mb-1.5 block text-[13.5px] font-semibold text-ink">
-              Gemini vision model
+              Gemini model
             </span>
             <div
               role="radiogroup"
@@ -227,8 +230,8 @@ export function ScannerSettingsModal({
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
             <p>
               {isProxyActive
-                ? 'Gemini API keys are stored strictly on the server and never sent to your browser. Marksheet photos are forwarded transiently to Google Gemini for OCR and are never stored by Primary Hisaabu.'
-                : 'Local fallback keys are saved only in this browser\u2019s local storage. Uploaded marksheet photos are sent directly from your browser to the Google Gemini API and are never stored by Primary Hisaabu.'}
+                ? 'Gemini API keys are stored strictly on the server and never sent to your browser. Marksheet photos, worksheet remix prompts, and lesson plan requests are routed transiently to Google Gemini and are never stored by Primary Hisaabu.'
+                : 'Local fallback keys are saved only in this browser\u2019s local storage. Marksheet photos, worksheet remix prompts, and lesson plan requests are sent directly from your browser to the Google Gemini API and are never stored by Primary Hisaabu.'}
             </p>
           </div>
 

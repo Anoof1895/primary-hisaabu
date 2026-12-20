@@ -13,12 +13,15 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   computeClassSummary,
+  DEFAULT_GRADING_BANDS,
   getEffectiveCellFlag,
   renumberStudents,
+  sanitizeGradingBands,
 } from '../../engine/markbookCalc';
 import { downloadMarkbookExcel } from '../../engine/markbookExport';
 import { createMarkbookId } from '../../engine/markbookStorage';
 import type {
+  GradingBands,
   MarkbookClass,
   MarkbookGrade,
   MarkbookStudent,
@@ -40,6 +43,7 @@ import { MarkbookGrid } from './MarkbookGrid';
 export interface ScanReviewModalProps {
   settings: ScannerSettings;
   proxyStatus?: ProxyStatus;
+  gradingBands?: GradingBands;
   onOpenSettings: () => void;
   onLoadIntoMarkbook: (scannedClass: MarkbookClass) => void;
   onClose: () => void;
@@ -61,13 +65,20 @@ function getPasteShortcutLabel(): string {
 export function ScanReviewModal({
   settings,
   proxyStatus = UNCONFIGURED_PROXY_STATUS,
+  gradingBands = DEFAULT_GRADING_BANDS,
   onOpenSettings,
   onLoadIntoMarkbook,
   onClose,
 }: ScanReviewModalProps) {
+  const safeBands = useMemo(
+    () => sanitizeGradingBands(gradingBands),
+    [gradingBands],
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const lastFileRef = useRef<File | null>(null);
+  const lastFocusedFlagKeyRef = useRef<string | null>(null);
+  const lastFocusedFlagIndexRef = useRef<number>(0);
   const keyPool = useMemo(() => resolveActiveKeyPool(settings), [settings]);
   const isProxyActive = proxyStatus.configured && proxyStatus.keyCount > 0;
   const pasteShortcut = useMemo(() => getPasteShortcutLabel(), []);
@@ -84,8 +95,18 @@ export function ScanReviewModal({
   const [progress, setProgress] = useState<ScanProgressUpdate | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [clipboardTip, setClipboardTip] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState<
+    'close' | 'rescan' | null
+  >(null);
+  const [undoDeleteNotice, setUndoDeleteNotice] = useState<{
+    message: string;
+    restore: () => void;
+  } | null>(null);
 
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+  const [rotatedPreviewUrl, setRotatedPreviewUrl] = useState<string | null>(
+    null,
+  );
   const [zoom, setZoom] = useState<ZoomLevel>(100);
   const [rotation, setRotation] = useState<number>(0);
 
@@ -100,11 +121,74 @@ export function ScanReviewModal({
     testId: string;
     nonce: number;
   } | null>(null);
-  const [flagCursor, setFlagCursor] = useState(0);
+
+  useEffect(() => {
+    if (!undoDeleteNotice) return;
+    const timer = window.setTimeout(() => setUndoDeleteNotice(null), 6500);
+    return () => window.clearTimeout(timer);
+  }, [undoDeleteNotice]);
+
+  useEffect(() => {
+    if (!photoPreviewUrl || rotation === 0) {
+      setRotatedPreviewUrl(null);
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (cancelled) return;
+      const canvas = document.createElement('canvas');
+      const swap = rotation % 180 !== 0;
+      canvas.width = swap ? img.naturalHeight || img.height : img.naturalWidth || img.width;
+      canvas.height = swap ? img.naturalWidth || img.width : img.naturalHeight || img.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx || canvas.width === 0 || canvas.height === 0) {
+        setRotatedPreviewUrl(null);
+        return;
+      }
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate((rotation * Math.PI) / 180);
+      ctx.drawImage(
+        img,
+        -(img.naturalWidth || img.width) / 2,
+        -(img.naturalHeight || img.height) / 2,
+      );
+      try {
+        setRotatedPreviewUrl(canvas.toDataURL('image/jpeg', 0.92));
+      } catch {
+        setRotatedPreviewUrl(null);
+      }
+    };
+    img.onerror = () => {
+      if (!cancelled) setRotatedPreviewUrl(null);
+    };
+    img.src = photoPreviewUrl;
+    return () => {
+      cancelled = true;
+    };
+  }, [photoPreviewUrl, rotation]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (phase === 'scanning') return;
+      if (phase === 'review') {
+        if (confirmDiscard) {
+          setConfirmDiscard(null);
+        } else {
+          setConfirmDiscard('close');
+        }
+        return;
+      }
+      onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [confirmDiscard, onClose, phase]);
 
   const summary = useMemo(
-    () => (draftClass ? computeClassSummary(draftClass) : null),
-    [draftClass],
+    () => (draftClass ? computeClassSummary(draftClass, safeBands) : null),
+    [draftClass, safeBands],
   );
 
   const flaggedCellsList = useMemo(() => {
@@ -177,6 +261,12 @@ export function ScanReviewModal({
           fallbackFrom: scanned.fallbackFrom,
           keyIndexUsed: scanned.keyIndexUsed,
         });
+        setRotation(0);
+        setRotatedPreviewUrl(null);
+        setConfirmDiscard(null);
+        setUndoDeleteNotice(null);
+        lastFocusedFlagKeyRef.current = null;
+        lastFocusedFlagIndexRef.current = 0;
         setPhase('review');
       } catch (err) {
         setPhase('upload');
@@ -332,12 +422,40 @@ export function ScanReviewModal({
   };
 
   const handleDeleteStudent = (studentId: string) => {
+    if (!draftClass) return;
+    const studentIndex = draftClass.students.findIndex(
+      (s) => s.id === studentId,
+    );
+    const deletedStudent = draftClass.students[studentIndex];
+    if (!deletedStudent) return;
+
     mutateDraft((cls) => ({
       ...cls,
       students: renumberStudents(
         cls.students.filter((s) => s.id !== studentId),
       ),
     }));
+
+    const label = deletedStudent.name || `Student ${deletedStudent.rollNo}`;
+    setUndoDeleteNotice({
+      message: `Removed ${label}.`,
+      restore: () => {
+        mutateDraft((cls) => {
+          if (cls.students.some((s) => s.id === deletedStudent.id)) return cls;
+          const nextStudents = [...cls.students];
+          nextStudents.splice(
+            Math.min(studentIndex, nextStudents.length),
+            0,
+            deletedStudent,
+          );
+          return {
+            ...cls,
+            students: renumberStudents(nextStudents),
+          };
+        });
+        setUndoDeleteNotice(null);
+      },
+    });
   };
 
   const handleUpdateTestLabel = (testId: string, label: string) => {
@@ -375,8 +493,19 @@ export function ScanReviewModal({
 
   const handleJumpToNextFlagged = () => {
     if (flaggedCellsList.length === 0) return;
-    const target = flaggedCellsList[flagCursor % flaggedCellsList.length];
-    setFlagCursor((c) => c + 1);
+    const prevKey = lastFocusedFlagKeyRef.current;
+    const prevIdx = prevKey
+      ? flaggedCellsList.findIndex(
+          (cell) => `${cell.studentId}:${cell.testId}` === prevKey,
+        )
+      : -1;
+    const nextIdx =
+      prevIdx >= 0
+        ? (prevIdx + 1) % flaggedCellsList.length
+        : Math.min(lastFocusedFlagIndexRef.current, flaggedCellsList.length - 1);
+    const target = flaggedCellsList[nextIdx];
+    lastFocusedFlagKeyRef.current = `${target.studentId}:${target.testId}`;
+    lastFocusedFlagIndexRef.current = nextIdx;
     setFocusCellRequest({
       studentId: target.studentId,
       testId: target.testId,
@@ -384,11 +513,50 @@ export function ScanReviewModal({
     });
   };
 
+  const requestClose = () => {
+    if (phase === 'scanning') return;
+    if (phase === 'review') {
+      setConfirmDiscard('close');
+      return;
+    }
+    onClose();
+  };
+
+  const requestRescan = () => {
+    if (phase === 'review') {
+      setConfirmDiscard('rescan');
+      return;
+    }
+    setPhase('upload');
+    setErrorMsg(null);
+    setClipboardTip(null);
+  };
+
+  const handleConfirmDiscard = () => {
+    const action = confirmDiscard;
+    setConfirmDiscard(null);
+    setUndoDeleteNotice(null);
+    if (action === 'close') {
+      onClose();
+    } else if (action === 'rescan') {
+      setPhase('upload');
+      setRotation(0);
+      setRotatedPreviewUrl(null);
+      setErrorMsg(null);
+      setClipboardTip(null);
+    }
+  };
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="AI Photo-to-Excel Marksheet Scanner"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && phase === 'upload') {
+          onClose();
+        }
+      }}
       className="no-print safe-pb-modal fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-3 backdrop-blur-[1px]"
     >
       <div
@@ -428,11 +596,7 @@ export function ScanReviewModal({
             {phase === 'review' && (
               <button
                 type="button"
-                onClick={() => {
-                  setPhase('upload');
-                  setErrorMsg(null);
-                  setClipboardTip(null);
-                }}
+                onClick={requestRescan}
                 className="studio-transition rounded-lg border border-border bg-surface px-2.5 py-1 text-[12.5px] font-medium text-ink hover:border-border-strong"
               >
                 Scan Another Photo
@@ -440,14 +604,45 @@ export function ScanReviewModal({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
+              disabled={phase === 'scanning'}
               aria-label="Close marksheet scanner"
-              className="studio-transition rounded-md p-1.5 text-ink-muted hover:bg-surface hover:text-ink"
+              className="studio-transition rounded-md p-1.5 text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-45"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
+
+        {confirmDiscard && (
+          <div
+            role="alertdialog"
+            aria-label="Discard scanned review edits?"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-[12.5px] text-amber-950 sm:px-5"
+          >
+            <span className="font-medium">
+              {confirmDiscard === 'close'
+                ? 'Discard this scanned draft and close without loading into the markbook?'
+                : 'Discard this scanned draft and scan another photo?'}
+            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDiscard(null)}
+                className="studio-transition rounded-md border border-amber-300 bg-white px-2.5 py-1 text-[12px] font-medium text-ink hover:border-amber-500"
+              >
+                Keep Reviewing
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDiscard}
+                className="studio-transition rounded-md bg-[#b91c1c] px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-[#991b1b]"
+              >
+                {confirmDiscard === 'close' ? 'Discard & Close' : 'Discard & Rescan'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Phase 1: Upload */}
         {phase === 'upload' && (
@@ -567,7 +762,7 @@ export function ScanReviewModal({
                     </strong>{' '}
                     · Model:{' '}
                     <strong className="font-semibold text-ink">
-                      {settings.model}
+                      {activeModel}
                     </strong>
                   </>
                 ) : (
@@ -579,7 +774,7 @@ export function ScanReviewModal({
                     </strong>{' '}
                     · Model:{' '}
                     <strong className="font-semibold text-ink">
-                      {settings.model}
+                      {activeModel}
                     </strong>
                   </>
                 )}
@@ -664,11 +859,15 @@ export function ScanReviewModal({
                       }}
                     >
                       <img
-                        src={photoPreviewUrl}
+                        src={
+                          rotation !== 0 && rotatedPreviewUrl
+                            ? rotatedPreviewUrl
+                            : photoPreviewUrl
+                        }
                         alt="Uploaded classroom marksheet"
                         style={{
                           transform:
-                            rotation !== 0
+                            rotation !== 0 && !rotatedPreviewUrl
                               ? `rotate(${rotation}deg)`
                               : undefined,
                         }}
@@ -761,6 +960,7 @@ export function ScanReviewModal({
                     onAddStudent={handleAddStudent}
                     focusCellRequest={focusCellRequest}
                     compact
+                    showTierColumn={safeBands.showTierColumn}
                   />
                 </div>
               </div>
@@ -768,16 +968,34 @@ export function ScanReviewModal({
 
             {/* Review Footer Actions */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border bg-surface-elevated px-4 py-2.5 sm:px-5 sm:py-3">
-              <p className="text-[12.5px] text-ink-muted sm:text-[13px]">
-                {draftClass.students.length} students · {draftClass.tests.length} tests extracted.{' '}
-                <span className="hidden sm:inline">
-                  Hover or focus any amber cell to see the note and verify.
-                </span>
-              </p>
+              <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-muted sm:text-[13px]">
+                {undoDeleteNotice ? (
+                  <span
+                    role="status"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-accent/35 bg-accent-soft px-2 py-0.5 font-medium text-ink"
+                  >
+                    <span>{undoDeleteNotice.message}</span>
+                    <button
+                      type="button"
+                      onClick={undoDeleteNotice.restore}
+                      className="font-semibold text-accent hover:underline"
+                    >
+                      Undo
+                    </button>
+                  </span>
+                ) : (
+                  <p>
+                    {draftClass.students.length} students · {draftClass.tests.length} tests extracted.{' '}
+                    <span className="hidden sm:inline">
+                      Hover or focus any amber cell to see the note and verify.
+                    </span>
+                  </p>
+                )}
+              </div>
               <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-2.5">
                 <button
                   type="button"
-                  onClick={() => downloadMarkbookExcel(draftClass)}
+                  onClick={() => downloadMarkbookExcel(draftClass, safeBands)}
                   className="studio-transition inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-2 text-[13px] font-semibold text-ink hover:bg-stage/60 sm:flex-none sm:px-3.5"
                 >
                   <FileSpreadsheet className="h-4 w-4 text-ready" />

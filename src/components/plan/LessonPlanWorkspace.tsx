@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getOutcomeByCode } from '../../data/syllabus';
 import {
   applyAiPlanEnhancement,
@@ -27,6 +27,7 @@ import {
   buildHeaderTitleLine,
   buildHeaderWeekLine,
   cloneWeeklyLessonPlan,
+  type DayScheduleSlot,
   type TeacherPlanProfile,
   type WeeklyLessonPlan,
 } from '../../engine/lessonPlanTypes';
@@ -55,6 +56,23 @@ export interface LessonPlanWorkspaceProps {
 interface UndoSnapshot {
   label: 'Auto-Fill' | 'AI';
   plan: WeeklyLessonPlan;
+}
+
+function areScheduleSlotsEqual(a: DayScheduleSlot, b: DayScheduleSlot): boolean {
+  return (
+    a.label === b.label &&
+    a.totalMinutes === b.totalMinutes &&
+    a.starterMin === b.starterMin &&
+    a.mainMin === b.mainMin &&
+    a.closureMin === b.closureMin
+  );
+}
+
+function areIndicatorListsEqual(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sortedA = [...a].sort();
+  const sortedB = [...b].sort();
+  return sortedA.every((code, idx) => code === sortedB[idx]);
 }
 
 function buildAssignmentsFromPlan(
@@ -171,6 +189,39 @@ export function LessonPlanWorkspace({
   const [justSaved, setJustSaved] = useState(false);
   const [isExportingDocx, setIsExportingDocx] = useState(false);
   const [exportSuccess, setExportSuccess] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [deletedPlanUndo, setDeletedPlanUndo] = useState<{
+    plan: WeeklyLessonPlan;
+    label: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!mobileSidebarOpen || profileModalOpen || aiModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileSidebarOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [aiModalOpen, mobileSidebarOpen, profileModalOpen]);
+
+  useEffect(() => {
+    if (!deletedPlanUndo) return;
+    const timer = window.setTimeout(() => setDeletedPlanUndo(null), 7000);
+    return () => window.clearTimeout(timer);
+  }, [deletedPlanUndo]);
+
+  const hasPendingIndicators = useMemo(() => {
+    return ([0, 1, 2] as const).some((idx) => {
+      const assigned = dayAssignments[idx];
+      const day = plan.days[idx];
+      return (
+        assigned.outcomeCode !== (day.outcomeCode || plan.primaryOutcomeCode) ||
+        !areIndicatorListsEqual(assigned.indicatorCodes, day.indicatorCodes)
+      );
+    });
+  }, [dayAssignments, plan.days, plan.primaryOutcomeCode]);
 
   useEffect(() => {
     if (!aiModalOpen) return;
@@ -208,7 +259,7 @@ export function LessonPlanWorkspace({
     setDayAssignments(params.nextAssignments);
     setUndoSnapshot(null);
     setIsDirty(false);
-    setPlan((prev) =>
+    setPlan(() =>
       generateWeeklyLessonPlan({
         grade: params.nextGrade,
         primaryOutcomeCode: params.nextPrimaryCode,
@@ -219,7 +270,6 @@ export function LessonPlanWorkspace({
         semester: profile.semester,
         profile,
         dayAssignments: params.nextAssignments,
-        planId: prev.id,
       }),
     );
   };
@@ -231,15 +281,28 @@ export function LessonPlanWorkspace({
     setIsDirty(true);
   };
 
-  const handleProfileChange = (next: TeacherPlanProfile) => {
+  const handleProfileChange = (
+    next: TeacherPlanProfile,
+    options?: { forceSchedule?: boolean },
+  ) => {
+    const prevProfile = profile;
     const saved = saveTeacherProfile(next);
     setProfile(saved);
+    const starterChanged =
+      saved.defaultStarterText !== prevProfile.defaultStarterText;
+    const yearChanged = saved.year !== prevProfile.year;
+    const semesterChanged = saved.semester !== prevProfile.semester;
+
     setPlan((prev) => ({
       ...prev,
       year: saved.year,
       semester: saved.semester,
-      headerTitleLine: buildHeaderTitleLine(saved.year),
-      headerSemesterLine: buildHeaderSemesterLine(saved.semester),
+      headerTitleLine: yearChanged
+        ? buildHeaderTitleLine(saved.year)
+        : prev.headerTitleLine,
+      headerSemesterLine: semesterChanged
+        ? buildHeaderSemesterLine(saved.semester)
+        : prev.headerSemesterLine,
       teacherName: saved.teacherName,
       supervisorName: saved.supervisorName,
       supervisor: {
@@ -247,28 +310,32 @@ export function LessonPlanWorkspace({
         name: saved.supervisorName,
         designation: saved.supervisorDesignation,
       },
-      days: [
-        {
-          ...prev.days[0],
-          schedule: { ...saved.daySchedule[0] },
-          starterActivities: saved.defaultStarterText,
-        },
-        {
-          ...prev.days[1],
-          schedule: { ...saved.daySchedule[1] },
-          starterActivities: saved.defaultStarterText,
-        },
-        {
-          ...prev.days[2],
-          schedule: { ...saved.daySchedule[2] },
-          starterActivities: saved.defaultStarterText,
-        },
-      ],
+      days: ([0, 1, 2] as const).map((idx) => {
+        const day = prev.days[idx];
+        const slotChanged =
+          Boolean(options?.forceSchedule) ||
+          !areScheduleSlotsEqual(
+            saved.daySchedule[idx],
+            prevProfile.daySchedule[idx],
+          );
+        const shouldUpdateStarter =
+          starterChanged &&
+          day.starterActivities === prevProfile.defaultStarterText;
+        return {
+          ...day,
+          schedule: slotChanged ? { ...saved.daySchedule[idx] } : day.schedule,
+          starterActivities: shouldUpdateStarter
+            ? saved.defaultStarterText
+            : day.starterActivities,
+        };
+      }) as WeeklyLessonPlan['days'],
     }));
   };
 
   const handleResetFaecSchedule = () => {
-    handleProfileChange(resetProfileToFaecSchedule(profile));
+    handleProfileChange(resetProfileToFaecSchedule(profile), {
+      forceSchedule: true,
+    });
   };
 
   const handleGradeChange = (nextGrade: Grade) => {
@@ -472,17 +539,38 @@ export function LessonPlanWorkspace({
   };
 
   const handleDeletePlan = (planId: string) => {
+    const target = savedPlans.find((p) => p.id === planId);
     const next = deleteLessonPlan(planId);
     setSavedPlans(next);
+    if (target) {
+      setDeletedPlanUndo({
+        plan: cloneWeeklyLessonPlan(target),
+        label: `W${target.weekNumber} · G${target.grade} · ${target.primaryOutcomeCode}`,
+      });
+    }
+  };
+
+  const handleRestoreDeletedPlan = () => {
+    if (!deletedPlanUndo) return;
+    const restored = saveLessonPlan(deletedPlanUndo.plan);
+    setSavedPlans(restored);
+    setDeletedPlanUndo(null);
   };
 
   const handleExportDocx = async () => {
     setIsExportingDocx(true);
     setExportSuccess(null);
+    setExportError(null);
     try {
       const filename = await exportLessonPlanDocx(plan);
       setExportSuccess(filename);
       setTimeout(() => setExportSuccess(null), 2400);
+    } catch (err) {
+      setExportError(
+        err instanceof Error && err.message
+          ? `Word export failed: ${err.message}`
+          : 'Could not export Word (.docx) file. Please try again.',
+      );
     } finally {
       setIsExportingDocx(false);
     }
@@ -505,6 +593,7 @@ export function LessonPlanWorkspace({
     onSecondaryOutcomeChange: handleSecondaryOutcomeChange,
     dayAssignments,
     onDayAssignmentChange: handleDayAssignmentChange,
+    hasPendingIndicators,
     onAutoFill: handleAutoFill,
     onOpenMatchingWorksheet: () =>
       onOpenMatchingWorksheet(plan.grade, plan.primaryOutcomeCode),
@@ -562,6 +651,8 @@ export function LessonPlanWorkspace({
           onLoadPlan={handleLoadPlan}
           onDuplicatePlan={handleDuplicatePlan}
           onDeletePlan={handleDeletePlan}
+          deletedPlanLabel={deletedPlanUndo?.label ?? null}
+          onRestoreDeletedPlan={handleRestoreDeletedPlan}
           onAutoFill={handleAutoFill}
           onOpenAiEnhance={() => setAiModalOpen(true)}
           undoLabel={undoSnapshot?.label ?? null}
@@ -573,6 +664,22 @@ export function LessonPlanWorkspace({
         />
 
         <main className="print-stage flex-1 overflow-y-auto px-3 py-5 sm:px-6 lg:py-6">
+          {exportError && (
+            <div
+              role="alert"
+              data-testid="plan-export-error"
+              className="no-print mx-auto mb-3 flex max-w-[1123px] items-center justify-between gap-2 rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2 text-[12.5px] font-medium text-[#991b1b]"
+            >
+              <span>{exportError}</span>
+              <button
+                type="button"
+                onClick={() => setExportError(null)}
+                className="shrink-0 rounded px-2 py-0.5 text-[12px] font-semibold hover:bg-[#fee2e2]"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
           <div className="no-print mx-auto mb-3 flex max-w-[1123px] flex-wrap items-center justify-between gap-2 text-[12px] text-ink-muted">
             <span>
               Click any cell on the FAEC weekly plan sheet to edit directly

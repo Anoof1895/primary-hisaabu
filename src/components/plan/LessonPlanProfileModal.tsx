@@ -5,11 +5,97 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   SemesterNumber,
   TeacherPlanProfile,
 } from '../../engine/lessonPlanTypes';
+
+interface DraftNumberInputProps {
+  value: number;
+  min: number;
+  max: number;
+  onCommit: (next: number) => void;
+  className?: string;
+  testId?: string;
+}
+
+function DraftNumberInput({
+  value,
+  min,
+  max,
+  onCommit,
+  className,
+  testId,
+}: DraftNumberInputProps) {
+  const [draft, setDraft] = useState<string>(() => String(value));
+  const [isFocused, setIsFocused] = useState(false);
+  const skipCommitRef = useRef(false);
+
+  useEffect(() => {
+    if (!isFocused) {
+      setDraft(String(value));
+    }
+  }, [value, isFocused]);
+
+  const commit = () => {
+    const trimmed = draft.trim();
+    if (trimmed === '') {
+      setDraft(String(value));
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) {
+      setDraft(String(value));
+      return;
+    }
+    const clamped = Math.max(min, Math.min(max, Math.round(parsed)));
+    if (clamped !== value) {
+      onCommit(clamped);
+    }
+    setDraft(String(clamped));
+  };
+
+  return (
+    <input
+      type="number"
+      min={min}
+      max={max}
+      value={draft}
+      data-testid={testId}
+      onChange={(e) => {
+        skipCommitRef.current = false;
+        setDraft(e.target.value);
+      }}
+      onFocus={() => {
+        skipCommitRef.current = false;
+        setIsFocused(true);
+      }}
+      onBlur={() => {
+        setIsFocused(false);
+        if (skipCommitRef.current) {
+          skipCommitRef.current = false;
+          return;
+        }
+        commit();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commit();
+          e.currentTarget.blur();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          skipCommitRef.current = true;
+          setDraft(String(value));
+          e.currentTarget.blur();
+        }
+      }}
+      className={className}
+    />
+  );
+}
 
 export interface LessonPlanProfileModalProps {
   profile: TeacherPlanProfile;
@@ -136,18 +222,12 @@ export function LessonPlanProfileModal({
               <label className="mb-1 block text-[11.5px] font-semibold text-ink-muted">
                 Year
               </label>
-              <input
-                type="number"
+              <DraftNumberInput
                 min={2020}
                 max={2050}
                 value={profile.year}
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  if (Number.isFinite(val)) {
-                    onProfileChange({ ...profile, year: val });
-                  }
-                }}
-                data-testid="profile-year"
+                onCommit={(year) => onProfileChange({ ...profile, year })}
+                testId="profile-year"
                 className="w-full rounded-lg border border-border-strong bg-surface px-2.5 py-1.5 text-[13px] tabular-nums text-ink focus:border-accent focus:bg-white focus:outline-none"
               />
             </div>
@@ -254,16 +334,11 @@ export function LessonPlanProfileModal({
                     ).map(([field, lbl]) => (
                       <label key={field} className="block text-[10.5px] text-ink-muted">
                         <span>{lbl}</span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={180}
+                        <DraftNumberInput
+                          min={field === 'mainMin' ? 5 : 0}
+                          max={field === 'mainMin' ? 180 : 60}
                           value={slot[field]}
-                          onChange={(e) => {
-                            const v = Math.max(
-                              0,
-                              Math.min(180, Number(e.target.value) || 0),
-                            );
+                          onCommit={(v) => {
                             const nextSchedule = [
                               ...profile.daySchedule,
                             ] as typeof profile.daySchedule;

@@ -5,7 +5,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getOutcomeByCode, STRANDS } from '../../data/syllabus';
 import {
   getOutcomesForSelection,
@@ -39,6 +39,7 @@ export interface LessonPlanSidebarProps {
     dayIndex: 0 | 1 | 2,
     next: DayAssignmentOverride,
   ) => void;
+  hasPendingIndicators?: boolean;
   onAutoFill: () => void;
   onOpenMatchingWorksheet: () => void;
   onOpenMatchingTeach: () => void;
@@ -65,6 +66,7 @@ export function LessonPlanSidebar({
   onSecondaryOutcomeChange,
   dayAssignments,
   onDayAssignmentChange,
+  hasPendingIndicators = false,
   onAutoFill,
   onOpenMatchingWorksheet,
   onOpenMatchingTeach,
@@ -75,7 +77,44 @@ export function LessonPlanSidebar({
   const [showSecondaryPicker, setShowSecondaryPicker] = useState<boolean>(
     secondaryOutcomeCode.trim().length > 0,
   );
+  const [weekDraft, setWeekDraft] = useState<string>(() => String(weekNumber));
+  const [weekFocused, setWeekFocused] = useState(false);
+  const skipWeekCommitRef = useRef(false);
+  const prevGradeRef = useRef<Grade>(grade);
   const datePickerRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!weekFocused) {
+      setWeekDraft(String(weekNumber));
+    }
+  }, [weekNumber, weekFocused]);
+
+  useEffect(() => {
+    if (prevGradeRef.current !== grade) {
+      prevGradeRef.current = grade;
+      if (secondaryOutcomeCode.trim().length === 0) {
+        setShowSecondaryPicker(false);
+      }
+    }
+  }, [grade, secondaryOutcomeCode]);
+
+  const commitWeekDraft = () => {
+    const trimmed = weekDraft.trim();
+    if (trimmed === '') {
+      setWeekDraft(String(weekNumber));
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) {
+      setWeekDraft(String(weekNumber));
+      return;
+    }
+    const clamped = Math.max(1, Math.min(40, Math.round(parsed)));
+    if (clamped !== weekNumber) {
+      onWeekNumberChange(clamped);
+    }
+    setWeekDraft(String(clamped));
+  };
 
   const isSecondaryVisible =
     showSecondaryPicker || secondaryOutcomeCode.trim().length > 0;
@@ -187,11 +226,34 @@ export function LessonPlanSidebar({
                 type="number"
                 min={1}
                 max={40}
-                value={weekNumber}
+                value={weekDraft}
                 onChange={(e) => {
-                  const n = Number(e.target.value);
-                  if (Number.isFinite(n)) {
-                    onWeekNumberChange(Math.max(1, Math.min(40, Math.round(n))));
+                  skipWeekCommitRef.current = false;
+                  setWeekDraft(e.target.value);
+                }}
+                onFocus={() => {
+                  skipWeekCommitRef.current = false;
+                  setWeekFocused(true);
+                }}
+                onBlur={() => {
+                  setWeekFocused(false);
+                  if (skipWeekCommitRef.current) {
+                    skipWeekCommitRef.current = false;
+                    return;
+                  }
+                  commitWeekDraft();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    commitWeekDraft();
+                    e.currentTarget.blur();
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    skipWeekCommitRef.current = true;
+                    setWeekDraft(String(weekNumber));
+                    e.currentTarget.blur();
                   }
                 }}
                 data-testid="plan-week-number"
@@ -219,22 +281,23 @@ export function LessonPlanSidebar({
                 onClick={handleOpenDatePicker}
                 title="Pick Sunday start date (Sun–Thu week)"
                 aria-label="Pick Sun–Thu week start date"
-                className="studio-transition relative flex h-[30px] w-[32px] items-center justify-center rounded-md border border-border-strong bg-surface text-ink-muted hover:border-accent hover:text-accent"
+                className="studio-transition flex h-[30px] w-[32px] items-center justify-center rounded-md border border-border-strong bg-surface text-ink-muted hover:border-accent hover:text-accent"
               >
                 <Calendar className="h-3.5 w-3.5" />
-                <input
-                  ref={datePickerRef}
-                  type="date"
-                  aria-label="Pick week start date"
-                  onChange={(e) => {
-                    const formatted = formatWeekDateRange(e.target.value);
-                    if (formatted) {
-                      onDateRangeChange(formatted);
-                    }
-                  }}
-                  className="absolute inset-0 cursor-pointer opacity-0"
-                />
               </button>
+              <input
+                ref={datePickerRef}
+                type="date"
+                tabIndex={-1}
+                aria-label="Pick week start date"
+                onChange={(e) => {
+                  const formatted = formatWeekDateRange(e.target.value);
+                  if (formatted) {
+                    onDateRangeChange(formatted);
+                  }
+                }}
+                className="sr-only pointer-events-none"
+              />
             </div>
           </div>
         </section>
@@ -428,11 +491,25 @@ export function LessonPlanSidebar({
             })}
           </div>
 
+          {hasPendingIndicators && (
+            <p
+              role="status"
+              data-testid="plan-pending-indicators-cue"
+              className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900"
+            >
+              Indicators changed — click Auto-Fill to update sheet
+            </p>
+          )}
+
           <button
             type="button"
             onClick={onAutoFill}
             data-testid="plan-sidebar-autofill-btn"
-            className="studio-transition inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-ink px-3 py-2 text-[12.5px] font-semibold text-white hover:bg-ink/90"
+            className={`studio-transition inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[12.5px] font-semibold text-white ${
+              hasPendingIndicators
+                ? 'bg-accent hover:bg-accent-hover'
+                : 'bg-ink hover:bg-ink/90'
+            }`}
           >
             <Wand2 className="h-3.5 w-3.5" />
             <span>Auto-Fill Plan</span>

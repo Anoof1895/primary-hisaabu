@@ -135,6 +135,39 @@ export function LessonPlanAiModal({
     (selection.targetedVocabulary ? 1 : 0) +
     selection.days.filter(Boolean).length;
 
+  const connectionBar = (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-[12px]">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-ink-muted">AI Connection</span>
+        {hasServerProxy ? (
+          <span className="font-semibold text-ready">
+            Server Proxy Ready ({proxyStatus.keyCount}{' '}
+            {proxyStatus.keyCount === 1 ? 'key' : 'keys'} · {activeModel})
+          </span>
+        ) : hasLocalByok ? (
+          <span className="font-semibold text-accent">
+            Local BYOK Ready ({scannerSettings.apiKeys.length}{' '}
+            {scannerSettings.apiKeys.length === 1 ? 'key' : 'keys'} ·{' '}
+            {activeModel})
+          </span>
+        ) : (
+          <span className="font-semibold text-amber-800">
+            No keys configured yet
+          </span>
+        )}
+      </div>
+      <button
+        type="button"
+        data-testid="plan-ai-scanner-settings-btn"
+        onClick={() => setShowScannerSettings(true)}
+        className="studio-transition inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium text-accent hover:bg-accent-soft"
+      >
+        <Settings className="h-3.5 w-3.5" />
+        <span>Scanner Settings</span>
+      </button>
+    </div>
+  );
+
   return (
     <>
     <div
@@ -142,6 +175,11 @@ export function LessonPlanAiModal({
       role="dialog"
       aria-modal="true"
       aria-label="AI Enhance Weekly Lesson Plan"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isLoading && !showScannerSettings) {
+          onCancel();
+        }
+      }}
     >
       <div className="safe-pb-modal flex max-h-[90dvh] w-full max-w-[780px] flex-col overflow-hidden rounded-xl border border-border-strong bg-surface-elevated shadow-xl">
         {/* Header */}
@@ -225,37 +263,7 @@ export function LessonPlanAiModal({
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-[12px]">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-ink-muted">AI Connection</span>
-                  {hasServerProxy ? (
-                    <span className="font-semibold text-ready">
-                      Server Proxy Ready ({proxyStatus.keyCount}{' '}
-                      {proxyStatus.keyCount === 1 ? 'key' : 'keys'} ·{' '}
-                      {activeModel})
-                    </span>
-                  ) : hasLocalByok ? (
-                    <span className="font-semibold text-accent">
-                      Local BYOK Ready ({scannerSettings.apiKeys.length}{' '}
-                      {scannerSettings.apiKeys.length === 1 ? 'key' : 'keys'} ·{' '}
-                      {activeModel})
-                    </span>
-                  ) : (
-                    <span className="font-semibold text-amber-800">
-                      No keys configured yet
-                    </span>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  data-testid="plan-ai-scanner-settings-btn"
-                  onClick={() => setShowScannerSettings(true)}
-                  className="studio-transition inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium text-accent hover:bg-accent-soft"
-                >
-                  <Settings className="h-3.5 w-3.5" />
-                  <span>Scanner Settings</span>
-                </button>
-              </div>
+              {connectionBar}
             </>
           ) : (
             <div className="space-y-3">
@@ -272,6 +280,8 @@ export function LessonPlanAiModal({
                   </span>
                 </div>
               )}
+
+              {connectionBar}
 
               {/* Prior Knowledge & Vocabulary Diff */}
               <div className="grid gap-2.5 sm:grid-cols-2">
@@ -361,9 +371,26 @@ export function LessonPlanAiModal({
                         <p className="font-medium text-ink">
                           {origDay.learningIntention}
                         </p>
+                        {origDay.successCriteria.filter(Boolean).length > 0 && (
+                          <div className="mt-1 text-[11px]">
+                            <strong>Success Criteria:</strong>
+                            <ul className="mt-0.5 list-disc pl-4">
+                              {origDay.successCriteria
+                                .filter(Boolean)
+                                .map((sc, scIdx) => (
+                                  <li key={scIdx}>{sc}</li>
+                                ))}
+                            </ul>
+                          </div>
+                        )}
                         <p className="mt-1 whitespace-pre-wrap">
                           {origDay.mainBodyActivities}
                         </p>
+                        {origDay.closureActivities && (
+                          <p className="mt-1 text-[11px] whitespace-pre-wrap">
+                            <strong>Closure:</strong> {origDay.closureActivities}
+                          </p>
+                        )}
                       </div>
                       <div className="rounded border border-accent/35 bg-white p-2 text-[11.5px] text-ink">
                         <div className="mb-1 text-[10.5px] font-bold uppercase tracking-wide text-accent">
@@ -372,12 +399,29 @@ export function LessonPlanAiModal({
                         <p className="font-semibold">
                           {pDay.learningIntention}
                         </p>
+                        {pDay.successCriteria.filter(Boolean).length > 0 && (
+                          <div className="mt-1 text-[11px] text-ink-muted">
+                            <strong>Success Criteria:</strong>
+                            <ul className="mt-0.5 list-disc pl-4">
+                              {pDay.successCriteria
+                                .filter(Boolean)
+                                .map((sc, scIdx) => (
+                                  <li key={scIdx}>{sc}</li>
+                                ))}
+                            </ul>
+                          </div>
+                        )}
                         <p className="mt-1 text-[11px] text-ink-muted">
                           <strong>Resources:</strong> {pDay.resources}
                         </p>
                         <p className="mt-1 whitespace-pre-wrap">
                           {pDay.mainBodyActivities}
                         </p>
+                        {pDay.closureActivities && (
+                          <p className="mt-1 text-[11px] text-ink-muted whitespace-pre-wrap">
+                            <strong>Closure:</strong> {pDay.closureActivities}
+                          </p>
+                        )}
                         <p className="mt-1 text-[11px] text-ink-muted">
                           <strong>Assessment:</strong> {pDay.assessment}
                         </p>
@@ -447,7 +491,7 @@ export function LessonPlanAiModal({
               <button
                 type="button"
                 onClick={() => onApply(proposal, selection)}
-                disabled={selectedCount === 0}
+                disabled={selectedCount === 0 || isLoading}
                 data-testid="plan-ai-apply-btn"
                 className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-1.5 text-[13px] font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
               >

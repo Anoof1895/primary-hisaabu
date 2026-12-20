@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { MarkbookGrade } from '../../engine/markbookTypes';
 
 export interface NewClassModalProps {
@@ -13,12 +13,34 @@ export interface NewClassModalProps {
   }) => void;
 }
 
+function clampIntFromDraft(
+  draft: string,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  if (draft.trim() === '') return fallback;
+  const parsed = Number(draft);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(parsed)));
+}
+
 export function NewClassModal({ onClose, onCreate }: NewClassModalProps) {
   const [className, setClassName] = useState('4A');
   const [grade, setGrade] = useState<MarkbookGrade>(4);
   const [title, setTitle] = useState('Mental Maths');
-  const [testCount, setTestCount] = useState(10);
-  const [defaultMaxMarks, setDefaultMaxMarks] = useState(10);
+  const [testCountDraft, setTestCountDraft] = useState('10');
+  const [defaultMaxDraft, setDefaultMaxDraft] = useState('10');
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,8 +48,8 @@ export function NewClassModal({ onClose, onCreate }: NewClassModalProps) {
       className: className.trim() || `Grade ${grade}`,
       grade,
       title: title.trim() || 'Mental Maths',
-      testCount: Math.max(1, Math.min(30, testCount)),
-      defaultMaxMarks: Math.max(1, defaultMaxMarks),
+      testCount: clampIntFromDraft(testCountDraft, 10, 1, 30),
+      defaultMaxMarks: clampIntFromDraft(defaultMaxDraft, 10, 1, 200),
     });
   };
 
@@ -36,9 +58,12 @@ export function NewClassModal({ onClose, onCreate }: NewClassModalProps) {
       role="dialog"
       aria-modal="true"
       aria-label="Create new class markbook"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="no-print safe-pb-modal fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-[1px]"
     >
-      <div className="w-full max-w-[440px] rounded-xl border border-border-strong bg-surface-elevated shadow-xl">
+      <div className="max-h-[90dvh] w-full max-w-[440px] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated shadow-xl">
         <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
           <h2 className="text-[16px] font-bold text-ink">New Class Markbook</h2>
           <button
@@ -133,8 +158,13 @@ export function NewClassModal({ onClose, onCreate }: NewClassModalProps) {
                 type="number"
                 min={1}
                 max={30}
-                value={testCount}
-                onChange={(e) => setTestCount(Number(e.target.value) || 10)}
+                value={testCountDraft}
+                onChange={(e) => setTestCountDraft(e.target.value)}
+                onBlur={() =>
+                  setTestCountDraft(
+                    String(clampIntFromDraft(testCountDraft, 10, 1, 30)),
+                  )
+                }
                 className="tabular-nums w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13.5px] text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none"
               />
             </div>
@@ -151,9 +181,12 @@ export function NewClassModal({ onClose, onCreate }: NewClassModalProps) {
                 type="number"
                 min={1}
                 max={200}
-                value={defaultMaxMarks}
-                onChange={(e) =>
-                  setDefaultMaxMarks(Number(e.target.value) || 10)
+                value={defaultMaxDraft}
+                onChange={(e) => setDefaultMaxDraft(e.target.value)}
+                onBlur={() =>
+                  setDefaultMaxDraft(
+                    String(clampIntFromDraft(defaultMaxDraft, 10, 1, 200)),
+                  )
                 }
                 className="tabular-nums w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13.5px] text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none"
               />
