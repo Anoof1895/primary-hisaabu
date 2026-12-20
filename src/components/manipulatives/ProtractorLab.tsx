@@ -559,10 +559,26 @@ export function ProtractorLab({ theme, outcomeCode }: ManipulativeLabProps) {
               style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
               data-testid="ray-drag-handle"
               role="slider"
+              tabIndex={0}
               aria-label="Drag angle ray handle"
               aria-valuemin={0}
               aria-valuemax={maxAngle}
               aria-valuenow={angle}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  handleStep(e.shiftKey ? 5 : 1);
+                } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  handleStep(e.shiftKey ? -5 : -1);
+                } else if (e.key === 'Home') {
+                  e.preventDefault();
+                  setAngle(0);
+                } else if (e.key === 'End') {
+                  e.preventDefault();
+                  setAngle(maxAngle);
+                }
+              }}
             >
               <circle
                 cx={fmt(movableEnd.x)}
@@ -650,17 +666,22 @@ export function ProtractorLab({ theme, outcomeCode }: ManipulativeLabProps) {
               Step Angle (0°–{maxAngle}°)
             </div>
             <div className="grid grid-cols-3 gap-1.5">
-              {STEP_DELTAS.map((delta) => (
-                <button
-                  key={delta}
-                  type="button"
-                  className="rounded-lg py-2 text-sm tabular-nums transition-colors"
-                  style={getLabButtonStyle(theme, 'secondary')}
-                  onClick={() => handleStep(delta)}
-                >
-                  {formatStepLabel(delta)}
-                </button>
-              ))}
+              {STEP_DELTAS.map((delta) => {
+                const isDisabled =
+                  (delta < 0 && angle <= 0) || (delta > 0 && angle >= maxAngle);
+                return (
+                  <button
+                    key={delta}
+                    type="button"
+                    disabled={isDisabled}
+                    className="rounded-lg py-2 text-sm tabular-nums transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={getLabButtonStyle(theme, 'secondary')}
+                    onClick={() => handleStep(delta)}
+                  >
+                    {formatStepLabel(delta)}
+                  </button>
+                );
+              })}
             </div>
           </div>
 

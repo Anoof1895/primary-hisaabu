@@ -68,6 +68,8 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
 
   const [factorA, setFactorA] = useState<number>(34);
   const [factorB, setFactorB] = useState<number>(13);
+  const [factorAText, setFactorAText] = useState<string>('34');
+  const [factorBText, setFactorBText] = useState<string>('13');
   const [revealedKeys, setRevealedKeys] = useState<ReadonlySet<string>>(() => new Set());
 
   const cols = useMemo(() => partitionPlaceValues(factorA), [factorA]);
@@ -98,19 +100,65 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
   }, [cols, rows]);
 
   const updateFactors = (nextA: number, nextB: number) => {
-    setFactorA(clamp(nextA, FACTOR_A_MIN, FACTOR_A_MAX));
-    setFactorB(clamp(nextB, FACTOR_B_MIN, FACTOR_B_MAX));
+    const clampedA = clamp(nextA, FACTOR_A_MIN, FACTOR_A_MAX);
+    const clampedB = clamp(nextB, FACTOR_B_MIN, FACTOR_B_MAX);
+    setFactorA(clampedA);
+    setFactorB(clampedB);
+    setFactorAText(String(clampedA));
+    setFactorBText(String(clampedB));
     setRevealedKeys(new Set());
   };
 
   const handleFactorAChange = (next: number) => {
-    setFactorA(clamp(next, FACTOR_A_MIN, FACTOR_A_MAX));
+    const clampedA = clamp(next, FACTOR_A_MIN, FACTOR_A_MAX);
+    setFactorA(clampedA);
+    setFactorAText(String(clampedA));
     setRevealedKeys(new Set());
   };
 
   const handleFactorBChange = (next: number) => {
-    setFactorB(clamp(next, FACTOR_B_MIN, FACTOR_B_MAX));
+    const clampedB = clamp(next, FACTOR_B_MIN, FACTOR_B_MAX);
+    setFactorB(clampedB);
+    setFactorBText(String(clampedB));
     setRevealedKeys(new Set());
+  };
+
+  const commitFactorAText = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      setFactorAText(String(factorA));
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) {
+      setFactorAText(String(factorA));
+      return;
+    }
+    const clampedA = clamp(parsed, FACTOR_A_MIN, FACTOR_A_MAX);
+    setFactorAText(String(clampedA));
+    if (clampedA !== factorA) {
+      setFactorA(clampedA);
+      setRevealedKeys(new Set());
+    }
+  };
+
+  const commitFactorBText = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      setFactorBText(String(factorB));
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) {
+      setFactorBText(String(factorB));
+      return;
+    }
+    const clampedB = clamp(parsed, FACTOR_B_MIN, FACTOR_B_MAX);
+    setFactorBText(String(clampedB));
+    if (clampedB !== factorB) {
+      setFactorB(clampedB);
+      setRevealedKeys(new Set());
+    }
   };
 
   const handleRandom = () => {
@@ -227,11 +275,29 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
               type="number"
               min={FACTOR_A_MIN}
               max={FACTOR_A_MAX}
-              value={factorA}
+              value={factorAText}
               onChange={(e) => {
-                const parsed = Number(e.target.value);
-                if (!Number.isNaN(parsed)) {
-                  handleFactorAChange(parsed);
+                const raw = e.target.value;
+                setFactorAText(raw);
+                const trimmed = raw.trim();
+                if (!trimmed) return;
+                const parsed = Number(trimmed);
+                if (
+                  Number.isFinite(parsed) &&
+                  parsed >= FACTOR_A_MIN &&
+                  parsed <= FACTOR_A_MAX
+                ) {
+                  const rounded = Math.round(parsed);
+                  if (rounded !== factorA) {
+                    setFactorA(rounded);
+                    setRevealedKeys(new Set());
+                  }
+                }
+              }}
+              onBlur={() => commitFactorAText(factorAText)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  commitFactorAText(factorAText);
                 }
               }}
               className="min-h-[34px] w-20 rounded-lg px-2 text-center text-base font-bold tabular-nums"
@@ -285,11 +351,29 @@ export function AreaModelLab({ theme }: ManipulativeLabProps) {
               type="number"
               min={FACTOR_B_MIN}
               max={FACTOR_B_MAX}
-              value={factorB}
+              value={factorBText}
               onChange={(e) => {
-                const parsed = Number(e.target.value);
-                if (!Number.isNaN(parsed)) {
-                  handleFactorBChange(parsed);
+                const raw = e.target.value;
+                setFactorBText(raw);
+                const trimmed = raw.trim();
+                if (!trimmed) return;
+                const parsed = Number(trimmed);
+                if (
+                  Number.isFinite(parsed) &&
+                  parsed >= FACTOR_B_MIN &&
+                  parsed <= FACTOR_B_MAX
+                ) {
+                  const rounded = Math.round(parsed);
+                  if (rounded !== factorB) {
+                    setFactorB(rounded);
+                    setRevealedKeys(new Set());
+                  }
+                }
+              }}
+              onBlur={() => commitFactorBText(factorBText)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  commitFactorBText(factorBText);
                 }
               }}
               className="min-h-[34px] w-16 rounded-lg px-2 text-center text-base font-bold tabular-nums"

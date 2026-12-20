@@ -42,16 +42,16 @@ export function ClassroomTimer({
   useEffect(() => {
     if (!running) return;
     const id = window.setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          setRunning(false);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setRemainingSeconds((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => window.clearInterval(id);
   }, [running]);
+
+  useEffect(() => {
+    if (running && remainingSeconds === 0) {
+      setRunning(false);
+    }
+  }, [running, remainingSeconds]);
 
   const handleSelectPreset = (minutes: 1 | 2 | 3 | 5) => {
     setRunning(false);
@@ -78,10 +78,10 @@ export function ClassroomTimer({
       <div
         role="region"
         aria-label="Classroom countdown timer"
-        className="w-[332px] rounded-xl border border-[#2A4967] bg-[#0F2437]/95 p-4 text-white shadow-2xl backdrop-blur-md"
+        className="w-[304px] max-w-[calc(100vw-2rem)] rounded-xl border border-[#2A4967] bg-[#0F2437]/95 p-3 text-white shadow-2xl backdrop-blur-md"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-[14px] font-semibold text-[#B8C7D6]">
+          <div className="flex items-center gap-2 text-[13px] font-semibold text-[#B8C7D6]">
             <Timer className="h-4 w-4 text-[#56B4E9]" />
             <span>Classroom Timer</span>
           </div>
@@ -97,10 +97,10 @@ export function ClassroomTimer({
           )}
         </div>
 
-        <div className="mt-3 flex items-baseline justify-between gap-3">
+        <div className="mt-2 flex items-baseline justify-between gap-3">
           <span
             data-testid="classroom-timer-display"
-            className={`tabular-nums text-[40px] font-bold leading-none tracking-tight ${
+            className={`tabular-nums text-[34px] font-bold leading-none tracking-tight ${
               isFinished ? 'text-[#FDBA74]' : 'text-white'
             }`}
           >
@@ -113,14 +113,14 @@ export function ClassroomTimer({
           )}
         </div>
 
-        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
           <div
             className="studio-transition h-full rounded-full bg-[#56B4E9]"
             style={{ width: `${progressPct}%` }}
           />
         </div>
 
-        <div className="mt-3.5 flex items-center justify-between gap-2">
+        <div className="mt-2.5 flex items-center justify-between gap-2">
           <div
             role="radiogroup"
             aria-label="Timer duration presets"

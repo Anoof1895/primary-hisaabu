@@ -61,6 +61,8 @@ export function CartesianLab({ theme, outcomeCode }: ManipulativeLabProps) {
   const [showCoordinates, setShowCoordinates] = useState<boolean>(true);
   const [activePreset, setActivePreset] = useState<PresetId>(null);
   const [hovered, setHovered] = useState<GridPoint | null>(null);
+  const [focusedGridPt, setFocusedGridPt] = useState<GridPoint>({ x: 0, y: 0 });
+  const gridPointRefs = useRef<Map<string, SVGCircleElement>>(new Map());
 
   const prevOutcomeRef = useRef<string | undefined>(outcomeCode);
   useEffect(() => {
@@ -243,7 +245,12 @@ export function CartesianLab({ theme, outcomeCode }: ManipulativeLabProps) {
     ? FOUR_QUADRANT_TICKS
     : Array.from({ length: gridMax + 1 }, (_, i) => i);
 
+  const minCoord = is4Q ? -FOUR_QUADRANT_LIMIT : 0;
   const maxCoord = is4Q ? FOUR_QUADRANT_LIMIT : gridMax;
+  const activeFocusedPt: GridPoint = {
+    x: Math.max(minCoord, Math.min(maxCoord, focusedGridPt.x)),
+    y: Math.max(minCoord, Math.min(maxCoord, focusedGridPt.y)),
+  };
   const polygonPointsAttr = points
     .map((pt) => `${toSvgX(pt.x)},${toSvgY(pt.y)}`)
     .join(' ');
@@ -772,23 +779,41 @@ export function CartesianLab({ theme, outcomeCode }: ManipulativeLabProps) {
               />
             )}
 
-            {/* Interactive Grid Intersection Targets */}
+            {/* Interactive Grid Intersection Targets (roving tabIndex for single Tab stop) */}
             {ticks.map((x) =>
               ticks.map((y) => {
                 const cx = toSvgX(x);
                 const cy = toSvgY(y);
+                const isRovingTarget =
+                  x === activeFocusedPt.x && y === activeFocusedPt.y;
+                const moveFocus = (nx: number, ny: number) => {
+                  const clampedX = Math.max(minCoord, Math.min(maxCoord, nx));
+                  const clampedY = Math.max(minCoord, Math.min(maxCoord, ny));
+                  setFocusedGridPt({ x: clampedX, y: clampedY });
+                  setHovered({ x: clampedX, y: clampedY });
+                  gridPointRefs.current.get(`${clampedX},${clampedY}`)?.focus();
+                };
                 return (
                   <circle
                     key={`pt-${x}-${y}`}
+                    ref={(el) => {
+                      const key = `${x},${y}`;
+                      if (el) {
+                        gridPointRefs.current.set(key, el);
+                      } else {
+                        gridPointRefs.current.delete(key);
+                      }
+                    }}
                     data-testid={`grid-pt-${x}-${y}`}
                     role="button"
-                    tabIndex={0}
+                    tabIndex={isRovingTarget ? 0 : -1}
                     aria-label={`Grid point (${x}, ${y})`}
                     cx={cx}
                     cy={cy}
                     r={hitRadius}
                     fill="transparent"
                     style={{ cursor: 'pointer' }}
+                    onFocus={() => setFocusedGridPt({ x, y })}
                     onMouseEnter={() => setHovered({ x, y })}
                     onMouseLeave={() => setHovered(null)}
                     onClick={() => handleTogglePoint(x, y)}
@@ -796,6 +821,18 @@ export function CartesianLab({ theme, outcomeCode }: ManipulativeLabProps) {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         handleTogglePoint(x, y);
+                      } else if (e.key === 'ArrowRight') {
+                        e.preventDefault();
+                        moveFocus(x + 1, y);
+                      } else if (e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        moveFocus(x - 1, y);
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        moveFocus(x, y + 1);
+                      } else if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        moveFocus(x, y - 1);
                       }
                     }}
                   />
@@ -1027,7 +1064,7 @@ export function CartesianLab({ theme, outcomeCode }: ManipulativeLabProps) {
                           type="button"
                           onClick={() => handleTogglePoint(pt.x, pt.y)}
                           aria-label={`Remove point ${label}`}
-                          className="rounded px-1.5 py-0.5 text-xs font-bold"
+                          className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-sm font-bold"
                           style={{
                             color: tokens.inkMuted,
                             backgroundColor: tokens.panelAltBg,

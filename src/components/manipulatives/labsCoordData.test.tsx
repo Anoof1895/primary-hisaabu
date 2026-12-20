@@ -190,6 +190,24 @@ describe('CartesianLab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'First Quadrant (G5)' }));
     assertAxisLabelsInViewBox();
   });
+
+  it('uses roving tabIndex on grid intersections and provides accessible remove button size', () => {
+    render(<CartesianLab theme={SLIDE_THEMES['maldives-editorial']} />);
+
+    const gridButtons = screen.getAllByRole('button', { name: /Grid point \(/ });
+    const tabbable = gridButtons.filter((el) => el.getAttribute('tabindex') === '0');
+    expect(tabbable).toHaveLength(1);
+    expect(tabbable[0]).toHaveAttribute('data-testid', 'grid-pt-0-0');
+
+    fireEvent.keyDown(tabbable[0], { key: 'ArrowRight' });
+    expect(screen.getByTestId('grid-pt-1-0')).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('grid-pt-0-0')).toHaveAttribute('tabindex', '-1');
+
+    fireEvent.click(screen.getByTestId('grid-pt-1-0'));
+    const removeBtn = screen.getByRole('button', { name: 'Remove point A' });
+    expect(removeBtn.className).toContain('min-h-[32px]');
+    expect(removeBtn.className).toContain('min-w-[32px]');
+  });
 });
 
 describe('CarrollDiagramLab', () => {
@@ -260,5 +278,8 @@ describe('CarrollDiagramLab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(screen.queryByTestId('carroll-score')).not.toBeInTheDocument();
     expect(screen.getByText(/Unsorted Chips \(8 left\)/i)).toBeInTheDocument();
+
+    // Quadrants use role="group" (no invalid nested interactive button inside role="button")
+    expect(screen.getByTestId('carroll-cell-row0-col0')).toHaveAttribute('role', 'group');
   });
 });

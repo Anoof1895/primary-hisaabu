@@ -7,7 +7,7 @@ import {
   RotateCcw,
   StepForward,
 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   LessonDeck,
   LessonSlide,
@@ -208,13 +208,37 @@ function AutoGrowPromptTextarea({
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.height = 'auto';
-    if (el.scrollHeight > 0) {
-      el.style.height = `${el.scrollHeight}px`;
+
+    const resize = () => {
+      el.style.height = 'auto';
+      if (el.scrollHeight > 0) {
+        const borderDelta = Math.max(0, el.offsetHeight - el.clientHeight);
+        el.style.height = `${el.scrollHeight + borderDelta + 2}px`;
+      }
+    };
+
+    resize();
+
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(resize);
+      observer.observe(el);
     }
+
+    let cancelled = false;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) resize();
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+    };
   }, [value, className]);
 
   const fallbackRows = Math.max(
@@ -444,8 +468,8 @@ export function SlideCanvas({
                 {renderEditableTitle(
                   slide.title,
                   slide.id,
-                  `font-bold leading-[1.08] tracking-[-0.03em] ${
-                    slide.title.length > 36 ? 'text-[36px]' : 'text-[42px]'
+                  `font-bold leading-[1.15] tracking-[-0.025em] ${
+                    slide.title.length > 36 ? 'text-[34px]' : 'text-[40px]'
                   }`,
                   theme.coverInk,
                   true,

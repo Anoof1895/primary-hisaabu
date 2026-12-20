@@ -66,20 +66,16 @@ export function IntegerCountersLab({ theme }: ManipulativeLabProps) {
   };
 
   const handleRemovePos = () => {
-    setPosCount((prev) => {
-      const next = Math.max(0, prev - 1);
-      setPairedCount((p) => Math.min(p, next));
-      return next;
-    });
+    const nextPos = Math.max(0, posCount - 1);
+    setPosCount(nextPos);
+    setPairedCount((p) => Math.min(p, nextPos));
     setActivePresetId(null);
   };
 
   const handleRemoveNeg = () => {
-    setNegCount((prev) => {
-      const next = Math.max(0, prev - 1);
-      setPairedCount((p) => Math.min(p, next));
-      return next;
-    });
+    const nextNeg = Math.max(0, negCount - 1);
+    setNegCount(nextNeg);
+    setPairedCount((p) => Math.min(p, nextNeg));
     setActivePresetId(null);
   };
 

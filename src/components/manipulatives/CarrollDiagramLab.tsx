@@ -503,45 +503,30 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
       </div>
 
       {/* 2x2 Carroll Diagram Grid */}
-      <div
-        className="flex-1 grid gap-2"
-        style={{
-          gridTemplateColumns: 'minmax(124px, 170px) 1fr 1fr',
-          gridTemplateRows: 'auto minmax(110px, 1fr) minmax(110px, 1fr)',
-        }}
-      >
-        {/* Top-left corner cell */}
+      <div className="flex-1 min-h-0 overflow-x-auto pb-1">
         <div
-          className="rounded-xl px-3 py-2 flex items-center justify-center text-center text-xs font-bold uppercase tracking-wider"
+          className="h-full min-w-[440px] grid gap-2"
           style={{
-            backgroundColor: tokens.panelAltBg,
-            border: `1.5px solid ${tokens.border}`,
-            color: tokens.inkMuted,
+            gridTemplateColumns: 'minmax(108px, 160px) 1fr 1fr',
+            gridTemplateRows: 'auto minmax(110px, 1fr) minmax(110px, 1fr)',
           }}
         >
-          Carroll Board
-        </div>
-
-        {/* Column Headers */}
-        {preset.colLabels.map((colLabel, colIdx) => (
+          {/* Top-left corner cell */}
           <div
-            key={`col-${colIdx}`}
-            className="rounded-xl px-3 py-2 flex items-center justify-center text-center text-base font-bold"
+            className="rounded-xl px-3 py-2 flex items-center justify-center text-center text-xs font-bold uppercase tracking-wider"
             style={{
               backgroundColor: tokens.panelAltBg,
-              border: `1.5px solid ${tokens.borderStrong}`,
-              color: tokens.ink,
+              border: `1.5px solid ${tokens.border}`,
+              color: tokens.inkMuted,
             }}
           >
-            {colLabel}
+            Carroll Board
           </div>
-        ))}
 
-        {/* Row 0 & Row 1 */}
-        {[0, 1].map((rowIdx) => (
-          <div key={`row-group-${rowIdx}`} className="contents">
-            {/* Row Header */}
+          {/* Column Headers */}
+          {preset.colLabels.map((colLabel, colIdx) => (
             <div
+              key={`col-${colIdx}`}
               className="rounded-xl px-3 py-2 flex items-center justify-center text-center text-base font-bold"
               style={{
                 backgroundColor: tokens.panelAltBg,
@@ -549,108 +534,139 @@ export function CarrollDiagramLab({ theme }: ManipulativeLabProps) {
                 color: tokens.ink,
               }}
             >
-              {preset.rowLabels[rowIdx]}
+              {colLabel}
             </div>
+          ))}
 
-            {/* Two Quadrants in this Row */}
-            {QUADRANTS.filter((q) => q.row === rowIdx).map((quadrant) => {
-              const cellItems = preset.items.filter(
-                (item) => placements[item.id] === quadrant.id,
-              );
-              const cellAriaLabel = `${preset.rowLabels[quadrant.row]} and ${preset.colLabels[quadrant.col]}`;
+          {/* Row 0 & Row 1 */}
+          {[0, 1].map((rowIdx) => (
+            <div key={`row-group-${rowIdx}`} className="contents">
+              {/* Row Header */}
+              <div
+                className="rounded-xl px-3 py-2 flex items-center justify-center text-center text-base font-bold"
+                style={{
+                  backgroundColor: tokens.panelAltBg,
+                  border: `1.5px solid ${tokens.borderStrong}`,
+                  color: tokens.ink,
+                }}
+              >
+                {preset.rowLabels[rowIdx]}
+              </div>
 
-              return (
-                <div
-                  key={quadrant.id}
-                  data-testid={`carroll-cell-${quadrant.id}`}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Quadrant: ${cellAriaLabel}`}
-                  onClick={() => handlePlaceInQuadrant(quadrant.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handlePlaceInQuadrant(quadrant.id);
-                    }
-                  }}
-                  className="min-h-[110px] rounded-xl p-2 flex flex-wrap content-start items-start gap-1.5 transition-colors"
-                  style={{
-                    backgroundColor: selectedItemId ? tokens.accentSoft : tokens.cardBg,
-                    border: `2px ${selectedItemId ? 'dashed' : 'solid'} ${
-                      selectedItemId ? tokens.accent : tokens.borderStrong
-                    }`,
-                    cursor: selectedItemId ? 'pointer' : 'default',
-                  }}
-                >
-                  {cellItems.length === 0 ? (
-                    <div
-                      className="w-full h-full flex items-center justify-center text-xs font-medium text-center"
-                      style={{ color: tokens.inkMuted }}
-                    >
-                      {selectedItemId ? 'Click here to place' : 'Empty'}
-                    </div>
-                  ) : (
-                    cellItems.map((item) => {
-                      const isCorrect = item.correctQuadrant === quadrant.id;
-                      const chipBg = isChecked
-                        ? isCorrect
-                          ? tokens.positiveBg
-                          : tokens.negativeBg
-                        : tokens.panelBg;
-                      const chipBorder = isChecked
-                        ? isCorrect
-                          ? tokens.positiveBorder
-                          : tokens.negativeBorder
-                        : tokens.borderStrong;
-                      const chipInk = isChecked
-                        ? isCorrect
-                          ? tokens.positiveInk
-                          : tokens.negativeInk
-                        : tokens.ink;
+              {/* Two Quadrants in this Row */}
+              {QUADRANTS.filter((q) => q.row === rowIdx).map((quadrant) => {
+                const cellItems = preset.items.filter(
+                  (item) => placements[item.id] === quadrant.id,
+                );
+                const cellAriaLabel = `${preset.rowLabels[quadrant.row]} and ${preset.colLabels[quadrant.col]}`;
 
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          data-testid={`carroll-placed-${item.id}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleReturnToTray(item.id);
-                          }}
-                          title="Click to return to tray"
-                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs sm:text-sm font-bold tabular-nums transition-colors"
-                          style={{
-                            backgroundColor: chipBg,
-                            border: `1.5px solid ${chipBorder}`,
-                            color: chipInk,
-                            cursor: 'pointer',
-                          }}
+                return (
+                  <div
+                    key={quadrant.id}
+                    data-testid={`carroll-cell-${quadrant.id}`}
+                    role="group"
+                    aria-label={`Quadrant: ${cellAriaLabel}`}
+                    onClick={() => handlePlaceInQuadrant(quadrant.id)}
+                    className="min-h-[110px] rounded-xl p-2 flex flex-wrap content-start items-start gap-1.5 transition-colors"
+                    style={{
+                      backgroundColor: selectedItemId ? tokens.accentSoft : tokens.cardBg,
+                      border: `2px ${selectedItemId ? 'dashed' : 'solid'} ${
+                        selectedItemId ? tokens.accent : tokens.borderStrong
+                      }`,
+                      cursor: selectedItemId ? 'pointer' : 'default',
+                    }}
+                  >
+                    {selectedItemId && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handlePlaceInQuadrant(quadrant.id);
+                        }}
+                        aria-label={`Place selected chip in ${cellAriaLabel}`}
+                        className="w-full rounded-lg border border-dashed px-2 py-1 text-center text-xs font-bold transition-opacity hover:opacity-90"
+                        style={{
+                          borderColor: tokens.accent,
+                          backgroundColor: tokens.cardBg,
+                          color: tokens.accent,
+                        }}
+                      >
+                        Click here to place
+                      </button>
+                    )}
+
+                    {cellItems.length === 0 ? (
+                      !selectedItemId && (
+                        <div
+                          className="w-full h-full flex items-center justify-center text-xs font-medium text-center"
+                          style={{ color: tokens.inkMuted }}
                         >
-                          {item.shape && (
-                            <ShapeThumbnail
-                              shape={item.shape}
-                              stroke={chipInk}
-                              fill={tokens.svgSubtleFill}
-                            />
-                          )}
-                          <span>{item.label}</span>
-                          {isChecked && (
-                            <span
-                              aria-label={isCorrect ? 'Correct' : 'Needs moving'}
-                              className="ml-0.5 text-base leading-none"
-                            >
-                              {isCorrect ? '✓' : '✗'}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ))}
+                          Empty
+                        </div>
+                      )
+                    ) : (
+                      cellItems.map((item) => {
+                        const isCorrect = item.correctQuadrant === quadrant.id;
+                        const chipBg = isChecked
+                          ? isCorrect
+                            ? tokens.positiveBg
+                            : tokens.negativeBg
+                          : tokens.panelBg;
+                        const chipBorder = isChecked
+                          ? isCorrect
+                            ? tokens.positiveBorder
+                            : tokens.negativeBorder
+                          : tokens.borderStrong;
+                        const chipInk = isChecked
+                          ? isCorrect
+                            ? tokens.positiveInk
+                            : tokens.negativeInk
+                          : tokens.ink;
+
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            data-testid={`carroll-placed-${item.id}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleReturnToTray(item.id);
+                            }}
+                            title="Click to return to tray"
+                            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs sm:text-sm font-bold tabular-nums transition-colors"
+                            style={{
+                              backgroundColor: chipBg,
+                              border: `1.5px solid ${chipBorder}`,
+                              color: chipInk,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {item.shape && (
+                              <ShapeThumbnail
+                                shape={item.shape}
+                                stroke={chipInk}
+                                fill={tokens.svgSubtleFill}
+                              />
+                            )}
+                            <span>{item.label}</span>
+                            {isChecked && (
+                              <span
+                                aria-label={isCorrect ? 'Correct' : 'Needs moving'}
+                                className="ml-0.5 text-base leading-none"
+                              >
+                                {isCorrect ? '✓' : '✗'}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

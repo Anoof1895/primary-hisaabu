@@ -487,88 +487,93 @@ export function PlaceValueLab({ theme, outcomeCode }: ManipulativeLabProps) {
         </div>
 
         {/* Columns Grid */}
-        <div className="flex items-stretch justify-center gap-1.5 sm:gap-2">
-          {config.columns.map((col, idx) => {
-            const digit = digits[idx] ?? 0;
-            const isLeadingZero = leadingZeroFlags[idx];
-            const showDecimalAfter = config.decimalAfterIndex === idx;
-            return (
-              <div key={col.id} className="flex items-stretch gap-1.5 sm:gap-2 flex-1 min-w-0">
+        <div className="overflow-x-auto pb-1">
+          <div className="flex min-w-max items-stretch justify-center gap-1.5 sm:min-w-0 sm:gap-2">
+            {config.columns.map((col, idx) => {
+              const digit = digits[idx] ?? 0;
+              const isLeadingZero = leadingZeroFlags[idx];
+              const showDecimalAfter = config.decimalAfterIndex === idx;
+              return (
                 <div
-                  className="flex-1 min-w-0 flex flex-col items-center gap-1.5 rounded-xl px-1.5 py-2 sm:px-2"
-                  style={{
-                    backgroundColor: col.isFraction ? tokens.highlightBg : tokens.cardBg,
-                    border: `1.5px solid ${col.isFraction ? tokens.highlightBorder : tokens.borderStrong}`,
-                  }}
-                  data-testid={`pv-col-${col.id}`}
+                  key={col.id}
+                  className="flex min-w-[56px] flex-1 items-stretch gap-1.5 sm:min-w-[68px] sm:gap-2"
                 >
-                  <div className="flex w-full flex-col items-center text-center">
-                    <div
-                      className="text-sm sm:text-base font-extrabold tracking-wide leading-tight"
-                      style={{ color: col.isFraction ? tokens.highlightInk : tokens.accent }}
-                    >
-                      {col.shortLabel}
-                    </div>
-                    <div
-                      data-testid={`pv-sublabel-${col.id}`}
-                      className="mt-0.5 flex min-h-[26px] w-full items-center justify-center text-center text-[10px] sm:text-[11px] font-semibold leading-tight whitespace-normal break-words"
-                      style={{ color: col.isFraction ? tokens.highlightInk : tokens.inkMuted }}
-                    >
-                      {col.fullLabel}
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    aria-label={`Increase ${col.fullLabel}`}
-                    onClick={() => stepDigit(idx, 1)}
-                    className="min-h-[32px] w-full rounded-lg text-base font-extrabold leading-none"
-                    style={getLabButtonStyle(theme, 'secondary')}
-                  >
-                    +
-                  </button>
-
                   <div
-                    className="w-full py-1 rounded-lg text-center text-2xl sm:text-3xl font-extrabold tabular-nums leading-none"
+                    className="flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-xl px-1.5 py-2 sm:px-2"
                     style={{
-                      backgroundColor: tokens.panelBg,
-                      border: `1.5px solid ${tokens.border}`,
-                      color: isLeadingZero ? tokens.inkMuted : tokens.ink,
-                      opacity: isLeadingZero ? 0.45 : 1,
+                      backgroundColor: col.isFraction ? tokens.highlightBg : tokens.cardBg,
+                      border: `1.5px solid ${col.isFraction ? tokens.highlightBorder : tokens.borderStrong}`,
                     }}
-                    data-testid={`pv-digit-${col.id}`}
+                    data-testid={`pv-col-${col.id}`}
                   >
-                    {digit}
-                  </div>
+                    <div className="flex w-full flex-col items-center text-center">
+                      <div
+                        className="text-sm sm:text-base font-extrabold tracking-wide leading-tight"
+                        style={{ color: col.isFraction ? tokens.highlightInk : tokens.accent }}
+                      >
+                        {col.shortLabel}
+                      </div>
+                      <div
+                        data-testid={`pv-sublabel-${col.id}`}
+                        className="mt-0.5 hidden min-h-[26px] w-full items-center justify-center text-center text-[10px] font-semibold leading-tight whitespace-normal break-words sm:flex sm:text-[11px]"
+                        style={{ color: col.isFraction ? tokens.highlightInk : tokens.inkMuted }}
+                      >
+                        {col.fullLabel}
+                      </div>
+                    </div>
 
-                  <button
-                    type="button"
-                    aria-label={`Decrease ${col.fullLabel}`}
-                    onClick={() => stepDigit(idx, -1)}
-                    className="min-h-[32px] w-full rounded-lg text-base font-extrabold leading-none"
-                    style={getLabButtonStyle(theme, 'secondary')}
-                  >
-                    −
-                  </button>
-                </div>
-
-                {showDecimalAfter && (
-                  <div
-                    className="flex flex-col items-center justify-center px-1"
-                    aria-label="Decimal point"
-                    data-testid="pv-decimal-point"
-                  >
-                    <span
-                      className="text-4xl sm:text-5xl font-black leading-none"
-                      style={{ color: tokens.accent }}
+                    <button
+                      type="button"
+                      aria-label={`Increase ${col.fullLabel}`}
+                      onClick={() => stepDigit(idx, 1)}
+                      className="min-h-[32px] w-full rounded-lg text-base font-extrabold leading-none"
+                      style={getLabButtonStyle(theme, 'secondary')}
                     >
-                      .
-                    </span>
+                      +
+                    </button>
+
+                    <div
+                      className="w-full py-1 rounded-lg text-center text-2xl sm:text-3xl font-extrabold tabular-nums leading-none"
+                      style={{
+                        backgroundColor: tokens.panelBg,
+                        border: `1.5px solid ${tokens.border}`,
+                        color: isLeadingZero ? tokens.inkMuted : tokens.ink,
+                        opacity: isLeadingZero ? 0.45 : 1,
+                      }}
+                      data-testid={`pv-digit-${col.id}`}
+                    >
+                      {digit}
+                    </div>
+
+                    <button
+                      type="button"
+                      aria-label={`Decrease ${col.fullLabel}`}
+                      onClick={() => stepDigit(idx, -1)}
+                      className="min-h-[32px] w-full rounded-lg text-base font-extrabold leading-none"
+                      style={getLabButtonStyle(theme, 'secondary')}
+                    >
+                      −
+                    </button>
                   </div>
-                )}
-              </div>
-            );
-          })}
+
+                  {showDecimalAfter && (
+                    <div
+                      className="flex flex-col items-center justify-center px-1"
+                      aria-label="Decimal point"
+                      data-testid="pv-decimal-point"
+                    >
+                      <span
+                        className="text-4xl sm:text-5xl font-black leading-none"
+                        style={{ color: tokens.accent }}
+                      >
+                        .
+                      </span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-import { BookOpen, ChevronDown, ChevronUp } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { hasGenerator } from '../../engine/generators/registry';
 import {
@@ -101,12 +101,26 @@ export function TeachWorkspace({
   const [notesOpen, setNotesOpen] = useState<boolean>(false);
   const [isPresenting, setIsPresenting] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
-  const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [exportStatus, setExportStatus] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+  } | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
+  const [optionsOpen, setOptionsOpen] = useState<boolean>(false);
   const [activeManipulativeId, setActiveManipulativeId] =
     useState<ManipulativeId | null>(() => initialLabId);
   const [boardToolsOpen, setBoardToolsOpen] = useState<boolean>(false);
   const prevOutcomeCodeRef = useRef<string>(selectedOutcome.code);
+  const isOutcomeReady = hasGenerator(selectedOutcome.code);
+
+  // Auto-dismiss successful export status banner after 6 seconds
+  useEffect(() => {
+    if (!exportStatus || exportStatus.kind !== 'success') return;
+    const id = window.setTimeout(() => {
+      setExportStatus(null);
+    }, 6000);
+    return () => window.clearTimeout(id);
+  }, [exportStatus]);
 
   const theme = SLIDE_THEMES[themeId];
   const visibleSlideIndices = useMemo(
@@ -427,6 +441,16 @@ export function TeachWorkspace({
           setBoardToolsOpen(false);
           return;
         }
+        if (optionsOpen) {
+          event.preventDefault();
+          setOptionsOpen(false);
+          return;
+        }
+        if (mobileSidebarOpen) {
+          event.preventDefault();
+          setMobileSidebarOpen(false);
+          return;
+        }
         if (activeManipulativeId !== null) {
           event.preventDefault();
           setActiveManipulativeId(null);
@@ -434,9 +458,21 @@ export function TeachWorkspace({
         }
       }
 
-      if (activeManipulativeId !== null || boardToolsOpen) {
+      if (
+        activeManipulativeId !== null ||
+        boardToolsOpen ||
+        optionsOpen ||
+        mobileSidebarOpen ||
+        !isOutcomeReady
+      ) {
         return;
       }
+
+      const isInteractiveControl =
+        target instanceof Element &&
+        Boolean(
+          target.closest('button, a, [role="button"], [role="radio"], [role="tab"]'),
+        );
 
       if (event.key === 'ArrowRight') {
         event.preventDefault();
@@ -453,6 +489,7 @@ export function TeachWorkspace({
           return visibleSlideIndices[pos - 1];
         });
       } else if (event.key === ' ') {
+        if (isInteractiveControl) return;
         event.preventDefault();
         handleRevealNextOnCurrentSlide();
       }
@@ -463,7 +500,10 @@ export function TeachWorkspace({
     activeManipulativeId,
     boardToolsOpen,
     handleRevealNextOnCurrentSlide,
+    isOutcomeReady,
     isPresenting,
+    mobileSidebarOpen,
+    optionsOpen,
     visibleSlideIndices,
   ]);
 
@@ -476,18 +516,17 @@ export function TeachWorkspace({
         themeId,
         teachOptions,
       });
-      setExportStatus(`Exported ${filename}`);
+      setExportStatus({ kind: 'success', text: `Exported ${filename}` });
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Unable to export PowerPoint file.';
-      setExportStatus(`Export failed: ${msg}`);
+      setExportStatus({ kind: 'error', text: `Export failed: ${msg}` });
     } finally {
       setIsExporting(false);
     }
   };
 
   const isLabOpen = activeManipulativeId !== null;
-  const isOutcomeReady = hasGenerator(selectedOutcome.code);
 
   const handleJumpToReady = () => {
     onGradeChange(4);
@@ -558,17 +597,28 @@ export function TeachWorkspace({
           onThemeChange={setThemeId}
           hasEdits={hasEdits}
           onResetEdits={handleResetEdits}
-          onPresentFullscreen={() => setIsPresenting(true)}
+          onPresentFullscreen={() => {
+            setOptionsOpen(false);
+            setIsPresenting(true);
+          }}
           onExportPptx={handleExportPptx}
           isExporting={isExporting}
-          onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-          onOpenBoardTools={() => setBoardToolsOpen(true)}
+          onOpenMobileSidebar={() => {
+            setOptionsOpen(false);
+            setMobileSidebarOpen(true);
+          }}
+          onOpenBoardTools={() => {
+            setOptionsOpen(false);
+            setBoardToolsOpen(true);
+          }}
           hasActiveManipulative={isLabOpen}
           sidebarCollapsed={sidebarCollapsed}
           onToggleSidebar={onToggleSidebar}
           teachOptions={teachOptions}
           onTeachOptionsChange={setTeachOptions}
           canPresent={isOutcomeReady}
+          optionsOpen={optionsOpen}
+          onOptionsOpenChange={setOptionsOpen}
         />
 
         {/* Centered Responsive 16:9 Slide Stage (or Full-Stage Manipulative Lab / Coming Soon Card) */}
@@ -581,13 +631,25 @@ export function TeachWorkspace({
                 : 'items-center justify-center px-2.5 py-2.5 sm:px-4 sm:py-4 lg:px-8 lg:py-5'
           }`}
         >
-          {exportStatus && (
+          {exportStatus && !isPresenting && (
             <div
               role="status"
               data-testid="pptx-export-status"
-              className="mb-2.5 flex items-center gap-2 rounded-lg border border-border-strong bg-surface-elevated px-3.5 py-1.5 text-[13px] font-medium text-ink shadow-xs"
+              className={`mb-2.5 flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] font-medium shadow-xs ${
+                exportStatus.kind === 'error'
+                  ? 'border-red-300 bg-red-50 text-red-900'
+                  : 'border-border-strong bg-surface-elevated text-ink'
+              }`}
             >
-              <span>{exportStatus}</span>
+              <span>{exportStatus.text}</span>
+              <button
+                type="button"
+                onClick={() => setExportStatus(null)}
+                aria-label="Dismiss export status"
+                className="studio-transition ml-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded hover:bg-black/10"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             </div>
           )}
 
@@ -597,7 +659,31 @@ export function TeachWorkspace({
               onJumpToReady={handleJumpToReady}
             />
           ) : (
-            <div className="min-h-0 w-full flex-1">
+            <FullscreenPresenter
+              active={isPresenting}
+              deck={effectiveDeck}
+              activeSlideIndex={activeSlideIndex}
+              onSelectSlide={setActiveSlideIndex}
+              onRevealNextOnCurrentSlide={handleRevealNextOnCurrentSlide}
+              revealActionLabel={revealActionLabel}
+              onRerollGuided={handleRerollGuided}
+              onExit={() => setIsPresenting(false)}
+              activeManipulativeId={activeManipulativeId}
+              onSelectManipulative={setActiveManipulativeId}
+              onOpenBoardTools={() => setBoardToolsOpen(true)}
+              boardToolsOpen={boardToolsOpen}
+              visibleSlideIndices={visibleSlideIndices}
+              boardToolsSlot={
+                <BoardToolsPicker
+                  open={boardToolsOpen}
+                  theme={theme}
+                  outcomeCode={selectedOutcome.code}
+                  activeManipulativeId={activeManipulativeId}
+                  onSelect={setActiveManipulativeId}
+                  onClose={() => setBoardToolsOpen(false)}
+                />
+              }
+            >
               {isLabOpen ? (
                 <ManipulativeHost
                   manipulativeId={activeManipulativeId}
@@ -605,14 +691,14 @@ export function TeachWorkspace({
                   outcomeCode={selectedOutcome.code}
                   onSelectManipulative={setActiveManipulativeId}
                   onBackToSlide={() => setActiveManipulativeId(null)}
-                  fill
+                  fill={!isPresenting}
                 />
               ) : (
                 <SlideCanvas
                   deck={effectiveDeck}
                   slide={currentSlide}
                   theme={theme}
-                  editable
+                  editable={!isPresenting}
                   interactive={interactive}
                   onEditTitle={handleEditTitle}
                   onEditPrompt={handleEditPrompt}
@@ -632,7 +718,7 @@ export function TeachWorkspace({
                   slideTotal={visibleSlideIndices.length}
                 />
               )}
-            </div>
+            </FullscreenPresenter>
           )}
         </main>
 
@@ -683,44 +769,17 @@ export function TeachWorkspace({
         )}
       </div>
 
-      {/* Fullscreen Classroom Projector Presenter */}
-      {isPresenting && (
-        <FullscreenPresenter
-          deck={effectiveDeck}
-          activeSlideIndex={activeSlideIndex}
-          onSelectSlide={setActiveSlideIndex}
+      {/* Board Tools Modal Picker fallback when Coming Soon view is mounted (otherwise rendered inside FullscreenPresenter rootRef) */}
+      {!isOutcomeReady && !isLabOpen && (
+        <BoardToolsPicker
+          open={boardToolsOpen}
           theme={theme}
-          interactive={interactive}
-          onRevealNextOnCurrentSlide={handleRevealNextOnCurrentSlide}
-          revealActionLabel={revealActionLabel}
-          onToggleWarmup={handleToggleWarmup}
-          onRevealAllWarmup={handleRevealAllWarmup}
-          onAdvanceWorkedStep={handleAdvanceWorkedStep}
-          onResetWorkedSteps={handleResetWorkedSteps}
-          onToggleGuided={handleToggleGuided}
-          onRerollGuided={handleRerollGuided}
-          onToggleWhiteboardTier={handleToggleWhiteboardTier}
-          onRevealAllWhiteboard={handleRevealAllWhiteboard}
-          onToggleExit={handleToggleExit}
-          onExit={() => setIsPresenting(false)}
+          outcomeCode={selectedOutcome.code}
           activeManipulativeId={activeManipulativeId}
-          onSelectManipulative={setActiveManipulativeId}
-          onOpenBoardTools={() => setBoardToolsOpen(true)}
-          boardToolsOpen={boardToolsOpen}
-          visibleSlideIndices={visibleSlideIndices}
-          slideFont={teachOptions.slideFont}
+          onSelect={setActiveManipulativeId}
+          onClose={() => setBoardToolsOpen(false)}
         />
       )}
-
-      {/* Board Tools Modal Picker (works above both Studio and FullscreenPresenter) */}
-      <BoardToolsPicker
-        open={boardToolsOpen}
-        theme={theme}
-        outcomeCode={selectedOutcome.code}
-        activeManipulativeId={activeManipulativeId}
-        onSelect={setActiveManipulativeId}
-        onClose={() => setBoardToolsOpen(false)}
-      />
     </div>
   );
 }

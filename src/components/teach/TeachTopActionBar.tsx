@@ -10,8 +10,9 @@ import {
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   SLIDE_THEME_LIST,
   type SlideThemeId,
@@ -44,6 +45,8 @@ export interface TeachTopActionBarProps {
   teachOptions?: TeachOptions;
   onTeachOptionsChange?: (updater: (prev: TeachOptions) => TeachOptions) => void;
   canPresent?: boolean;
+  optionsOpen?: boolean;
+  onOptionsOpenChange?: (open: boolean) => void;
 }
 
 type OptionalSlideKey =
@@ -78,14 +81,57 @@ export function TeachTopActionBar({
   teachOptions = DEFAULT_TEACH_OPTIONS,
   onTeachOptionsChange,
   canPresent = true,
+  optionsOpen: controlledOptionsOpen,
+  onOptionsOpenChange,
 }: TeachTopActionBarProps) {
-  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [internalOptionsOpen, setInternalOptionsOpen] = useState(false);
+  const optionsOpen = controlledOptionsOpen ?? internalOptionsOpen;
+  const setOptionsOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const value = typeof next === 'function' ? next(optionsOpen) : next;
+      if (onOptionsOpenChange) {
+        onOptionsOpenChange(value);
+      } else {
+        setInternalOptionsOpen(value);
+      }
+    },
+    [onOptionsOpenChange, optionsOpen],
+  );
   const popoverRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [desktopPos, setDesktopPos] = useState<{
+    top: number;
+    left: number;
+    maxHeight: number;
+  } | null>(null);
 
   const activeCount = countActiveTeachCustomizations(teachOptions);
 
   useEffect(() => {
-    if (!optionsOpen) return;
+    if (!optionsOpen) {
+      setDesktopPos(null);
+      return;
+    }
+
+    const updatePosition = () => {
+      if (typeof window === 'undefined' || window.innerWidth < 640) {
+        setDesktopPos(null);
+        return;
+      }
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const width = 300;
+      const left = Math.max(
+        12,
+        Math.min(rect.left, window.innerWidth - width - 12),
+      );
+      const top = rect.bottom + 8;
+      const maxHeight = Math.max(220, window.innerHeight - rect.bottom - 16);
+      setDesktopPos({ top, left, maxHeight });
+    };
+
+    updatePosition();
 
     const handlePointerDown = (event: MouseEvent) => {
       if (
@@ -98,17 +144,23 @@ export function TeachTopActionBar({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
         setOptionsOpen(false);
       }
     };
 
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [optionsOpen]);
+  }, [optionsOpen, setOptionsOpen]);
 
   const toggleTeachFlag = (
     key: OptionalSlideKey | 'includeLiveLabLink',
@@ -125,17 +177,17 @@ export function TeachTopActionBar({
   };
 
   return (
-    <header className="no-print border-b border-border bg-surface-elevated px-2.5 py-2 sm:px-3.5 lg:px-4">
-      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 2xl:flex-nowrap">
+    <header className="no-print border-b border-border bg-surface-elevated px-2.5 py-1.5 sm:px-3 lg:px-4">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 xl:gap-2">
         {/* Left & Center Controls */}
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:flex-initial">
           <button
             type="button"
             onClick={onOpenMobileSidebar}
             aria-label="Open syllabus menu"
-            className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:border-border-strong sm:text-[13px] lg:hidden"
+            className="studio-transition inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-[12px] font-medium text-ink hover:border-border-strong sm:gap-1.5 sm:px-2.5 sm:text-[13px] lg:hidden"
           >
-            <Menu className="h-4 w-4" />
+            <Menu className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span>Syllabus</span>
           </button>
 
@@ -178,76 +230,39 @@ export function TeachTopActionBar({
               maxLength={12}
               spellCheck={false}
               aria-label="Lesson deck seed"
-              className="tabular-nums hidden w-[76px] bg-transparent px-2.5 py-1 text-[13px] font-semibold text-ink focus:outline-none sm:block"
+              className="tabular-nums hidden w-[68px] bg-transparent px-2 py-1 text-[12px] font-semibold text-ink focus:outline-none sm:block 2xl:w-[76px] 2xl:px-2.5 2xl:text-[13px]"
             />
             <button
               type="button"
               onClick={onRegenerateSeed}
               title="Generate fresh lesson examples across all slides"
-              className="studio-transition inline-flex items-center gap-1.5 bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:bg-stage/70 sm:border-l sm:border-border sm:py-1 sm:text-[13px]"
+              className="studio-transition inline-flex items-center gap-1 bg-surface px-2 py-1 text-[12px] font-medium text-ink hover:bg-stage/70 sm:border-l sm:border-border sm:px-2 2xl:gap-1.5 2xl:px-2.5 2xl:text-[13px]"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">New Examples</span>
-              <span className="xl:hidden">New</span>
+              <span className="hidden 2xl:inline">New Examples</span>
+              <span className="2xl:hidden">New</span>
             </button>
           </div>
 
-          {/* Connected Segmented Slide Theme Selector (4 Curated Studio Themes) */}
-          <div
-            role="radiogroup"
-            aria-label="Slide theme"
-            className="inline-flex shrink-0 rounded-lg border border-border bg-surface p-0.5"
-          >
-            {SLIDE_THEME_LIST.map((theme) => {
-              const active = themeId === theme.id;
-              return (
-                <button
-                  key={theme.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  data-testid={`teach-theme-${theme.id}`}
-                  title={theme.label}
-                  onClick={() => onThemeChange(theme.id)}
-                  className={`studio-transition inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium whitespace-nowrap sm:px-2.5 sm:text-[12.5px] ${
-                    active
-                      ? 'bg-ink text-white'
-                      : 'text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border"
-                    style={{
-                      backgroundColor: theme.swatchBg,
-                      borderColor: theme.swatchAccent,
-                      boxShadow: `inset 0 0 0 2px ${theme.swatchAccent}`,
-                    }}
-                  />
-                  <span className="2xl:hidden">{theme.compactLabel}</span>
-                  <span className="hidden 2xl:inline">{theme.shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Teach Options Popover */}
+          {/* Teach Options Popover (placed before themes on mobile so Row 1 stays [Syllabus][New][Options]) */}
           {onTeachOptionsChange && (
-            <div ref={popoverRef} className="relative">
+            <div ref={popoverRef} className="relative order-2 sm:order-3">
               <button
+                ref={triggerRef}
                 type="button"
                 onClick={() => setOptionsOpen((open) => !open)}
                 aria-expanded={optionsOpen}
                 aria-haspopup="dialog"
                 aria-label="Teach Options"
-                className={`studio-transition inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[12px] font-medium whitespace-nowrap sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[12.5px] ${
+                className={`studio-transition inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[12px] font-medium whitespace-nowrap sm:px-2.5 sm:text-[12px] 2xl:gap-1.5 2xl:text-[12.5px] ${
                   optionsOpen || activeCount > 0
                     ? 'border-accent/50 bg-accent-soft text-accent'
                     : 'border-border bg-surface text-ink hover:border-border-strong'
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-                <span>Teach Options</span>
+                <span className="2xl:hidden">Options</span>
+                <span className="hidden 2xl:inline">Teach Options</span>
                 {activeCount > 0 && (
                   <span
                     data-testid="teach-options-badge"
@@ -273,8 +288,32 @@ export function TeachTopActionBar({
                   <div
                     role="dialog"
                     aria-label="Teach Options"
-                    className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:left-0 sm:mt-2 sm:max-h-[calc(100dvh-112px)] sm:w-[300px] sm:pb-3.5 sm:shadow-lg"
+                    style={
+                      desktopPos
+                        ? {
+                            position: 'fixed',
+                            top: `${desktopPos.top}px`,
+                            left: `${desktopPos.left}px`,
+                            width: '300px',
+                            maxHeight: `${desktopPos.maxHeight}px`,
+                          }
+                        : undefined
+                    }
+                    className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:inset-x-auto sm:pb-3.5 sm:shadow-lg"
                   >
+                    <div className="mb-2.5 flex items-center justify-between border-b border-border pb-2 sm:hidden">
+                      <span className="text-[13px] font-bold text-ink">
+                        Teach Options
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setOptionsOpen(false)}
+                        aria-label="Close Teach Options"
+                        className="studio-transition inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-ink"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
                     <div>
                       <p className="mb-1.5 text-[11px] font-semibold tracking-[0.04em] text-ink-muted uppercase">
                         Optional Slides (Live &amp; PPTX)
@@ -366,11 +405,50 @@ export function TeachTopActionBar({
             </div>
           )}
 
+          {/* Connected Segmented Slide Theme Selector (4 Curated Studio Themes) */}
+          <div
+            role="radiogroup"
+            aria-label="Slide theme"
+            className="order-3 inline-flex w-full shrink-0 rounded-lg border border-border bg-surface p-0.5 sm:order-2 sm:w-auto"
+          >
+            {SLIDE_THEME_LIST.map((theme) => {
+              const active = themeId === theme.id;
+              return (
+                <button
+                  key={theme.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  data-testid={`teach-theme-${theme.id}`}
+                  title={theme.label}
+                  onClick={() => onThemeChange(theme.id)}
+                  className={`studio-transition inline-flex flex-1 items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[11.5px] font-medium whitespace-nowrap sm:flex-initial sm:px-2 sm:text-[11.5px] 2xl:gap-1.5 2xl:px-2.5 2xl:text-[12.5px] ${
+                    active
+                      ? 'bg-ink text-white'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border"
+                    style={{
+                      backgroundColor: theme.swatchBg,
+                      borderColor: theme.swatchAccent,
+                      boxShadow: `inset 0 0 0 2px ${theme.swatchAccent}`,
+                    }}
+                  />
+                  <span className="2xl:hidden">{theme.compactLabel}</span>
+                  <span className="hidden 2xl:inline">{theme.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+
           {hasEdits && (
             <button
               type="button"
               onClick={onResetEdits}
-              className="studio-transition inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-[12.5px] font-medium text-ink-muted hover:border-border-strong hover:text-ink sm:text-[13px]"
+              className="studio-transition order-4 inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-[12px] font-medium text-ink-muted hover:border-border-strong hover:text-ink 2xl:gap-1.5 2xl:px-2.5 2xl:text-[13px]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset Edits</span>
@@ -379,18 +457,18 @@ export function TeachTopActionBar({
         </div>
 
         {/* Right Actions: Board Tools + Present + Single Primary Export CTA */}
-        <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:shrink-0 sm:gap-2">
+        <div className="flex w-full items-center gap-1.5 sm:w-auto sm:shrink-0 2xl:gap-2">
           <button
             type="button"
             onClick={onOpenBoardTools}
             aria-pressed={hasActiveManipulative}
-            className={`studio-transition inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold sm:px-3 sm:text-[13px] ${
+            className={`studio-transition inline-flex flex-1 items-center justify-center gap-1 rounded-lg border px-2 py-1 text-[12px] font-semibold sm:flex-initial sm:px-2.5 sm:py-1.5 2xl:gap-1.5 2xl:px-3 2xl:text-[13px] ${
               hasActiveManipulative
                 ? 'border-accent bg-accent/12 text-accent'
                 : 'border-border-strong bg-surface-elevated text-ink hover:border-ink hover:bg-surface'
             }`}
           >
-            <Blocks className="h-3.5 w-3.5" />
+            <Blocks className="h-3.5 w-3.5 shrink-0" />
             <span className="whitespace-nowrap">Board Tools</span>
           </button>
 
@@ -399,9 +477,9 @@ export function TeachTopActionBar({
             onClick={onPresentFullscreen}
             disabled={!canPresent}
             aria-label="Present Fullscreen"
-            className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-elevated px-2.5 py-1.5 text-[12.5px] font-semibold text-ink hover:border-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-45 sm:px-3 sm:text-[13px]"
+            className="studio-transition inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-border-strong bg-surface-elevated px-2 py-1 text-[12px] font-semibold text-ink hover:border-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-45 sm:flex-initial sm:px-2.5 sm:py-1.5 2xl:gap-1.5 2xl:px-3 2xl:text-[13px]"
           >
-            <Maximize2 className="h-3.5 w-3.5" />
+            <Maximize2 className="h-3.5 w-3.5 shrink-0" />
             <span className="whitespace-nowrap 2xl:hidden" aria-hidden="true">
               Present
             </span>
@@ -417,12 +495,12 @@ export function TeachTopActionBar({
             aria-label={
               isExporting ? 'Exporting .pptx…' : 'Export PowerPoint (.pptx)'
             }
-            className="studio-transition inline-flex items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-[12.5px] font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-55 sm:px-3.5 sm:text-[13px]"
+            className="studio-transition inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-accent px-2 py-1 text-[12px] font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-55 sm:flex-initial sm:px-2.5 sm:py-1.5 2xl:gap-1.5 2xl:px-3.5 2xl:text-[13px]"
           >
             {isExporting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin 2xl:h-4 2xl:w-4" />
             ) : (
-              <Download className="h-4 w-4" />
+              <Download className="h-3.5 w-3.5 shrink-0 2xl:h-4 2xl:w-4" />
             )}
             <span className="whitespace-nowrap 2xl:hidden" aria-hidden="true">
               {isExporting ? 'Exporting…' : 'Export .pptx'}

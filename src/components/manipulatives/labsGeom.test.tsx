@@ -97,6 +97,28 @@ describe('ProtractorLab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show Classification' }));
     expect(screen.getByTestId('classification-badge').textContent).toBe('Acute');
   });
+
+  it('supports keyboard slider interaction on ray handle and disables steppers at 0° and maxAngle', () => {
+    render(<ProtractorLab theme={SLIDE_THEMES['maldives-editorial']} outcomeCode="MGP430" />);
+
+    const handle = screen.getByTestId('ray-drag-handle');
+    expect(handle).toHaveAttribute('tabindex', '0');
+
+    fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    expect(screen.getByTestId('angle-readout')).toHaveTextContent('66°');
+    fireEvent.keyDown(handle, { key: 'ArrowLeft', shiftKey: true });
+    expect(screen.getByTestId('angle-readout')).toHaveTextContent('61°');
+
+    fireEvent.keyDown(handle, { key: 'Home' });
+    expect(screen.getByTestId('angle-readout')).toHaveTextContent('0°');
+    expect(screen.getByRole('button', { name: '−1°' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '−15°' })).toBeDisabled();
+
+    fireEvent.keyDown(handle, { key: 'End' });
+    expect(screen.getByTestId('angle-readout')).toHaveTextContent('180°');
+    expect(screen.getByRole('button', { name: '+1°' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '+15°' })).toBeDisabled();
+  });
 });
 
 describe('CubeVolumeLab', () => {
@@ -170,5 +192,9 @@ describe('CubeVolumeLab', () => {
     fireEvent.click(capacityBadge);
     expect(volumeBadge.textContent).toContain('18 cm³');
     expect(capacityBadge.textContent).toContain('18 ml');
+
+    // Stepper buttons have comfortable touch target (h-9 w-9)
+    expect(screen.getByRole('button', { name: 'Increase Length (cm)' }).className).toContain('h-9 w-9');
+    expect(screen.getByRole('button', { name: 'Decrease Length (cm)' }).className).toContain('h-9 w-9');
   });
 });

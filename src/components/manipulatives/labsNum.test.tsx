@@ -54,6 +54,40 @@ describe('AreaModelLab', () => {
       '6,000 + 1,200 + 180 + 24 = 7,404',
     );
   });
+
+  it('allows typing multi-digit factors without clamping mid-keystroke and clamps on blur or Enter', () => {
+    render(<AreaModelLab theme={SLIDE_THEMES['maldives-editorial']} />);
+
+    const factorAInput = screen.getByLabelText('Factor A') as HTMLInputElement;
+    const factorBInput = screen.getByLabelText('Factor B') as HTMLInputElement;
+
+    // Typing "2" should NOT snap to "10"; typing "25" updates to 25
+    fireEvent.change(factorAInput, { target: { value: '2' } });
+    expect(factorAInput.value).toBe('2');
+    fireEvent.change(factorAInput, { target: { value: '25' } });
+    expect(factorAInput.value).toBe('25');
+    expect(screen.getByTestId('area-sum-bar')).toHaveTextContent('25 × 13');
+
+    // Out-of-range value clamps on blur
+    fireEvent.change(factorAInput, { target: { value: '5' } });
+    expect(factorAInput.value).toBe('5');
+    fireEvent.blur(factorAInput);
+    expect(factorAInput.value).toBe('10');
+    expect(screen.getByTestId('area-sum-bar')).toHaveTextContent('10 × 13');
+
+    // Clearing Factor B restores previous value on blur; typing "1" -> "15" works cleanly
+    fireEvent.change(factorBInput, { target: { value: '' } });
+    expect(factorBInput.value).toBe('');
+    fireEvent.blur(factorBInput);
+    expect(factorBInput.value).toBe('13');
+
+    fireEvent.change(factorBInput, { target: { value: '1' } });
+    expect(factorBInput.value).toBe('1');
+    fireEvent.change(factorBInput, { target: { value: '15' } });
+    fireEvent.keyDown(factorBInput, { key: 'Enter' });
+    expect(factorBInput.value).toBe('15');
+    expect(screen.getByTestId('area-sum-bar')).toHaveTextContent('10 × 15');
+  });
 });
 
 describe('PlaceValueLab', () => {

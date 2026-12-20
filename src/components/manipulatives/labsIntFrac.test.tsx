@@ -77,6 +77,16 @@ describe('IntegerCountersLab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show Net Value' }));
     expect(screen.getByTestId('integer-equation')).toHaveTextContent('(+4) + (−2) = +2');
   });
+
+  it('removes a paired counter cleanly without desyncing pair count', () => {
+    render(<IntegerCountersLab theme={SLIDE_THEMES['maldives-editorial']} />);
+    fireEvent.click(screen.getByRole('button', { name: /Pair Zero Pairs/i }));
+    expect(screen.getAllByTestId('zero-pair-group')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove paired −1 counter 1' }));
+    expect(screen.getAllByTestId('zero-pair-group')).toHaveLength(1);
+    expect(screen.getByTestId('integer-equation')).toHaveTextContent('(+4) + (−1) = +3');
+  });
 });
 
 describe('FractionWallLab', () => {
@@ -161,5 +171,6 @@ describe('FractionWallLab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Fractions' }));
     expect(firstHalf).toHaveTextContent('1/2');
+    expect(firstHalf.className).toContain('overflow-hidden');
   });
 });

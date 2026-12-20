@@ -466,7 +466,7 @@ function DimensionControl({ id, label, value, min, max, theme, onChange }: Dimen
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            className="h-7 w-7 rounded-md text-sm flex items-center justify-center"
+            className="h-9 w-9 rounded-md text-base flex items-center justify-center disabled:opacity-40"
             style={getLabButtonStyle(theme, 'secondary')}
             aria-label={`Decrease ${label}`}
             disabled={value <= min}
@@ -482,7 +482,7 @@ function DimensionControl({ id, label, value, min, max, theme, onChange }: Dimen
           </span>
           <button
             type="button"
-            className="h-7 w-7 rounded-md text-sm flex items-center justify-center"
+            className="h-9 w-9 rounded-md text-base flex items-center justify-center disabled:opacity-40"
             style={getLabButtonStyle(theme, 'secondary')}
             aria-label={`Increase ${label}`}
             disabled={value >= max}

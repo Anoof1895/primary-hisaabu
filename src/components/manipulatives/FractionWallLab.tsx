@@ -230,12 +230,13 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
 
       {/* Main Fraction Wall Panel */}
       <div
-        className="flex-1 min-h-0 rounded-2xl px-3 pt-2 pb-2.5 flex flex-col gap-1.5"
+        className="flex-1 min-h-0 overflow-x-auto rounded-2xl px-3 pt-2 pb-2.5 flex flex-col gap-1.5"
         style={{
           backgroundColor: tokens.cardBg,
           border: `2px solid ${tokens.borderStrong}`,
         }}
       >
+        <div className="flex min-h-0 min-w-[480px] flex-1 flex-col gap-1.5">
         {/* Wall Rows + Right Total Column */}
         <div className="flex-1 min-h-0 flex items-stretch">
           {/* Stacked Fraction Bars + Vertical Equivalence Guide Overlay */}
@@ -265,7 +266,7 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
                           ? '1 whole tile'
                           : `1/${denom} tile ${tileIdx + 1} of ${denom}`
                       }
-                      className="flex-1 min-w-0 min-h-[34px] rounded-md flex items-center justify-center font-bold tabular-nums leading-none whitespace-nowrap transition-colors cursor-pointer px-0.5"
+                      className="flex-1 min-w-0 min-h-[34px] overflow-hidden rounded-md flex items-center justify-center font-bold tabular-nums leading-none whitespace-nowrap transition-colors cursor-pointer px-0.5"
                       style={{
                         backgroundColor: isShaded ? rowStyle.bg : tokens.panelBg,
                         border: `1.5px solid ${isShaded ? rowStyle.border : tokens.border}`,
@@ -375,6 +376,7 @@ export function FractionWallLab({ theme }: ManipulativeLabProps) {
           >
             {formattedPct}
           </div>
+        </div>
         </div>
       </div>
 
