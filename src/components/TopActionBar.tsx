@@ -505,6 +505,11 @@ export function TopActionBar({
                   }}
                   aria-expanded={presetsOpen}
                   aria-haspopup="dialog"
+                  title={
+                    gradeSavedBlueprints.length > 0
+                      ? `Unit test presets and ${gradeSavedBlueprints.length} saved ${gradeSavedBlueprints.length === 1 ? 'blueprint' : 'blueprints'}`
+                      : 'Unit test presets and saved blueprints'
+                  }
                   data-testid="exam-presets-popover-btn"
                   className={`studio-transition inline-flex shrink-0 items-center gap-1 rounded-lg border px-1.5 py-1 text-[11px] font-semibold sm:px-2.5 sm:text-[12.5px] ${
                     presetsOpen
@@ -520,17 +525,22 @@ export function TopActionBar({
                     <FolderOpen className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
                   )}
                   <span className="whitespace-nowrap sm:hidden">
-                    {justSavedExam
-                      ? 'Saved'
-                      : gradeSavedBlueprints.length > 0
-                        ? `Presets (${gradeSavedBlueprints.length})`
-                        : `Presets · ${examQuestionCount}Q`}
+                    {justSavedExam ? (
+                      'Saved'
+                    ) : gradeSavedBlueprints.length > 0 ? (
+                      <>
+                        Presets · {gradeSavedBlueprints.length}
+                        <span className="sr-only"> saved</span>
+                      </>
+                    ) : (
+                      `Presets · ${examQuestionCount}Q`
+                    )}
                   </span>
                   <span className="hidden whitespace-nowrap sm:inline">
                     {justSavedExam
                       ? 'Saved'
                       : gradeSavedBlueprints.length > 0
-                        ? `Presets (${gradeSavedBlueprints.length})`
+                        ? `Presets · ${gradeSavedBlueprints.length} saved`
                         : 'Presets'}
                   </span>
                   <ChevronDown
@@ -560,6 +570,11 @@ export function TopActionBar({
                           type="button"
                           onClick={handleSaveExamClick}
                           disabled={examBlueprint.items.length === 0}
+                          title={
+                            examBlueprint.items.length === 0
+                              ? 'Add at least one topic before saving this blueprint'
+                              : undefined
+                          }
                           data-testid="exam-save-blueprint-btn"
                           className={`studio-transition inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
                             justSavedExam
@@ -819,6 +834,7 @@ export function TopActionBar({
             type="button"
             role="switch"
             aria-checked={includeAnswerKey}
+            aria-label="Include Answer Key"
             onClick={onToggleAnswerKey}
             className={`studio-transition relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border sm:h-5 sm:w-9 ${
               includeAnswerKey
@@ -890,6 +906,41 @@ export function TopActionBar({
                 style={optionsPopoverStyle}
                 className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:inset-auto sm:pb-3.5 sm:shadow-lg"
               >
+                  {/* Mobile-only Seed mirror (top bar hides seed input below sm) */}
+                  <div className="mb-3 border-b border-border pb-3 sm:hidden">
+                    <label
+                      htmlFor="sheet-options-seed-input"
+                      className="mb-1.5 block text-[11px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
+                    >
+                      Seed
+                    </label>
+                    <div className="flex items-center overflow-hidden rounded-lg border border-border bg-surface focus-within:border-accent">
+                      <input
+                        id="sheet-options-seed-input"
+                        data-testid="sheet-options-seed-input"
+                        type="text"
+                        value={seed}
+                        onChange={(e) =>
+                          onSeedChange(e.target.value.toUpperCase())
+                        }
+                        maxLength={12}
+                        spellCheck={false}
+                        className="tabular-nums min-w-0 flex-1 bg-transparent px-2.5 py-1.5 text-[12.5px] font-semibold text-ink focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={onRegenerateSeed}
+                        title="Generate a new reproducible worksheet seed"
+                        aria-label="Generate new worksheet seed"
+                        data-testid="sheet-options-regenerate-seed-btn"
+                        className="studio-transition inline-flex shrink-0 items-center gap-1 border-l border-border bg-surface-elevated px-2.5 py-1.5 text-[12px] font-medium text-ink hover:bg-stage/70"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        <span>New</span>
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Orientation Selector */}
                   <div>
                     <p className="mb-1.5 text-[11px] font-semibold tracking-[0.04em] text-ink-muted uppercase">
@@ -1299,7 +1350,15 @@ export function TopActionBar({
             disabled={!(canAiRemix ?? canPrint)}
             data-testid="ai-remix-toolbar-btn"
             aria-label="AI Remix worksheet"
-            title="Remix worksheet questions with AI"
+            title={
+              !(canAiRemix ?? canPrint)
+                ? isDrillsMode
+                  ? 'AI Remix is not available in Drills mode'
+                  : isExamBuilder
+                    ? 'Add at least one topic to remix with AI'
+                    : 'Select a ready topic to remix with AI'
+                : 'Remix worksheet questions with AI'
+            }
             className="studio-transition order-3 inline-flex shrink-0 items-center gap-1 rounded-lg border border-accent/40 bg-accent-soft px-1.5 py-1.5 text-[12px] font-semibold text-accent whitespace-nowrap hover:border-accent hover:bg-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-45 sm:order-6 sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[12.5px] lg:ml-auto"
           >
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
@@ -1314,6 +1373,15 @@ export function TopActionBar({
           onClick={onPrint}
           disabled={!canPrint}
           aria-label="Print / Save PDF"
+          title={
+            !canPrint
+              ? isDrillsMode
+                ? 'Add at least one drill problem before printing'
+                : isExamBuilder
+                  ? 'Add at least one topic to this exam before printing'
+                  : 'Select a ready topic before printing'
+              : 'Print or save as PDF'
+          }
           className={`studio-transition order-4 inline-flex shrink-0 items-center gap-1 rounded-lg bg-accent px-2 py-1.5 text-[12px] font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 sm:order-7 sm:gap-1.5 sm:px-3 sm:text-[12.5px] ${
             onOpenAiRemix ? '' : 'lg:ml-auto'
           }`}

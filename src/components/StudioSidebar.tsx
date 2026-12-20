@@ -99,9 +99,9 @@ export function StudioSidebar({
       >
         <div>
           <div className="flex items-baseline gap-2">
-            <h1 className="text-[19px] font-bold tracking-[-0.025em] text-ink leading-tight">
+            <p className="text-[19px] font-bold tracking-[-0.025em] text-ink leading-tight">
               Primary Hisaabu
-            </h1>
+            </p>
           </div>
           <p className="mt-0.5 text-left text-[13px] text-ink-muted">
             <span className="dhivehi" lang="dv">

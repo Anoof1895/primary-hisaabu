@@ -178,7 +178,11 @@ export function ExamBlueprintPanel({
           className="studio-transition mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-accent/60 bg-accent-soft/60 px-3 py-2 text-[12px] font-semibold text-accent hover:border-accent hover:bg-accent hover:text-white"
         >
           <Plus className="h-3.5 w-3.5" />
-          <span>Add More Topics</span>
+          <span>
+            {blueprint.items.length === 0
+              ? 'Browse & Add Topics'
+              : 'Add More Topics'}
+          </span>
         </button>
       )}
     </section>

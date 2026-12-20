@@ -678,6 +678,13 @@ export function WorksheetRemixModal({
                   data-testid="generate-preview-btn"
                   onClick={() => void handleGeneratePreview()}
                   disabled={!canGenerate}
+                  title={
+                    !canGenerate
+                      ? isLoading
+                        ? 'Generating preview...'
+                        : 'Select a remix preset or enter a custom instruction first'
+                      : undefined
+                  }
                   className="studio-transition inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-[13px] font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {isLoading && loadingKind === 'generate' ? (
@@ -801,17 +808,28 @@ export function WorksheetRemixModal({
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                     <p>{errorMsg}</p>
                   </div>
-                  {nextFallbackModel && (
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5 self-start sm:self-center">
                     <button
                       type="button"
-                      data-testid="retry-next-model-btn"
-                      disabled={isLoading || followUpText.trim().length === 0}
-                      onClick={() => void runRefineAttempt(nextFallbackModel)}
-                      className="studio-transition shrink-0 self-start rounded-md border border-[#991b1b]/30 bg-white px-2.5 py-1 text-[12px] font-semibold text-[#991b1b] hover:border-[#991b1b] hover:bg-[#fef2f2] disabled:opacity-50 sm:self-center"
+                      data-testid="remix-review-scanner-settings-btn"
+                      onClick={() => setShowScannerSettings(true)}
+                      className="studio-transition inline-flex shrink-0 items-center gap-1 rounded-md border border-[#991b1b]/25 bg-white px-2 py-1 text-[12px] font-medium text-[#991b1b] hover:border-[#991b1b] hover:bg-[#fef2f2]"
                     >
-                      Retry with {nextFallbackModel}
+                      <Settings className="h-3.5 w-3.5" />
+                      <span>Scanner Settings</span>
                     </button>
-                  )}
+                    {nextFallbackModel && (
+                      <button
+                        type="button"
+                        data-testid="retry-next-model-btn"
+                        disabled={isLoading || followUpText.trim().length === 0}
+                        onClick={() => void runRefineAttempt(nextFallbackModel)}
+                        className="studio-transition shrink-0 rounded-md border border-[#991b1b]/30 bg-white px-2.5 py-1 text-[12px] font-semibold text-[#991b1b] hover:border-[#991b1b] hover:bg-[#fef2f2] disabled:opacity-50"
+                      >
+                        Retry with {nextFallbackModel}
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -959,39 +977,50 @@ export function WorksheetRemixModal({
                         )}
 
                         {/* Proposed Answer & Working Steps Strip */}
-                        <details
-                          open
-                          className="group/ans mt-3 rounded-md border border-border bg-surface-elevated"
-                        >
-                          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2.5 py-1.5 text-[12.5px] select-none">
-                            <span className="min-w-0 text-ink">
-                              <span className="font-semibold text-ready">
-                                Proposed answer:{' '}
+                        {proposal.proposed.workingSteps &&
+                        proposal.proposed.workingSteps.length > 0 ? (
+                          <details
+                            open
+                            className="group/ans mt-3 rounded-md border border-border bg-surface-elevated"
+                          >
+                            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2.5 py-1.5 text-[12.5px] select-none">
+                              <span className="min-w-0 text-ink">
+                                <span className="font-semibold text-ready">
+                                  Proposed answer:{' '}
+                                </span>
+                                <span className="font-semibold">
+                                  <ArabicIndicText
+                                    text={proposal.proposed.answer}
+                                  />
+                                </span>
                               </span>
-                              <span className="font-semibold">
-                                <ArabicIndicText
-                                  text={proposal.proposed.answer}
-                                />
-                              </span>
-                            </span>
-                            {proposal.proposed.workingSteps &&
-                              proposal.proposed.workingSteps.length > 0 && (
-                                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform group-open/ans:rotate-180" />
+                              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform group-open/ans:rotate-180" />
+                            </summary>
+                            <ul className="space-y-0.5 border-t border-border px-2.5 py-2 text-[12px] leading-snug text-ink-muted">
+                              {proposal.proposed.workingSteps.map(
+                                (step, sIdx) => (
+                                  <li key={sIdx}>
+                                    • <ArabicIndicText text={step} />
+                                  </li>
+                                ),
                               )}
-                          </summary>
-                          {proposal.proposed.workingSteps &&
-                            proposal.proposed.workingSteps.length > 0 && (
-                              <ul className="space-y-0.5 border-t border-border px-2.5 py-2 text-[12px] leading-snug text-ink-muted">
-                                {proposal.proposed.workingSteps.map(
-                                  (step, sIdx) => (
-                                    <li key={sIdx}>
-                                      • <ArabicIndicText text={step} />
-                                    </li>
-                                  ),
-                                )}
-                              </ul>
-                            )}
-                        </details>
+                            </ul>
+                          </details>
+                        ) : (
+                          <div
+                            data-testid={`proposed-answer-static-${proposal.displayIndex}`}
+                            className="mt-3 rounded-md border border-border bg-surface-elevated px-2.5 py-1.5 text-[12.5px]"
+                          >
+                            <span className="font-semibold text-ready">
+                              Proposed answer:{' '}
+                            </span>
+                            <span className="font-semibold text-ink">
+                              <ArabicIndicText
+                                text={proposal.proposed.answer}
+                              />
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </section>
@@ -1049,6 +1078,13 @@ export function WorksheetRemixModal({
                       type="button"
                       data-testid="remix-apply-btn"
                       disabled={isLoading || selectedProposals.length === 0}
+                      title={
+                        isLoading
+                          ? 'Wait for the current AI request to finish'
+                          : selectedProposals.length === 0
+                            ? 'Select at least one proposed question to apply'
+                            : undefined
+                      }
                       onClick={handleApplySelected}
                       className="studio-transition inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-[13px] font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
                     >

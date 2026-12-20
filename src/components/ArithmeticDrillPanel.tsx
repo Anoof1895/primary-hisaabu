@@ -626,7 +626,7 @@ export function ArithmeticDrillPanel({
           <div className="mb-1 flex items-center justify-between gap-1">
             <p className="text-[10.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase">
               {config.timesTablesMode
-                ? 'Times Tables (1–12 ×)'
+                ? 'Times Tables (2–12 ×)'
                 : 'Chosen Multipliers'}
             </p>
             {(config.chosenMultipliers.length > 0 ||

@@ -5,10 +5,14 @@ import { getOutcomeByCode } from '../data/syllabus';
 import { generateWorksheet } from '../engine/generators/registry';
 import { DEFAULT_PAPER_OPTIONS } from '../engine/paperOptions';
 import type { PaperOptions, WorksheetConfig } from '../engine/types';
+import { ArithmeticDrillPanel } from './ArithmeticDrillPanel';
 import { ComingSoonPreview } from './ComingSoonPreview';
+import { ExamBlueprintPanel } from './ExamBlueprintPanel';
 import { StudentWorksheetPage } from './StudentWorksheetPage';
+import { StudioSidebar } from './StudioSidebar';
 import { TopActionBar } from './TopActionBar';
 import { WorksheetRemixModal } from './WorksheetRemixModal';
+import { createDefaultDrillConfig } from '../engine/arithmeticDrills';
 
 function makeNan404Worksheet() {
   const outcome = getOutcomeByCode('NAN404')!;
@@ -545,5 +549,235 @@ describe('Worksheets UI/UX Polish (P1 & P2 fixes)', () => {
     unmount();
     expect(document.activeElement).toBe(opener);
     opener.remove();
+  });
+
+  it('applies P3 polish to WorksheetRemixModal (plain div without workingSteps, Stage B Scanner Settings, disabled titles)', async () => {
+    const worksheet = makeNan404Worksheet();
+    let callCount = 0;
+    global.fetch = vi.fn(async () => {
+      callCount += 1;
+      if (callCount === 1) {
+        return new Response(
+          JSON.stringify({
+            text: JSON.stringify({
+              questions: worksheet.questions.map((q) => ({
+                number: q.number,
+                prompt: `Plain ${q.number}`,
+                workingSteps: [],
+                answer: q.answer,
+                marks: q.marks ?? 1,
+                workspace: 'lines',
+                answerLines: 2,
+                visualMode: 'none',
+              })),
+            }),
+            modelUsed: 'gemini-2.5-flash',
+            keyIndexUsed: 0,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({ error: 'Rate limit exceeded' }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    render(
+      <WorksheetRemixModal
+        worksheet={worksheet}
+        scope={{ kind: 'worksheet' }}
+        proxyStatus={{
+          configured: true,
+          keyCount: 1,
+          defaultModel: 'gemini-2.5-flash',
+        }}
+        onApply={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    // Disabled Generate Preview explains why
+    const genBtn = screen.getByTestId('generate-preview-btn');
+    expect(genBtn).toBeDisabled();
+    expect(genBtn).toHaveAttribute(
+      'title',
+      'Select a remix preset or enter a custom instruction first',
+    );
+
+    fireEvent.click(screen.getByTestId('remix-preset-maldives-stories'));
+    fireEvent.click(genBtn);
+    await screen.findByTestId('remix-apply-btn');
+
+    // Empty workingSteps renders a static <div>, not <details>
+    const staticAns = screen.getByTestId('proposed-answer-static-0');
+    expect(staticAns.tagName).toBe('DIV');
+    expect(staticAns.closest('details')).toBeNull();
+
+    // Disabled Apply explains why when 0 selected
+    fireEvent.click(screen.getByRole('button', { name: 'Select None' }));
+    const applyBtn = screen.getByTestId('remix-apply-btn');
+    expect(applyBtn).toBeDisabled();
+    expect(applyBtn).toHaveAttribute(
+      'title',
+      'Select at least one proposed question to apply',
+    );
+
+    // Stage B error banner includes Scanner Settings button
+    fireEvent.change(screen.getByTestId('refine-proposal-input'), {
+      target: { value: 'Make Q1 simpler' },
+    });
+    fireEvent.click(screen.getByTestId('refine-proposal-btn'));
+    const errorBanner = await screen.findByTestId('remix-review-error');
+    const settingsBtn = screen.getByTestId('remix-review-scanner-settings-btn');
+    expect(errorBanner).toContainElement(settingsBtn);
+    fireEvent.click(settingsBtn);
+    expect(screen.getByText(/Gemini API/i)).toBeInTheDocument();
+  });
+
+  it('applies P3 polish to TopActionBar, StudioSidebar, ExamBlueprintPanel, and ArithmeticDrillPanel', () => {
+    const onSeedChange = vi.fn();
+    const onRegenerateSeed = vi.fn();
+    const emptyBlueprint = {
+      id: 'empty-g4',
+      title: 'Empty',
+      grade: 4 as const,
+      showSectionHeaders: true,
+      items: [],
+    };
+    const savedBlueprint = {
+      ...emptyBlueprint,
+      id: 'saved-g4-1',
+      title: 'Saved G4 Test',
+      items: [{ outcomeCode: 'NAN404', count: 2 }],
+    };
+
+    render(
+      <TopActionBar
+        tier="core"
+        onTierChange={() => {}}
+        questionCount={6}
+        onQuestionCountChange={() => {}}
+        seed="MV-4K9P"
+        onSeedChange={onSeedChange}
+        onRegenerateSeed={onRegenerateSeed}
+        includeAnswerKey={true}
+        onToggleAnswerKey={() => {}}
+        paperOptions={DEFAULT_PAPER_OPTIONS}
+        onPaperOptionsChange={() => {}}
+        canPrint={false}
+        canAiRemix={false}
+        onOpenAiRemix={() => {}}
+        onPrint={() => {}}
+        onOpenMobileSidebar={() => {}}
+        isExamBuilder={true}
+        examBlueprint={emptyBlueprint}
+        examPresets={[]}
+        examSavedBlueprints={[savedBlueprint]}
+        onLoadExamBlueprint={() => {}}
+        onSaveExamBlueprint={() => {}}
+      />,
+    );
+
+    // Answer Key switch exposes accessible name
+    expect(
+      screen.getByRole('switch', { name: 'Include Answer Key' }),
+    ).toBeInTheDocument();
+
+    // Presets label clarifies N counts saved blueprints
+    const presetsBtn = screen.getByTestId('exam-presets-popover-btn');
+    expect(presetsBtn).toHaveTextContent('Presets · 1 saved');
+
+    // Disabled AI Remix, Print, and Save Blueprint have helpful titles
+    expect(screen.getByTestId('ai-remix-toolbar-btn')).toHaveAttribute(
+      'title',
+      'Add at least one topic to remix with AI',
+    );
+    expect(screen.getByRole('button', { name: 'Print / Save PDF' })).toHaveAttribute(
+      'title',
+      'Add at least one topic to this exam before printing',
+    );
+    fireEvent.click(presetsBtn);
+    expect(screen.getByTestId('exam-save-blueprint-btn')).toHaveAttribute(
+      'title',
+      'Add at least one topic before saving this blueprint',
+    );
+
+    // Mobile Seed mirror inside Sheet Options updates & regenerates seed
+    fireEvent.click(screen.getByRole('button', { name: 'Sheet Options' }));
+    const mobileSeedInput = screen.getByTestId('sheet-options-seed-input');
+    expect(mobileSeedInput.closest('.sm\\:hidden')).not.toBeNull();
+    fireEvent.change(mobileSeedInput, { target: { value: 'mv-99aa' } });
+    expect(onSeedChange).toHaveBeenCalledWith('MV-99AA');
+    fireEvent.click(screen.getByTestId('sheet-options-regenerate-seed-btn'));
+    expect(onRegenerateSeed).toHaveBeenCalledTimes(1);
+
+    // StudioSidebar masthead uses <p> instead of duplicate <h1>
+    const { container: sidebarContainer } = render(
+      <StudioSidebar
+        grade={4}
+        onGradeChange={() => {}}
+        strandId="ALL"
+        onStrandChange={() => {}}
+        searchQuery=""
+        onSearchChange={() => {}}
+        outcomes={[]}
+        selectedOutcomeCode="NAN404"
+        onSelectOutcome={() => {}}
+      />,
+    );
+    expect(sidebarContainer.querySelector('h1')).toBeNull();
+    expect(sidebarContainer.querySelector('p')?.textContent).toBe(
+      'Primary Hisaabu',
+    );
+
+    // ExamBlueprintPanel copy switches between empty and populated states
+    const { rerender: rerenderExam } = render(
+      <ExamBlueprintPanel
+        blueprint={emptyBlueprint}
+        outcomeByCode={new Map()}
+        totalQuestions={0}
+        totalMarks={0}
+        onUpdateItemCount={() => {}}
+        onMoveItem={() => {}}
+        onRemoveItem={() => {}}
+        onToggleSectionHeaders={() => {}}
+        onBrowseTopics={() => {}}
+      />,
+    );
+    expect(screen.getByTestId('exam-add-more-topics-btn')).toHaveTextContent(
+      'Browse & Add Topics',
+    );
+    rerenderExam(
+      <ExamBlueprintPanel
+        blueprint={savedBlueprint}
+        outcomeByCode={new Map()}
+        totalQuestions={2}
+        totalMarks={2}
+        onUpdateItemCount={() => {}}
+        onMoveItem={() => {}}
+        onRemoveItem={() => {}}
+        onToggleSectionHeaders={() => {}}
+        onBrowseTopics={() => {}}
+      />,
+    );
+    expect(screen.getByTestId('exam-add-more-topics-btn')).toHaveTextContent(
+      'Add More Topics',
+    );
+
+    // ArithmeticDrillPanel heading aligns with chips 2..12
+    render(
+      <ArithmeticDrillPanel
+        config={{
+          ...createDefaultDrillConfig(4),
+          operators: ['multiplication'],
+          timesTablesMode: true,
+        }}
+        onChange={() => {}}
+        onApplyPreset={() => {}}
+      />,
+    );
+    expect(screen.getByText('Times Tables (2–12 ×)')).toBeInTheDocument();
+    expect(screen.queryByText('Times Tables (1–12 ×)')).not.toBeInTheDocument();
   });
 });
