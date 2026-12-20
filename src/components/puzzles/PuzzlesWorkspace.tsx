@@ -95,6 +95,19 @@ export function PuzzlesWorkspace({
   const [seed, setSeed] = useState<string>('MV-4K9P');
   const [includeAnswerKey, setIncludeAnswerKey] = useState<boolean>(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
+
+  // Close mobile units drawer on Escape
+  useEffect(() => {
+    if (!mobileSidebarOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMobileSidebarOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileSidebarOpen]);
   const [puzzlePaperOptions, setPuzzlePaperOptions] =
     useState<PuzzlePaperOptions>(() => loadPuzzlePaperOptions());
   const [printableEdits, setPrintableEdits] = useState<PrintablePuzzleEdits>(
@@ -365,6 +378,7 @@ export function PuzzlesWorkspace({
             schoolName={puzzlePaperOptions.schoolName || schoolName}
             onSwitchToPrintable={() => setPuzzlesSubMode('printable')}
             onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+            mobileSidebarOpen={mobileSidebarOpen}
             sidebarCollapsed={sidebarCollapsed}
             onToggleSidebar={onToggleSidebar}
           />

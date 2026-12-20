@@ -10,8 +10,10 @@ import {
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useFixedPopoverPosition } from './useFixedPopoverPosition';
 import {
   getSheetFontFamilyCss,
   SHEET_FONT_OPTIONS,
@@ -213,7 +215,22 @@ export function PuzzlesTopActionBar({
   const [typeMenuOpen, setTypeMenuOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const typeMenuRef = useRef<HTMLDivElement>(null);
+  const typeTriggerRef = useRef<HTMLButtonElement>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
+  const optionsTriggerRef = useRef<HTMLButtonElement>(null);
+
+  const typeMenuStyle = useFixedPopoverPosition({
+    open: typeMenuOpen,
+    triggerRef: typeTriggerRef,
+    width: 308,
+    align: 'left',
+  });
+  const optionsPopoverStyle = useFixedPopoverPosition({
+    open: optionsOpen,
+    triggerRef: optionsTriggerRef,
+    width: 308,
+    align: 'left',
+  });
 
   const activePaperCustomizations =
     countActivePuzzlePaperCustomizations(puzzlePaperOptions);
@@ -343,6 +360,7 @@ export function PuzzlesTopActionBar({
         {/* Compact Grouped Puzzle Type Selector (All 9 Formats, Zero Wrapping) */}
         <div ref={typeMenuRef} className="relative shrink-0">
           <button
+            ref={typeTriggerRef}
             type="button"
             onClick={() => {
               setOptionsOpen(false);
@@ -380,8 +398,25 @@ export function PuzzlesTopActionBar({
                 role="listbox"
                 aria-label="Select puzzle type"
                 data-testid="puzzle-type-menu"
-                className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[78dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-2 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:left-0 sm:mt-2 sm:w-[308px] sm:pb-2 sm:shadow-lg"
+                style={typeMenuStyle}
+                className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[78dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-2 shadow-xl sm:fixed sm:inset-x-auto sm:top-auto sm:mt-0 sm:w-[308px] sm:pb-2 sm:shadow-lg"
               >
+                <div
+                  role="presentation"
+                  className="mb-1.5 flex items-center justify-between border-b border-border px-2 pb-2 sm:hidden"
+                >
+                  <span className="text-[13px] font-bold text-ink">
+                    Puzzle Type
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTypeMenuOpen(false)}
+                    aria-label="Close puzzle type menu"
+                    className="studio-transition rounded-lg p-1 text-ink-muted hover:bg-surface hover:text-ink"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
                 {PUZZLE_GROUPS.map((group, gIdx) => (
                   <div
                     key={group.groupLabel}
@@ -466,6 +501,7 @@ export function PuzzlesTopActionBar({
         {/* Unified Puzzle & Paper Options Popover (Available Across ALL 9 Formats) */}
         <div ref={optionsRef} className="relative">
           <button
+            ref={optionsTriggerRef}
             type="button"
             onClick={() => {
               setTypeMenuOpen(false);
@@ -508,8 +544,22 @@ export function PuzzlesTopActionBar({
               <div
                 role="dialog"
                 aria-label="Puzzle Options"
-                className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:left-0 sm:mt-2 sm:max-h-[calc(100dvh-112px)] sm:w-[308px] sm:pb-3.5 sm:shadow-lg"
+                style={optionsPopoverStyle}
+                className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:fixed sm:inset-x-auto sm:top-auto sm:mt-0 sm:w-[308px] sm:pb-3.5 sm:shadow-lg"
               >
+                <div className="mb-3 flex items-center justify-between border-b border-border pb-2 sm:hidden">
+                  <span className="text-[13.5px] font-bold text-ink">
+                    Puzzle Options
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOptionsOpen(false)}
+                    aria-label="Close puzzle options"
+                    className="studio-transition rounded-lg p-1 text-ink-muted hover:bg-surface hover:text-ink"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
                 {hasPuzzleOptions && (
                   <div className="mb-3 border-b border-border pb-3">
                     {puzzleType === 'tarsia' && (
@@ -841,7 +891,7 @@ export function PuzzlesTopActionBar({
                     className="studio-transition inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12px] font-medium text-ink-muted hover:border-border-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    <span>Reset to Defaults</span>
+                    <span>Reset Paper Defaults</span>
                   </button>
                 </div>
               </div>
@@ -874,7 +924,7 @@ export function PuzzlesTopActionBar({
             maxLength={12}
             spellCheck={false}
             aria-label="Puzzle seed"
-            className="tabular-nums hidden w-[64px] bg-transparent px-1.5 py-1 text-[12px] font-semibold text-ink focus:outline-none 2xl:block"
+            className="tabular-nums hidden w-[64px] bg-transparent px-1.5 py-1 text-[12px] font-semibold text-ink focus:outline-none sm:block"
           />
           <button
             type="button"

@@ -81,11 +81,11 @@ export function A4PuzzlePreview({
   return (
     <div
       ref={stageRef}
-      className="a4-preview-stage w-full overflow-x-hidden print:overflow-visible"
+      className="a4-preview-stage w-full overflow-x-clip print:overflow-visible"
     >
       <style>{`@page { size: A4 ${orientation}; margin: ${marginMm}mm; }`}</style>
       <div
-        className="a4-scale-container mx-auto flex items-start justify-center overflow-x-hidden print:overflow-visible"
+        className="a4-scale-container mx-auto flex items-start justify-center overflow-x-clip print:overflow-visible"
         style={{
           height: contentHeight ? `${Math.ceil(contentHeight)}px` : undefined,
         }}

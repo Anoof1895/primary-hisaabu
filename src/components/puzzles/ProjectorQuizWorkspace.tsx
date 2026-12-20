@@ -65,6 +65,7 @@ import {
   ProjectorQuizCanvas,
   type ProjectorStageContent,
 } from './ProjectorQuizCanvas';
+import { useFixedPopoverPosition } from './useFixedPopoverPosition';
 
 export type TeamModeOption = 0 | 2 | 3 | 4;
 
@@ -99,6 +100,7 @@ export interface ProjectorQuizWorkspaceProps {
   schoolName?: string;
   onSwitchToPrintable: () => void;
   onOpenMobileSidebar: () => void;
+  mobileSidebarOpen?: boolean;
   sidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
 }
@@ -114,6 +116,7 @@ export function ProjectorQuizWorkspace({
   schoolName,
   onSwitchToPrintable,
   onOpenMobileSidebar,
+  mobileSidebarOpen = false,
   sidebarCollapsed = false,
   onToggleSidebar,
 }: ProjectorQuizWorkspaceProps) {
@@ -163,14 +166,25 @@ export function ProjectorQuizWorkspace({
   // Toolbar popovers, export, & fullscreen presenter state
   const [optionsOpen, setOptionsOpen] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
-  const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [exportNotice, setExportNotice] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+  } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [fsControlsVisible, setFsControlsVisible] = useState<boolean>(true);
 
   const optionsRef = useRef<HTMLDivElement>(null);
+  const optionsTriggerRef = useRef<HTMLButtonElement>(null);
   const fsRootRef = useRef<HTMLDivElement>(null);
   const fsHideTimerRef = useRef<number | null>(null);
   const isHoveringFsBarRef = useRef<boolean>(false);
+
+  const optionsPopoverStyle = useFixedPopoverPosition({
+    open: optionsOpen,
+    triggerRef: optionsTriggerRef,
+    width: 292,
+    align: 'right',
+  });
 
   const theme = SLIDE_THEMES[themeId];
 
@@ -251,21 +265,22 @@ export function ProjectorQuizWorkspace({
     };
   }, [optionsOpen]);
 
-  // Countdown timer tick
+  // Countdown timer tick (pure state updater)
   useEffect(() => {
     if (!timerRunning) return;
     const id = window.setInterval(() => {
-      setRemainingSec((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          playQuizChime('timer-done', soundEnabled);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setRemainingSec((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [timerRunning, soundEnabled]);
+  }, [timerRunning]);
+
+  // Stop timer and play chime once when countdown hits zero
+  useEffect(() => {
+    if (timerRunning && remainingSec === 0) {
+      setTimerRunning(false);
+      playQuizChime('timer-done', soundEnabled);
+    }
+  }, [remainingSec, timerRunning, soundEnabled]);
 
   const totalItems =
     showMode === 'unit-quiz'
@@ -388,12 +403,10 @@ export function ProjectorQuizWorkspace({
 
   const handleToggleReveal = useCallback(() => {
     if (onPodium || isInteractiveBoardActive) return;
-    setRevealed((prev) => {
-      const next = !prev;
-      if (next) playQuizChime('reveal', soundEnabled);
-      return next;
-    });
-  }, [onPodium, isInteractiveBoardActive, soundEnabled]);
+    const next = !revealed;
+    setRevealed(next);
+    if (next) playQuizChime('reveal', soundEnabled);
+  }, [onPodium, isInteractiveBoardActive, revealed, soundEnabled]);
 
   // Team controls
   const handleTeamModeChange = (nextMode: TeamModeOption) => {
@@ -435,6 +448,16 @@ export function ProjectorQuizWorkspace({
     setRemainingSec(sec);
   };
 
+  const handleCycleTimerPreset = () => {
+    const idx = TIMER_PRESETS.findIndex((p) => p.seconds === timerPresetSec);
+    const next = TIMER_PRESETS[(idx + 1) % TIMER_PRESETS.length];
+    handleSelectTimerPreset(next.seconds);
+  };
+
+  const activeTimerPresetLabel =
+    TIMER_PRESETS.find((p) => p.seconds === timerPresetSec)?.label ??
+    `${timerPresetSec}s`;
+
   const handleToggleTimerRun = useCallback(() => {
     if (remainingSec === 0) {
       setRemainingSec(timerPresetSec);
@@ -461,7 +484,7 @@ export function ProjectorQuizWorkspace({
 
   // Export Quiz (.pptx)
   const handleExportPptx = async () => {
-    if (isExporting) return;
+    if (isExporting || showMode === 'brainteaser') return;
     setIsExporting(true);
     setExportNotice(null);
     try {
@@ -471,9 +494,12 @@ export function ProjectorQuizWorkspace({
         schoolName,
         showOutcomeAndPoints,
       });
-      setExportNotice(`Downloaded ${filename}`);
+      setExportNotice({ kind: 'success', text: `Downloaded ${filename}` });
     } catch {
-      setExportNotice('Could not export .pptx — please try again.');
+      setExportNotice({
+        kind: 'error',
+        text: 'Could not export .pptx — please try again.',
+      });
     } finally {
       setIsExporting(false);
     }
@@ -523,9 +549,13 @@ export function ProjectorQuizWorkspace({
     };
   }, [isFullscreen, scheduleFsAutoHide]);
 
-  // Global keyboard shortcuts (Active in both Fullscreen & Workspace; guarded against inputs)
+  // Global keyboard shortcuts (Active in both Fullscreen & Workspace; guarded against inputs, buttons, popovers & drawers)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (optionsOpen || mobileSidebarOpen) {
+        return;
+      }
+
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -554,6 +584,13 @@ export function ProjectorQuizWorkspace({
       }
 
       if (event.key === ' ' && !isInteractiveBoardActive && !onPodium) {
+        if (
+          target?.closest(
+            'button, a, [role="button"], [role="radio"], [role="tab"]',
+          )
+        ) {
+          return;
+        }
         event.preventDefault();
         handleRevealNext();
         return;
@@ -571,14 +608,21 @@ export function ProjectorQuizWorkspace({
 
       if (event.key === 'Escape' && isFullscreen) {
         event.preventDefault();
-        handleExitFullscreen();
+        if (fullscreenTimerOpen) {
+          setFullscreenTimerOpen(false);
+        } else {
+          handleExitFullscreen();
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    optionsOpen,
+    mobileSidebarOpen,
     isFullscreen,
+    fullscreenTimerOpen,
     isInteractiveBoardActive,
     onPodium,
     handleNext,
@@ -609,16 +653,22 @@ export function ProjectorQuizWorkspace({
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-stage"
     >
       {/* Top Toolbar (mirrors PuzzlesTopActionBar height & anchors the Printable|Projector toggle) */}
-      <header className="no-print border-b border-border bg-surface-elevated px-2.5 py-2 sm:px-3">
-        <div className="flex flex-wrap items-center justify-between gap-1.5 2xl:flex-nowrap">
+      <header
+        className={
+          isFullscreen
+            ? 'hidden'
+            : 'no-print border-b border-border bg-surface-elevated px-2 py-1.5 sm:px-3 sm:py-2'
+        }
+      >
+        <div className="flex flex-wrap items-center justify-between gap-1 sm:gap-1.5 2xl:flex-nowrap">
           {/* Mobile Units Drawer Trigger */}
           <button
             type="button"
             onClick={onOpenMobileSidebar}
             aria-label="Open curriculum units menu"
-            className="studio-transition inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:border-border-strong lg:hidden"
+            className="studio-transition inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-[11.5px] font-medium text-ink hover:border-border-strong sm:gap-1.5 sm:px-2.5 sm:py-1.5 sm:text-[12.5px] lg:hidden"
           >
-            <Menu className="h-4 w-4" />
+            <Menu className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span>Units</span>
           </button>
 
@@ -652,20 +702,24 @@ export function ProjectorQuizWorkspace({
               aria-selected={false}
               data-testid="puzzles-mode-printable"
               onClick={onSwitchToPrintable}
-              className="studio-transition inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap text-ink-muted hover:text-ink sm:text-[12px]"
+              className="studio-transition inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold whitespace-nowrap text-ink-muted hover:text-ink sm:px-2 sm:text-[11.5px] 2xl:text-[12px]"
             >
               <Puzzle className="h-3.5 w-3.5 shrink-0" />
-              <span>Printable Puzzles</span>
+              <span>
+                Printable<span className="sr-only 2xl:not-sr-only"> Puzzles</span>
+              </span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={true}
               data-testid="puzzles-mode-projector"
-              className="studio-transition inline-flex items-center gap-1 rounded-md bg-accent px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap text-white shadow-xs sm:text-[12px]"
+              className="studio-transition inline-flex items-center gap-1 rounded-md bg-accent px-1.5 py-1 text-[11px] font-semibold whitespace-nowrap text-white shadow-xs sm:px-2 sm:text-[11.5px] 2xl:text-[12px]"
             >
               <Presentation className="h-3.5 w-3.5 shrink-0" />
-              <span>Projector Quiz</span>
+              <span>
+                Projector<span className="sr-only 2xl:not-sr-only"> Quiz</span>
+              </span>
             </button>
           </div>
 
@@ -681,7 +735,7 @@ export function ProjectorQuizWorkspace({
               aria-selected={showMode === 'unit-quiz'}
               data-testid="projector-format-unit-quiz"
               onClick={() => setShowMode('unit-quiz')}
-              className={`studio-transition rounded-md px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap sm:text-[12px] ${
+              className={`studio-transition rounded-md px-1.5 py-1 text-[11px] font-semibold whitespace-nowrap sm:px-2 sm:text-[11.5px] 2xl:text-[12px] ${
                 showMode === 'unit-quiz'
                   ? 'bg-ink text-white'
                   : 'text-ink-muted hover:text-ink'
@@ -695,7 +749,7 @@ export function ProjectorQuizWorkspace({
               aria-selected={showMode === 'brainteaser'}
               data-testid="projector-format-brainteaser"
               onClick={() => setShowMode('brainteaser')}
-              className={`studio-transition rounded-md px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap sm:text-[12px] ${
+              className={`studio-transition rounded-md px-1.5 py-1 text-[11px] font-semibold whitespace-nowrap sm:px-2 sm:text-[11.5px] 2xl:text-[12px] ${
                 showMode === 'brainteaser'
                   ? 'bg-ink text-white'
                   : 'text-ink-muted hover:text-ink'
@@ -722,7 +776,7 @@ export function ProjectorQuizWorkspace({
                   data-testid={`projector-theme-${t.id}`}
                   title={t.label}
                   onClick={() => setThemeId(t.id)}
-                  className={`studio-transition inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11.5px] font-medium whitespace-nowrap sm:px-2 sm:text-[12px] ${
+                  className={`studio-transition inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10.5px] font-medium whitespace-nowrap sm:text-[11px] 2xl:px-2 2xl:text-[12px] ${
                     active
                       ? 'bg-ink text-white'
                       : 'text-ink-muted hover:text-ink'
@@ -744,16 +798,17 @@ export function ProjectorQuizWorkspace({
             })}
           </div>
 
-          {/* Quiz Options Popover (Tier, Rounds, Teams, Font, Seed) */}
+          {/* Quiz Options Popover (Tier, Rounds, Font, Seed) */}
           <div ref={optionsRef} className="relative shrink-0">
             <button
+              ref={optionsTriggerRef}
               type="button"
               onClick={() => setOptionsOpen((v) => !v)}
               aria-expanded={optionsOpen}
               aria-haspopup="dialog"
               aria-label="Quiz Options"
               data-testid="projector-options-btn"
-              className={`studio-transition inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[12px] font-medium whitespace-nowrap ${
+              className={`studio-transition inline-flex items-center gap-1 rounded-lg border px-1.5 py-1 text-[11px] font-medium whitespace-nowrap sm:px-2 sm:text-[11.5px] 2xl:text-[12px] ${
                 optionsOpen
                   ? 'border-accent/50 bg-accent-soft text-accent'
                   : 'border-border bg-surface text-ink hover:border-border-strong'
@@ -778,8 +833,22 @@ export function ProjectorQuizWorkspace({
                 <div
                   role="dialog"
                   aria-label="Projector quiz options"
-                  className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-[292px] sm:pb-3.5 sm:shadow-lg"
+                  style={optionsPopoverStyle}
+                  className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:fixed sm:inset-x-auto sm:top-auto sm:mt-0 sm:w-[292px] sm:pb-3.5 sm:shadow-lg"
                 >
+                  <div className="mb-3 flex items-center justify-between border-b border-border pb-2 sm:hidden">
+                    <span className="text-[13.5px] font-bold text-ink">
+                      Quiz Options
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setOptionsOpen(false)}
+                      aria-label="Close quiz options"
+                      className="studio-transition rounded-lg p-1 text-ink-muted hover:bg-surface hover:text-ink"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
                   <div className="space-y-3.5">
                     {/* Difficulty Tier */}
                     <div>
@@ -813,70 +882,36 @@ export function ProjectorQuizWorkspace({
                       </div>
                     </div>
 
-                    {/* Round Count (8 or 12) */}
-                    <div className="border-t border-border pt-2.5">
-                      <p className="mb-1.5 text-[12px] font-semibold text-ink-muted">
-                        Unit Quiz Length
-                      </p>
-                      <div
-                        role="radiogroup"
-                        aria-label="Quiz round count"
-                        className="grid grid-cols-2 rounded-lg border border-border bg-surface p-0.5"
-                      >
-                        {([8, 12] as const).map((cnt) => (
-                          <button
-                            key={cnt}
-                            type="button"
-                            role="radio"
-                            aria-checked={roundCount === cnt}
-                            onClick={() => setRoundCount(cnt)}
-                            className={`studio-transition tabular-nums rounded-md py-1 text-[12px] font-semibold ${
-                              roundCount === cnt
-                                ? 'bg-ink text-white'
-                                : 'text-ink-muted hover:text-ink'
-                            }`}
-                          >
-                            {cnt} Rounds
-                          </button>
-                        ))}
+                    {/* Round Count (Unit Quiz mode only) */}
+                    {showMode === 'unit-quiz' && (
+                      <div className="border-t border-border pt-2.5">
+                        <p className="mb-1.5 text-[12px] font-semibold text-ink-muted">
+                          Unit Quiz Length
+                        </p>
+                        <div
+                          role="radiogroup"
+                          aria-label="Quiz round count"
+                          className="grid grid-cols-2 rounded-lg border border-border bg-surface p-0.5"
+                        >
+                          {([8, 12] as const).map((cnt) => (
+                            <button
+                              key={cnt}
+                              type="button"
+                              role="radio"
+                              aria-checked={roundCount === cnt}
+                              onClick={() => setRoundCount(cnt)}
+                              className={`studio-transition tabular-nums rounded-md py-1 text-[12px] font-semibold ${
+                                roundCount === cnt
+                                  ? 'bg-ink text-white'
+                                  : 'text-ink-muted hover:text-ink'
+                              }`}
+                            >
+                              {cnt} Rounds
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-
-                    {/* Classroom Teams */}
-                    <div className="border-t border-border pt-2.5">
-                      <p className="mb-1.5 text-[12px] font-semibold text-ink-muted">
-                        Classroom Scoreboard
-                      </p>
-                      <div
-                        role="radiogroup"
-                        aria-label="Team count"
-                        className="grid grid-cols-4 rounded-lg border border-border bg-surface p-0.5"
-                      >
-                        {(
-                          [
-                            { count: 0 as const, label: 'Off' },
-                            { count: 2 as const, label: '2' },
-                            { count: 3 as const, label: '3' },
-                            { count: 4 as const, label: '4' },
-                          ] as const
-                        ).map((opt) => (
-                          <button
-                            key={opt.count}
-                            type="button"
-                            role="radio"
-                            aria-checked={teamMode === opt.count}
-                            onClick={() => handleTeamModeChange(opt.count)}
-                            className={`studio-transition rounded-md py-1 text-[12px] font-semibold ${
-                              teamMode === opt.count
-                                ? 'bg-ink text-white'
-                                : 'text-ink-muted hover:text-ink'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                    )}
 
                     {/* Projector & PPTX Font */}
                     <div className="border-t border-border pt-2.5">
@@ -976,15 +1011,23 @@ export function ProjectorQuizWorkspace({
           </button>
 
           {/* Export Quiz (.pptx) + Present Fullscreen */}
-          <div className="flex shrink-0 items-center gap-1.5 lg:ml-auto">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 lg:ml-auto">
             <button
               type="button"
               data-testid="export-quiz-pptx-btn"
               onClick={handleExportPptx}
-              disabled={isExporting}
-              aria-label="Export Quiz (.pptx)"
-              title={`Export ${quizSession.roundCount}-round Unit Quiz to PowerPoint (.pptx)`}
-              className="studio-transition inline-flex items-center gap-1 rounded-lg border border-border-strong bg-surface px-2 py-1.5 text-[12px] font-semibold whitespace-nowrap text-ink hover:border-accent hover:text-accent disabled:opacity-55 sm:py-1 sm:text-[12px] 2xl:gap-1.5 2xl:px-2.5"
+              disabled={isExporting || showMode === 'brainteaser'}
+              aria-label={
+                showMode === 'brainteaser'
+                  ? 'Export Quiz (.pptx) — Available in Unit Quiz mode'
+                  : 'Export Quiz (.pptx)'
+              }
+              title={
+                showMode === 'brainteaser'
+                  ? 'Available in Unit Quiz mode'
+                  : `Export ${quizSession.roundCount}-round Unit Quiz to PowerPoint (.pptx)`
+              }
+              className="studio-transition inline-flex items-center gap-1 rounded-lg border border-border-strong bg-surface px-1.5 py-1 text-[11px] font-semibold whitespace-nowrap text-ink hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-50 sm:px-2 sm:text-[11.5px] 2xl:gap-1.5 2xl:px-2.5 2xl:text-[12px]"
             >
               {isExporting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -998,8 +1041,11 @@ export function ProjectorQuizWorkspace({
             <button
               type="button"
               data-testid="projector-present-btn"
-              onClick={() => setIsFullscreen(true)}
-              className="studio-transition inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap text-white hover:bg-accent-hover sm:py-1 sm:text-[12px] 2xl:gap-1.5 2xl:px-3"
+              onClick={() => {
+                setOptionsOpen(false);
+                setIsFullscreen(true);
+              }}
+              className="studio-transition inline-flex items-center gap-1 rounded-lg bg-accent px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-white hover:bg-accent-hover sm:px-2.5 sm:text-[11.5px] 2xl:gap-1.5 2xl:px-3 2xl:text-[12px]"
             >
               <Maximize2 className="h-3.5 w-3.5" />
               <span>Present</span>
@@ -1008,18 +1054,28 @@ export function ProjectorQuizWorkspace({
         </div>
       </header>
 
-      {/* Export confirmation toast bar (transient, non-blocking) */}
-      {exportNotice && (
+      {/* Export confirmation / error toast bar (transient, non-blocking) */}
+      {!isFullscreen && exportNotice && (
         <div
+          role={exportNotice.kind === 'error' ? 'alert' : 'status'}
           data-testid="quiz-export-notice"
-          className="no-print flex items-center justify-between border-b border-ready/25 bg-ready-bg px-4 py-1.5 text-[12.5px] font-semibold text-ready"
+          data-notice-kind={exportNotice.kind}
+          className={`no-print flex items-center justify-between border-b px-4 py-1.5 text-[12.5px] font-semibold ${
+            exportNotice.kind === 'error'
+              ? 'border-red-300 bg-red-50 text-red-800'
+              : 'border-ready/25 bg-ready-bg text-ready'
+          }`}
         >
-          <span className="truncate">{exportNotice}</span>
+          <span className="truncate">{exportNotice.text}</span>
           <button
             type="button"
             onClick={() => setExportNotice(null)}
             aria-label="Dismiss export notice"
-            className="rounded p-0.5 hover:bg-ready/10"
+            className={`rounded p-0.5 ${
+              exportNotice.kind === 'error'
+                ? 'hover:bg-red-100'
+                : 'hover:bg-ready/10'
+            }`}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -1030,11 +1086,15 @@ export function ProjectorQuizWorkspace({
       <section
         aria-label="Classroom team scoreboard"
         data-testid="team-scoreboard-strip"
-        className="no-print border-b border-border bg-surface px-3 py-2 sm:px-4"
+        className={
+          isFullscreen
+            ? 'hidden'
+            : 'no-print border-b border-border bg-surface px-2.5 py-1.5 sm:px-4 sm:py-2'
+        }
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-ink sm:gap-1.5 sm:text-[12px]">
               <Users className="h-3.5 w-3.5 text-accent" />
               <span>Teams</span>
             </span>
@@ -1045,10 +1105,10 @@ export function ProjectorQuizWorkspace({
             >
               {(
                 [
-                  { count: 0 as const, label: 'Off' },
-                  { count: 2 as const, label: '2 Teams' },
-                  { count: 3 as const, label: '3 Teams' },
-                  { count: 4 as const, label: '4 Teams' },
+                  { count: 0 as const, label: 'Off', shortLabel: 'Off' },
+                  { count: 2 as const, label: '2 Teams', shortLabel: '2' },
+                  { count: 3 as const, label: '3 Teams', shortLabel: '3' },
+                  { count: 4 as const, label: '4 Teams', shortLabel: '4' },
                 ] as const
               ).map((opt) => (
                 <button
@@ -1058,13 +1118,14 @@ export function ProjectorQuizWorkspace({
                   aria-checked={teamMode === opt.count}
                   data-testid={`team-mode-${opt.count}`}
                   onClick={() => handleTeamModeChange(opt.count)}
-                  className={`studio-transition rounded-md px-2 py-0.5 text-[11.5px] font-semibold whitespace-nowrap ${
+                  className={`studio-transition rounded-md px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap sm:text-[11.5px] ${
                     teamMode === opt.count
                       ? 'bg-ink text-white'
                       : 'text-ink-muted hover:text-ink'
                   }`}
                 >
-                  {opt.label}
+                  <span className="sm:hidden">{opt.shortLabel}</span>
+                  <span className="hidden sm:inline">{opt.label}</span>
                 </button>
               ))}
             </div>
@@ -1075,19 +1136,20 @@ export function ProjectorQuizWorkspace({
               type="button"
               data-testid="reset-team-scores-btn"
               onClick={handleResetScores}
-              className="studio-transition inline-flex items-center gap-1 rounded-md border border-border bg-surface-elevated px-2 py-0.5 text-[11.5px] font-semibold text-ink-muted hover:border-border-strong hover:text-ink"
+              className="studio-transition inline-flex items-center gap-1 rounded-md border border-border bg-surface-elevated px-2 py-0.5 text-[11px] font-semibold text-ink-muted hover:border-border-strong hover:text-ink sm:text-[11.5px]"
             >
               <RotateCcw className="h-3 w-3" />
-              <span>Reset Scores</span>
+              <span className="sm:hidden">Reset</span>
+              <span className="hidden sm:inline">Reset Scores</span>
             </button>
           )}
         </div>
 
         {teamMode !== 0 && (
           <div
-            className={`mt-2 grid gap-2 ${
+            className={`mt-1.5 grid gap-1.5 sm:mt-2 sm:gap-2 ${
               teamMode === 2
-                ? 'grid-cols-1 sm:grid-cols-2'
+                ? 'grid-cols-2'
                 : teamMode === 3
                   ? 'grid-cols-1 sm:grid-cols-3'
                   : 'grid-cols-2 lg:grid-cols-4'
@@ -1097,35 +1159,35 @@ export function ProjectorQuizWorkspace({
               <div
                 key={team.id}
                 data-testid={`team-card-${idx}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-elevated px-2.5 py-1.5 shadow-2xs"
+                className="flex flex-col gap-1 rounded-xl border border-border bg-surface-elevated px-2 py-1 shadow-2xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 sm:px-2.5 sm:py-1.5"
                 style={{ borderLeftWidth: '4px', borderLeftColor: team.accentHex }}
               >
-                <div className="flex min-w-0 flex-1 items-center gap-2">
+                <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
                   <input
                     type="text"
                     value={team.name}
                     onChange={(e) => handleRenameTeam(team.id, e.target.value)}
                     aria-label={`Team ${idx + 1} name`}
                     maxLength={22}
-                    className="min-w-0 flex-1 truncate rounded px-1 py-0.5 text-[12.5px] font-bold text-ink hover:bg-surface focus:bg-surface focus:outline-none focus:ring-1 focus:ring-accent"
+                    className="min-w-0 flex-1 truncate rounded px-1 py-0.5 text-[12px] font-bold text-ink hover:bg-surface focus:bg-surface focus:outline-none focus:ring-1 focus:ring-accent sm:text-[12.5px]"
                   />
                   <span
                     data-testid={`team-score-${idx}`}
-                    className="tabular-nums shrink-0 rounded-md px-2 py-0.5 text-[15px] font-extrabold text-white"
+                    className="tabular-nums shrink-0 rounded-md px-1.5 py-0.5 text-[13.5px] font-extrabold text-white sm:px-2 sm:text-[15px]"
                     style={{ backgroundColor: team.accentHex }}
                   >
                     {team.score}
                   </span>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center justify-end gap-1">
                   {([1, 2, 3] as const).map((pts) => (
                     <button
                       key={pts}
                       type="button"
                       data-testid={`team-${idx}-add-${pts}`}
                       onClick={() => handleAdjustTeamScore(team.id, pts)}
-                      className="studio-transition tabular-nums rounded-md border border-border bg-surface px-1.5 py-0.5 text-[11.5px] font-bold text-ink hover:border-accent hover:bg-accent-soft hover:text-accent"
+                      className="studio-transition tabular-nums rounded-md border border-border bg-surface px-1.5 py-0.5 text-[11px] font-bold text-ink hover:border-accent hover:bg-accent-soft hover:text-accent sm:text-[11.5px]"
                     >
                       +{pts}
                     </button>
@@ -1135,7 +1197,7 @@ export function ProjectorQuizWorkspace({
                     data-testid={`team-${idx}-sub-1`}
                     onClick={() => handleAdjustTeamScore(team.id, -1)}
                     aria-label={`Subtract 1 point from ${team.name}`}
-                    className="studio-transition tabular-nums rounded-md border border-border bg-surface px-1.5 py-0.5 text-[11.5px] font-semibold text-ink-muted hover:border-border-strong hover:text-ink"
+                    className="studio-transition tabular-nums rounded-md border border-border bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink-muted hover:border-border-strong hover:text-ink sm:text-[11.5px]"
                   >
                     −1
                   </button>
@@ -1146,313 +1208,93 @@ export function ProjectorQuizWorkspace({
         )}
       </section>
 
-      {/* Live 16:9 Scaled Projector Canvas Stage */}
-      <main className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2.5 sm:p-4">
-        <ProjectorQuizCanvas
-          content={currentStageContent}
-          theme={theme}
-          fontFamily={quizFont}
-          revealed={revealed}
-          riddleCluesShown={riddleCluesShown}
-          onRevealNext={handleRevealNext}
-          onToggleReveal={handleToggleReveal}
-          onPlayAgainNewSeed={handlePlayAgainNewSeed}
-          onReviewRounds={() => goToIndex(0)}
-          kenkenSize={kenkenSize}
-          onKenKenSizeChange={setKenKenSize}
-          editable
-          showOutcomeAndPoints={showOutcomeAndPoints}
-          onEditRoundTitle={handleEditRoundTitle}
-          onEditRoundPrompt={handleEditRoundPrompt}
-        />
-      </main>
-
-      {/* Bottom Classroom Control Dock: Countdown Timer + Sound + Round Navigator */}
-      <footer className="no-print safe-pb-bar border-t border-border bg-surface-elevated px-3 pt-2 sm:px-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Left: Classroom Countdown Timer + Optional Web Audio Chimes (OFF Default) */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1">
-              <Timer
-                className={`h-3.5 w-3.5 shrink-0 ${
-                  remainingSec === 0 ? 'text-amber-600' : 'text-accent'
-                }`}
-              />
-              <span
-                data-testid="projector-timer-display"
-                className={`tabular-nums text-[13.5px] font-extrabold ${
-                  remainingSec === 0 ? 'text-amber-700' : 'text-ink'
-                }`}
+      {/* Single Mounted Stage Host (Switches seamlessly between Studio & Fullscreen Overlay without remounting Canvas) */}
+      <div
+        ref={fsRootRef}
+        role={isFullscreen ? 'dialog' : undefined}
+        aria-modal={isFullscreen ? true : undefined}
+        aria-label={isFullscreen ? 'Fullscreen projector quiz presenter' : undefined}
+        data-testid={isFullscreen ? 'projector-fullscreen-overlay' : undefined}
+        onMouseMove={isFullscreen ? scheduleFsAutoHide : undefined}
+        onPointerDown={isFullscreen ? scheduleFsAutoHide : undefined}
+        className={
+          isFullscreen
+            ? 'fullscreen-viewport-overlay fixed inset-0 z-50 flex h-dvh w-dvw flex-col bg-[#06111C] px-3 pt-3 pb-20 sm:px-5 sm:pt-5 sm:pb-20'
+            : 'flex min-h-0 flex-1 flex-col'
+        }
+      >
+        {/* Optional Compact Live Team Scoreboard Bar in Fullscreen */}
+        {isFullscreen && teamMode !== 0 ? (
+          <div className="mb-2.5 flex shrink-0 flex-wrap items-center justify-center gap-2">
+            {teams.map((team) => (
+              <div
+                key={team.id}
+                className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#0F2437]/92 px-3 py-1.5 text-white backdrop-blur-md"
+                style={{ borderLeftWidth: '4px', borderLeftColor: team.accentHex }}
               >
-                {formatTimer(remainingSec)}
-              </span>
-
-              <div className="hidden items-center gap-0.5 border-l border-border pl-1.5 sm:inline-flex">
-                {TIMER_PRESETS.map((p) => (
+                <span className="text-[13px] font-bold">{team.name}</span>
+                <span
+                  className="tabular-nums rounded-md px-2 py-0.5 text-[15px] font-extrabold text-white"
+                  style={{ backgroundColor: team.accentHex }}
+                >
+                  {team.score}
+                </span>
+                <div className="flex items-center gap-1">
+                  {([1, 2, 3] as const).map((pts) => (
+                    <button
+                      key={pts}
+                      type="button"
+                      onClick={() => handleAdjustTeamScore(team.id, pts)}
+                      className="studio-transition tabular-nums rounded bg-white/10 px-1.5 py-0.5 text-[11.5px] font-bold text-white hover:bg-white/25"
+                    >
+                      +{pts}
+                    </button>
+                  ))}
                   <button
-                    key={p.seconds}
                     type="button"
-                    onClick={() => handleSelectTimerPreset(p.seconds)}
-                    className={`studio-transition tabular-nums rounded px-1.5 py-0.5 text-[11px] font-semibold ${
-                      timerPresetSec === p.seconds
-                        ? 'bg-ink text-white'
-                        : 'text-ink-muted hover:text-ink'
-                    }`}
+                    onClick={() => handleAdjustTeamScore(team.id, -1)}
+                    aria-label={`Subtract 1 point from ${team.name}`}
+                    className="studio-transition tabular-nums rounded bg-white/10 px-1.5 py-0.5 text-[11.5px] font-semibold text-[#B8C7D6] hover:bg-white/20"
                   >
-                    {p.label}
+                    −1
                   </button>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                data-testid="projector-timer-toggle"
-                onClick={handleToggleTimerRun}
-                aria-label={timerRunning ? 'Pause timer' : 'Start timer'}
-                className="studio-transition inline-flex items-center gap-1 rounded-md bg-accent px-2 py-0.5 text-[11.5px] font-semibold text-white hover:bg-accent-hover"
-              >
-                {timerRunning ? (
-                  <Pause className="h-3 w-3" />
-                ) : (
-                  <Play className="h-3 w-3" />
-                )}
-                <span>{timerRunning ? 'Pause' : 'Start'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleResetTimer}
-                aria-label="Reset countdown timer"
-                className="studio-transition rounded-md p-1 text-ink-muted hover:bg-stage hover:text-ink"
-              >
-                <RotateCcw className="h-3 w-3" />
-              </button>
-            </div>
-
-            <button
-              type="button"
-              data-testid="projector-sound-toggle"
-              aria-pressed={soundEnabled}
-              onClick={() => setSoundEnabled((v) => !v)}
-              title={
-                soundEnabled
-                  ? 'Classroom chimes ON (click to mute)'
-                  : 'Classroom chimes muted (click to enable)'
-              }
-              className={`studio-transition inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[12px] font-semibold ${
-                soundEnabled
-                  ? 'border-accent/50 bg-accent-soft text-accent'
-                  : 'border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink'
-              }`}
-            >
-              {soundEnabled ? (
-                <Volume2 className="h-3.5 w-3.5" />
-              ) : (
-                <VolumeX className="h-3.5 w-3.5" />
-              )}
-              <span className="hidden sm:inline">
-                {soundEnabled ? 'Chimes On' : 'Muted'}
-              </span>
-            </button>
-          </div>
-
-          {/* Center: Round / Board Stepper Pills */}
-          <div className="flex flex-wrap items-center gap-1">
-            <button
-              type="button"
-              data-testid="projector-prev-btn"
-              onClick={handlePrev}
-              disabled={!canPrev}
-              aria-label="Previous round"
-              className="studio-transition inline-flex items-center gap-0.5 rounded-lg border border-border bg-surface px-2 py-1 text-[12px] font-semibold text-ink hover:border-border-strong disabled:opacity-40"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              <span>Prev</span>
-            </button>
-
-            {showMode === 'unit-quiz' ? (
-              <div className="hidden items-center gap-1 md:inline-flex">
-                {quizSession.rounds.map((r, idx) => {
-                  const active = !onPodium && activeIndex === idx;
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      data-testid={`round-pill-${r.roundNumber}`}
-                      onClick={() => goToIndex(idx)}
-                      title={`Round ${r.roundNumber}: ${r.badgeLabel} (${r.outcomeCode})`}
-                      className={`studio-transition tabular-nums flex h-7 min-w-[26px] items-center justify-center rounded-md border px-1.5 text-[11.5px] font-bold ${
-                        active
-                          ? 'border-accent bg-accent text-white'
-                          : 'border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink'
-                      }`}
-                    >
-                      {r.roundNumber}
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  data-testid="round-pill-podium"
-                  onClick={handleOpenPodium}
-                  title="End-of-Quiz Podium & NIE Indicator Coverage"
-                  className={`studio-transition inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11.5px] font-bold ${
-                    onPodium
-                      ? 'border-accent bg-accent text-white'
-                      : 'border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink'
-                  }`}
-                >
-                  <Trophy className="h-3 w-3" />
-                  <span>Podium</span>
-                </button>
-              </div>
-            ) : (
-              <div className="hidden items-center gap-1 md:inline-flex">
-                {brainteaserDeck.boards.map((b, idx) => {
-                  const active = activeIndex === idx;
-                  return (
-                    <button
-                      key={b.id}
-                      type="button"
-                      data-testid={`brainteaser-tab-${b.kind}`}
-                      onClick={() => goToIndex(idx)}
-                      className={`studio-transition rounded-md border px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap ${
-                        active
-                          ? 'border-accent bg-accent text-white'
-                          : 'border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink'
-                      }`}
-                    >
-                      {b.shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            <span className="tabular-nums px-1.5 text-[12px] font-semibold text-ink-muted md:hidden">
-              {onPodium ? 'Podium' : `${activeIndex + 1} / ${totalItems}`}
-            </span>
-
-            <button
-              type="button"
-              data-testid="projector-next-btn"
-              onClick={handleNext}
-              disabled={!canNext}
-              aria-label="Next round"
-              className="studio-transition inline-flex items-center gap-0.5 rounded-lg border border-border bg-surface px-2 py-1 text-[12px] font-semibold text-ink hover:border-border-strong disabled:opacity-40"
-            >
-              <span>
-                {showMode === 'unit-quiz' &&
-                !onPodium &&
-                activeIndex === totalItems - 1
-                  ? 'Podium'
-                  : 'Next'}
-              </span>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          {/* Right: Contextual Reveal Button */}
-          {!onPodium && !isInteractiveBoardActive && (
-            <button
-              type="button"
-              data-testid="projector-dock-reveal-btn"
-              onClick={revealed ? handleToggleReveal : handleRevealNext}
-              className={`studio-transition inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-[12px] font-semibold whitespace-nowrap ${
-                revealed
-                  ? 'border border-ready/40 bg-ready-bg text-ready'
-                  : 'bg-ink text-white hover:bg-ink/90'
-              }`}
-            >
-              {revealed ? (
-                <EyeOff className="h-3.5 w-3.5" />
-              ) : (
-                <Eye className="h-3.5 w-3.5" />
-              )}
-              <span>{revealCtaLabel}</span>
-            </button>
-          )}
-        </div>
-      </footer>
-
-      {/* =================================================================== */}
-      {/* FULLSCREEN PRESENTER OVERLAY (1-PC Projector / Smartboard Mode)     */}
-      {/* =================================================================== */}
-      {isFullscreen && (
-        <div
-          ref={fsRootRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Fullscreen projector quiz presenter"
-          data-testid="projector-fullscreen-overlay"
-          onMouseMove={scheduleFsAutoHide}
-          onPointerDown={scheduleFsAutoHide}
-          className="fullscreen-viewport-overlay fixed inset-0 z-50 flex h-dvh w-dvw flex-col bg-[#06111C] p-3 sm:p-5"
-        >
-          {/* Optional Compact Live Team Scoreboard Bar in Fullscreen */}
-          {teamMode !== 0 && (
-            <div className="mb-2.5 flex shrink-0 flex-wrap items-center justify-center gap-2">
-              {teams.map((team) => (
-                <div
-                  key={team.id}
-                  className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#0F2437]/92 px-3 py-1.5 text-white backdrop-blur-md"
-                  style={{ borderLeftWidth: '4px', borderLeftColor: team.accentHex }}
-                >
-                  <span className="text-[13px] font-bold">{team.name}</span>
-                  <span
-                    className="tabular-nums rounded-md px-2 py-0.5 text-[15px] font-extrabold text-white"
-                    style={{ backgroundColor: team.accentHex }}
-                  >
-                    {team.score}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    {([1, 2, 3] as const).map((pts) => (
-                      <button
-                        key={pts}
-                        type="button"
-                        onClick={() => handleAdjustTeamScore(team.id, pts)}
-                        className="studio-transition tabular-nums rounded bg-white/10 px-1.5 py-0.5 text-[11.5px] font-bold text-white hover:bg-white/25"
-                      >
-                        +{pts}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => handleAdjustTeamScore(team.id, -1)}
-                      className="studio-transition tabular-nums rounded bg-white/10 px-1.5 py-0.5 text-[11.5px] font-semibold text-[#B8C7D6] hover:bg-white/20"
-                    >
-                      −1
-                    </button>
-                  </div>
                 </div>
-              ))}
-            </div>
-          )}
-
-          {/* Main Full-Bleed Scaled 16:9 Stage */}
-          <div className="min-h-0 flex-1 w-full">
-            <ProjectorQuizCanvas
-              content={currentStageContent}
-              theme={theme}
-              fontFamily={quizFont}
-              revealed={revealed}
-              riddleCluesShown={riddleCluesShown}
-              onRevealNext={handleRevealNext}
-              onToggleReveal={handleToggleReveal}
-              onPlayAgainNewSeed={handlePlayAgainNewSeed}
-              onReviewRounds={() => goToIndex(0)}
-              kenkenSize={kenkenSize}
-              onKenKenSizeChange={setKenKenSize}
-              editable={false}
-              showOutcomeAndPoints={showOutcomeAndPoints}
-            />
+              </div>
+            ))}
           </div>
+        ) : null}
 
-          {/* Floating Quiz Countdown Timer Overlay (T shortcut) */}
-          {fullscreenTimerOpen && (
+        {/* Live 16:9 Scaled Projector Canvas Stage (single instance preserves KenKen/Pyramid state) */}
+        <main
+          className={
+            isFullscreen
+              ? 'relative min-h-0 flex-1 w-full'
+              : 'flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2.5 sm:p-4'
+          }
+        >
+          <ProjectorQuizCanvas
+            content={currentStageContent}
+            theme={theme}
+            fontFamily={quizFont}
+            revealed={revealed}
+            riddleCluesShown={riddleCluesShown}
+            onRevealNext={handleRevealNext}
+            onToggleReveal={handleToggleReveal}
+            onPlayAgainNewSeed={handlePlayAgainNewSeed}
+            onReviewRounds={() => goToIndex(0)}
+            kenkenSize={kenkenSize}
+            onKenKenSizeChange={setKenKenSize}
+            editable={!isFullscreen}
+            showOutcomeAndPoints={showOutcomeAndPoints}
+            onEditRoundTitle={handleEditRoundTitle}
+            onEditRoundPrompt={handleEditRoundPrompt}
+          />
+
+          {/* Floating Quiz Countdown Timer Overlay (T shortcut) — anchored below scoreboard strip */}
+          {isFullscreen && fullscreenTimerOpen ? (
             <div
               data-testid="fullscreen-quiz-timer"
-              className="fixed top-6 right-6 z-50 w-[308px] rounded-xl border border-[#2A4967] bg-[#0F2437]/95 p-4 text-white shadow-2xl backdrop-blur-md"
+              className="absolute top-3 right-3 z-50 w-[308px] max-w-[calc(100vw-2rem)] rounded-xl border border-[#2A4967] bg-[#0F2437]/95 p-4 text-white shadow-2xl backdrop-blur-md"
             >
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#B8C7D6]">
@@ -1513,9 +1355,11 @@ export function ProjectorQuizWorkspace({
                 </div>
               </div>
             </div>
-          )}
+          ) : null}
+        </main>
 
-          {/* Auto-Hiding Floating Bottom Presenter Bar */}
+        {/* Auto-Hiding Floating Bottom Presenter Bar */}
+        {isFullscreen ? (
           <div
             onMouseEnter={() => {
               isHoveringFsBarRef.current = true;
@@ -1535,13 +1379,13 @@ export function ProjectorQuizWorkspace({
               type="button"
               onClick={handlePrev}
               disabled={!canPrev}
-              className="studio-transition inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-white/10 disabled:opacity-35"
+              className="studio-transition inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap text-white hover:bg-white/10 disabled:opacity-35"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4 shrink-0" />
               <span>Prev</span>
             </button>
 
-            <span className="tabular-nums px-2 text-[13px] font-semibold text-[#B8C7D6]">
+            <span className="tabular-nums shrink-0 px-2 text-[13px] font-semibold whitespace-nowrap text-[#B8C7D6]">
               {onPodium ? 'Podium' : `${activeIndex + 1} / ${totalItems}`}
             </span>
 
@@ -1549,24 +1393,24 @@ export function ProjectorQuizWorkspace({
               type="button"
               onClick={handleNext}
               disabled={!canNext}
-              className="studio-transition inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-white/10 disabled:opacity-35"
+              className="studio-transition inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap text-white hover:bg-white/10 disabled:opacity-35"
             >
               <span>Next</span>
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-4 w-4 shrink-0" />
             </button>
 
             {!onPodium && !isInteractiveBoardActive && (
               <>
-                <span aria-hidden="true" className="mx-1 h-5 w-px bg-white/15" />
+                <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-white/15" />
                 <button
                   type="button"
                   onClick={revealed ? handleToggleReveal : handleRevealNext}
-                  className="studio-transition inline-flex items-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-[#147FC4]"
+                  className="studio-transition inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3.5 py-1.5 text-[13px] font-semibold whitespace-nowrap text-white hover:bg-[#147FC4]"
                 >
                   {revealed ? (
-                    <EyeOff className="h-4 w-4" />
+                    <EyeOff className="h-4 w-4 shrink-0" />
                   ) : (
-                    <Eye className="h-4 w-4" />
+                    <Eye className="h-4 w-4 shrink-0" />
                   )}
                   <span>{revealCtaLabel}</span>
                 </button>
@@ -1577,13 +1421,13 @@ export function ProjectorQuizWorkspace({
               type="button"
               onClick={() => setFullscreenTimerOpen((v) => !v)}
               aria-pressed={fullscreenTimerOpen}
-              className={`studio-transition inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[13px] font-medium ${
+              className={`studio-transition inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[13px] font-medium whitespace-nowrap ${
                 fullscreenTimerOpen
                   ? 'border-[#56B4E9] bg-[#56B4E9]/20 text-[#56B4E9]'
                   : 'border-white/15 text-white hover:bg-white/10'
               }`}
             >
-              <Timer className="h-3.5 w-3.5" />
+              <Timer className="h-3.5 w-3.5 shrink-0" />
               <span>Timer</span>
             </button>
 
@@ -1591,7 +1435,7 @@ export function ProjectorQuizWorkspace({
               type="button"
               onClick={() => setSoundEnabled((v) => !v)}
               aria-label={soundEnabled ? 'Mute chimes' : 'Enable chimes'}
-              className="studio-transition rounded-xl border border-white/15 p-1.5 text-white hover:bg-white/10"
+              className="studio-transition shrink-0 rounded-xl border border-white/15 p-1.5 text-white hover:bg-white/10"
             >
               {soundEnabled ? (
                 <Volume2 className="h-4 w-4 text-[#56B4E9]" />
@@ -1600,20 +1444,253 @@ export function ProjectorQuizWorkspace({
               )}
             </button>
 
-            <span aria-hidden="true" className="mx-1 h-5 w-px bg-white/15" />
+            <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-white/15" />
 
             <button
               type="button"
               data-testid="projector-exit-fullscreen-btn"
               onClick={handleExitFullscreen}
-              className="studio-transition inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-medium text-[#B8C7D6] hover:bg-white/10 hover:text-white"
+              className="studio-transition inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-medium whitespace-nowrap text-[#B8C7D6] hover:bg-white/10 hover:text-white"
             >
-              <Minimize2 className="h-4 w-4" />
+              <Minimize2 className="h-4 w-4 shrink-0" />
               <span>Exit</span>
             </button>
           </div>
+        ) : null}
+      </div>
+
+      {/* Bottom Classroom Control Dock: Countdown Timer + Sound + Round Navigator */}
+      <footer
+        className={
+          isFullscreen
+            ? 'hidden'
+            : 'no-print safe-pb-bar border-t border-border bg-surface-elevated px-2.5 pt-1.5 sm:px-4 sm:pt-2'
+        }
+      >
+        <div className="flex flex-wrap items-center justify-between gap-1.5 lg:flex-nowrap lg:gap-2">
+          {/* Left: Classroom Countdown Timer + Optional Web Audio Chimes (OFF Default) */}
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-1.5 py-1 sm:gap-1.5 sm:px-2">
+              <Timer
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  remainingSec === 0 ? 'text-amber-600' : 'text-accent'
+                }`}
+              />
+              <span
+                data-testid="projector-timer-display"
+                className={`tabular-nums text-[12.5px] font-extrabold sm:text-[13px] ${
+                  remainingSec === 0 ? 'text-amber-700' : 'text-ink'
+                }`}
+              >
+                {formatTimer(remainingSec)}
+              </span>
+
+              {/* Mobile compact preset cycle button */}
+              <button
+                type="button"
+                data-testid="projector-mobile-timer-preset"
+                onClick={handleCycleTimerPreset}
+                aria-label={`Timer preset ${activeTimerPresetLabel} — tap to cycle`}
+                className="studio-transition tabular-nums rounded border border-border bg-surface-elevated px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-muted hover:text-ink sm:hidden"
+              >
+                {activeTimerPresetLabel}
+              </button>
+
+              <div className="hidden items-center gap-0.5 border-l border-border pl-1 sm:inline-flex">
+                {TIMER_PRESETS.map((p) => (
+                  <button
+                    key={p.seconds}
+                    type="button"
+                    onClick={() => handleSelectTimerPreset(p.seconds)}
+                    className={`studio-transition tabular-nums rounded px-1 py-0.5 text-[10.5px] font-semibold ${
+                      timerPresetSec === p.seconds
+                        ? 'bg-ink text-white'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                data-testid="projector-timer-toggle"
+                onClick={handleToggleTimerRun}
+                aria-label={timerRunning ? 'Pause timer' : 'Start timer'}
+                className="studio-transition inline-flex items-center gap-1 rounded-md bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-white hover:bg-accent-hover sm:px-2"
+              >
+                {timerRunning ? (
+                  <Pause className="h-3 w-3" />
+                ) : (
+                  <Play className="h-3 w-3" />
+                )}
+                <span className="lg:hidden 2xl:inline">
+                  {timerRunning ? 'Pause' : 'Start'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleResetTimer}
+                aria-label="Reset countdown timer"
+                className="studio-transition rounded-md p-1 text-ink-muted hover:bg-stage hover:text-ink"
+              >
+                <RotateCcw className="h-3 w-3" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              data-testid="projector-sound-toggle"
+              aria-pressed={soundEnabled}
+              aria-label={
+                soundEnabled
+                  ? 'Classroom chimes ON (click to mute)'
+                  : 'Classroom chimes muted (click to enable)'
+              }
+              onClick={() => setSoundEnabled((v) => !v)}
+              title={
+                soundEnabled
+                  ? 'Classroom chimes ON (click to mute)'
+                  : 'Classroom chimes muted (click to enable)'
+              }
+              className={`studio-transition inline-flex shrink-0 items-center gap-1 rounded-lg border px-1.5 py-1 text-[11.5px] font-semibold sm:px-2 ${
+                soundEnabled
+                  ? 'border-accent/50 bg-accent-soft text-accent'
+                  : 'border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink'
+              }`}
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-3.5 w-3.5" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden 2xl:inline">
+                {soundEnabled ? 'Chimes On' : 'Muted'}
+              </span>
+            </button>
+          </div>
+
+          {/* Center: Round / Board Stepper Pills */}
+          <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+            <button
+              type="button"
+              data-testid="projector-prev-btn"
+              onClick={handlePrev}
+              disabled={!canPrev}
+              aria-label="Previous round"
+              className="studio-transition inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border bg-surface px-1.5 py-1 text-[11.5px] font-semibold whitespace-nowrap text-ink hover:border-border-strong disabled:opacity-40 sm:px-2"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">Prev</span>
+            </button>
+
+            {showMode === 'unit-quiz' ? (
+              <div className="hidden items-center gap-0.5 md:inline-flex 2xl:gap-1">
+                {quizSession.rounds.map((r, idx) => {
+                  const active = !onPodium && activeIndex === idx;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      data-testid={`round-pill-${r.roundNumber}`}
+                      onClick={() => goToIndex(idx)}
+                      title={`Round ${r.roundNumber}: ${r.badgeLabel} (${r.outcomeCode})`}
+                      className={`studio-transition tabular-nums flex h-6 min-w-[22px] shrink-0 items-center justify-center rounded-md border px-1 text-[11px] font-bold 2xl:h-7 2xl:min-w-[26px] 2xl:px-1.5 2xl:text-[11.5px] ${
+                        active
+                          ? 'border-accent bg-accent text-white'
+                          : 'border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink'
+                      }`}
+                    >
+                      {r.roundNumber}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  data-testid="round-pill-podium"
+                  onClick={handleOpenPodium}
+                  title="End-of-Quiz Podium & NIE Indicator Coverage"
+                  aria-label="Podium"
+                  className={`studio-transition inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[11px] font-bold whitespace-nowrap 2xl:h-7 2xl:px-2 2xl:text-[11.5px] ${
+                    onPodium
+                      ? 'border-accent bg-accent text-white'
+                      : 'border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink'
+                  }`}
+                >
+                  <Trophy className="h-3 w-3 shrink-0" />
+                  <span className="hidden 2xl:inline">Podium</span>
+                </button>
+              </div>
+            ) : (
+              <div className="hidden items-center gap-0.5 md:inline-flex 2xl:gap-1">
+                {brainteaserDeck.boards.map((b, idx) => {
+                  const active = activeIndex === idx;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      data-testid={`brainteaser-tab-${b.kind}`}
+                      onClick={() => goToIndex(idx)}
+                      className={`studio-transition shrink-0 rounded-md border px-1.5 py-1 text-[11px] font-semibold whitespace-nowrap 2xl:px-2 2xl:text-[11.5px] ${
+                        active
+                          ? 'border-accent bg-accent text-white'
+                          : 'border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink'
+                      }`}
+                    >
+                      {b.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <span className="tabular-nums shrink-0 px-1 text-[11.5px] font-semibold whitespace-nowrap text-ink-muted md:hidden">
+              {onPodium ? 'Podium' : `${activeIndex + 1} / ${totalItems}`}
+            </span>
+
+            <button
+              type="button"
+              data-testid="projector-next-btn"
+              onClick={handleNext}
+              disabled={!canNext}
+              aria-label="Next round"
+              className="studio-transition inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border bg-surface px-1.5 py-1 text-[11.5px] font-semibold whitespace-nowrap text-ink hover:border-border-strong disabled:opacity-40 sm:px-2"
+            >
+              <span className="hidden xl:inline">
+                {showMode === 'unit-quiz' &&
+                !onPodium &&
+                activeIndex === totalItems - 1
+                  ? 'Podium'
+                  : 'Next'}
+              </span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {/* Right: Contextual Reveal Button */}
+          {!onPodium && !isInteractiveBoardActive && (
+            <button
+              type="button"
+              data-testid="projector-dock-reveal-btn"
+              onClick={revealed ? handleToggleReveal : handleRevealNext}
+              className={`studio-transition inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-semibold whitespace-nowrap sm:gap-1.5 sm:px-3 sm:text-[12px] ${
+                revealed
+                  ? 'border border-ready/40 bg-ready-bg text-ready'
+                  : 'bg-ink text-white hover:bg-ink/90'
+              }`}
+            >
+              {revealed ? (
+                <EyeOff className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <Eye className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{revealCtaLabel}</span>
+            </button>
+          )}
         </div>
-      )}
+      </footer>
     </div>
   );
 }
