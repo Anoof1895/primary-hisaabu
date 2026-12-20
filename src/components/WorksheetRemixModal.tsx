@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   Loader2,
+  Settings,
   ShieldCheck,
   Sparkles,
   Wand2,
@@ -14,6 +15,7 @@ import {
   DEFAULT_SCANNER_MODEL,
   getNextFallbackModel,
   loadScannerSettings,
+  saveScannerSettings,
   UNCONFIGURED_PROXY_STATUS,
   type ProxyStatus,
   type ScannerSettings,
@@ -30,6 +32,7 @@ import {
   type RemixPresetId,
   type RemixScope,
 } from '../engine/worksheetRemix';
+import { ScannerSettingsModal } from './markbook/ScannerSettingsModal';
 import { ArabicIndicText } from './puzzles/MathText';
 import { QuestionVisualRenderer } from './visuals/QuestionVisualRenderer';
 
@@ -52,10 +55,17 @@ export function WorksheetRemixModal({
   onApply,
   onCancel,
 }: WorksheetRemixModalProps) {
-  const effectiveSettings = useMemo(
+  const [localSettings, setLocalSettings] = useState<ScannerSettings>(
     () => scannerSettings ?? loadScannerSettings(),
-    [scannerSettings],
   );
+  useEffect(() => {
+    if (scannerSettings) {
+      setLocalSettings(scannerSettings);
+    }
+  }, [scannerSettings]);
+  const [showScannerSettings, setShowScannerSettings] = useState(false);
+
+  const effectiveSettings = localSettings;
   const isProxyActive = proxyStatus.configured && proxyStatus.keyCount > 0;
   const hasLocalKeys = effectiveSettings.apiKeys.length > 0;
   const hasAnyKeys = isProxyActive || hasLocalKeys;
@@ -113,6 +123,7 @@ export function WorksheetRemixModal({
   }, []);
 
   useEffect(() => {
+    if (showScannerSettings) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         abortControllerRef.current?.abort();
@@ -121,7 +132,14 @@ export function WorksheetRemixModal({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onCancel]);
+  }, [onCancel, showScannerSettings]);
+
+  const handleSaveScannerSettings = (next: ScannerSettings) => {
+    saveScannerSettings(next);
+    setLocalSettings(next);
+    setModelOverride(null);
+    setErrorMsg(null);
+  };
 
   const handleTogglePreset = (presetId: RemixPresetId) => {
     setSelectedPresets((prev) => {
@@ -336,6 +354,7 @@ export function WorksheetRemixModal({
         : 'Review AI Remix Proposal';
 
   return (
+    <>
     <div
       role="dialog"
       aria-modal="true"
@@ -534,7 +553,14 @@ export function WorksheetRemixModal({
                     No Gemini API keys detected yet. Configure{' '}
                     <code className="font-semibold">GEMINI_API_KEYS</code> on the
                     server or add local fallback keys in{' '}
-                    <strong>Markbook → Scanner Settings</strong>.
+                    <button
+                      type="button"
+                      onClick={() => setShowScannerSettings(true)}
+                      className="font-semibold underline underline-offset-2 hover:text-[#78350f]"
+                    >
+                      Scanner Settings
+                    </button>
+                    .
                   </p>
                 </div>
               )}
@@ -567,16 +593,16 @@ export function WorksheetRemixModal({
 
             {/* Stage A Footer */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-4 py-3 sm:px-5">
-              <div className="flex items-center gap-1.5 text-[12px] text-ink-muted">
+              <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-muted">
                 {isProxyActive ? (
-                  <>
+                  <span className="inline-flex items-center gap-1.5">
                     <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-ready" />
                     <span>
                       Server Proxy ({proxyStatus.keyCount}{' '}
                       {proxyStatus.keyCount === 1 ? 'key' : 'keys'}) ·{' '}
                       {activeModel}
                     </span>
-                  </>
+                  </span>
                 ) : hasLocalKeys ? (
                   <span>
                     Local browser keys ({effectiveSettings.apiKeys.length}) ·{' '}
@@ -585,6 +611,15 @@ export function WorksheetRemixModal({
                 ) : (
                   <span>Preview never modifies your live sheet</span>
                 )}
+                <button
+                  type="button"
+                  data-testid="remix-scanner-settings-btn"
+                  onClick={() => setShowScannerSettings(true)}
+                  className="studio-transition inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-accent hover:bg-accent-soft"
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                  <span>Scanner Settings</span>
+                </button>
               </div>
 
               <div className="flex items-center gap-2">
@@ -956,5 +991,15 @@ export function WorksheetRemixModal({
         )}
       </div>
     </div>
+
+    {showScannerSettings && (
+      <ScannerSettingsModal
+        settings={effectiveSettings}
+        proxyStatus={proxyStatus}
+        onSave={handleSaveScannerSettings}
+        onClose={() => setShowScannerSettings(false)}
+      />
+    )}
+    </>
   );
 }

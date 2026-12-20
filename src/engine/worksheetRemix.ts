@@ -3202,7 +3202,7 @@ async function callGeminiText(
 
   if (localKeys.length === 0) {
     throw new Error(
-      'AI Remix requires Gemini API keys. Configure GEMINI_API_KEYS on the server or add local keys in Markbook → Scanner Settings.',
+      'AI Remix requires Gemini API keys. Configure GEMINI_API_KEYS on the server or add local keys in Scanner Settings.',
     );
   }
 

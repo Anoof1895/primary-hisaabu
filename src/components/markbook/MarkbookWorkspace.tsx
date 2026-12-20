@@ -7,7 +7,6 @@ import {
   MoreHorizontal,
   Plus,
   Printer,
-  Settings,
   SlidersHorizontal,
   Trash2,
   Upload,
@@ -45,7 +44,6 @@ import type {
 import {
   fetchProxyStatus,
   loadScannerSettings,
-  resolveActiveKeyPool,
   saveScannerSettings,
   UNCONFIGURED_PROXY_STATUS,
   type ProxyStatus,
@@ -149,11 +147,6 @@ export function MarkbookWorkspace() {
   const summary = useMemo(
     () => computeClassSummary(activeClass, gradingBands),
     [activeClass, gradingBands],
-  );
-
-  const keyPool = useMemo(
-    () => resolveActiveKeyPool(scannerSettings),
-    [scannerSettings],
   );
 
   const flaggedCellsList = useMemo(() => {
@@ -570,7 +563,7 @@ export function MarkbookWorkspace() {
               </div>
             </div>
 
-            {/* Right: Scan AI (Primary CTA), Print Blank Register, Export Excel, Scanner Settings, More */}
+            {/* Right: Scan AI (Primary CTA), Export Excel, Print Blank Register, More */}
             <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
               <button
                 type="button"
@@ -600,19 +593,6 @@ export function MarkbookWorkspace() {
                 <Printer className="h-4 w-4 shrink-0 text-ink-muted" />
                 <span className="xl:hidden">Register</span>
                 <span className="hidden xl:inline">Print Blank Register</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowScannerSettings(true)}
-                className="studio-transition inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[12px] font-medium text-ink hover:border-border-strong hover:bg-stage/40 xl:px-2.5 xl:text-[13px]"
-              >
-                <Settings className="h-4 w-4 shrink-0 text-ink-muted" />
-                <span className="xl:hidden">Scanner</span>
-                <span className="hidden xl:inline">Scanner Settings</span>
-                <span className="tabular-nums text-[11.5px] text-ink-muted">
-                  ({proxyStatus.configured ? proxyStatus.keyCount : keyPool.keys.length})
-                </span>
               </button>
 
               {/* Overflow Menu: CSV, JSON Backup/Restore, Sample 4B */}
@@ -819,15 +799,6 @@ export function MarkbookWorkspace() {
         />
       )}
 
-      {showScannerSettings && (
-        <ScannerSettingsModal
-          settings={scannerSettings}
-          proxyStatus={proxyStatus}
-          onSave={setScannerSettings}
-          onClose={() => setShowScannerSettings(false)}
-        />
-      )}
-
       {showScanReview && (
         <ScanReviewModal
           settings={scannerSettings}
@@ -835,6 +806,15 @@ export function MarkbookWorkspace() {
           onOpenSettings={() => setShowScannerSettings(true)}
           onLoadIntoMarkbook={handleLoadScannedClass}
           onClose={() => setShowScanReview(false)}
+        />
+      )}
+
+      {showScannerSettings && (
+        <ScannerSettingsModal
+          settings={scannerSettings}
+          proxyStatus={proxyStatus}
+          onSave={setScannerSettings}
+          onClose={() => setShowScannerSettings(false)}
         />
       )}
     </div>

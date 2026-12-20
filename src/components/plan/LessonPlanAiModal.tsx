@@ -3,6 +3,7 @@ import {
   Check,
   Loader2,
   RefreshCw,
+  Settings,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -15,9 +16,13 @@ import {
 } from '../../engine/lessonPlanAi';
 import type { WeeklyLessonPlan } from '../../engine/lessonPlanTypes';
 import {
+  DEFAULT_SCANNER_MODEL,
   loadScannerSettings,
+  saveScannerSettings,
   type ProxyStatus,
+  type ScannerSettings,
 } from '../../engine/marksheetScanner';
+import { ScannerSettingsModal } from '../markbook/ScannerSettingsModal';
 
 export interface LessonPlanAiModalProps {
   plan: WeeklyLessonPlan;
@@ -53,12 +58,26 @@ export function LessonPlanAiModal({
     days: [true, true, true],
   });
 
-  const scannerSettings = loadScannerSettings();
+  const [scannerSettings, setScannerSettings] = useState<ScannerSettings>(() =>
+    loadScannerSettings(),
+  );
+  const [showScannerSettings, setShowScannerSettings] = useState(false);
   const hasServerProxy = proxyStatus.configured && proxyStatus.keyCount > 0;
   const hasLocalByok = scannerSettings.apiKeys.length > 0;
   const hasAnyAiAccess = hasServerProxy || hasLocalByok;
+  const activeModel =
+    scannerSettings.model?.trim() ||
+    proxyStatus.defaultModel?.trim() ||
+    DEFAULT_SCANNER_MODEL;
+
+  const handleSaveScannerSettings = (next: ScannerSettings) => {
+    saveScannerSettings(next);
+    setScannerSettings(next);
+    setError(null);
+  };
 
   useEffect(() => {
+    if (showScannerSettings) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isLoading) {
         onCancel();
@@ -66,7 +85,7 @@ export function LessonPlanAiModal({
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isLoading, onCancel]);
+  }, [isLoading, onCancel, showScannerSettings]);
 
   const togglePreset = (id: string) => {
     setSelectedPresetIds((prev) =>
@@ -117,6 +136,7 @@ export function LessonPlanAiModal({
     selection.days.filter(Boolean).length;
 
   return (
+    <>
     <div
       className="no-print fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-3 backdrop-blur-[1px]"
       role="dialog"
@@ -205,24 +225,36 @@ export function LessonPlanAiModal({
                 />
               </div>
 
-              <div className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2 text-[12px]">
-                <span className="text-ink-muted">AI Connection</span>
-                {hasServerProxy ? (
-                  <span className="font-semibold text-ready">
-                    Server Proxy Ready ({proxyStatus.keyCount}{' '}
-                    {proxyStatus.keyCount === 1 ? 'key' : 'keys'} ·{' '}
-                    {proxyStatus.defaultModel})
-                  </span>
-                ) : hasLocalByok ? (
-                  <span className="font-semibold text-accent">
-                    Local BYOK Ready ({scannerSettings.apiKeys.length}{' '}
-                    {scannerSettings.apiKeys.length === 1 ? 'key' : 'keys'})
-                  </span>
-                ) : (
-                  <span className="font-semibold text-amber-800">
-                    No keys configured (add in Markbook → Scanner Settings)
-                  </span>
-                )}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-[12px]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-ink-muted">AI Connection</span>
+                  {hasServerProxy ? (
+                    <span className="font-semibold text-ready">
+                      Server Proxy Ready ({proxyStatus.keyCount}{' '}
+                      {proxyStatus.keyCount === 1 ? 'key' : 'keys'} ·{' '}
+                      {activeModel})
+                    </span>
+                  ) : hasLocalByok ? (
+                    <span className="font-semibold text-accent">
+                      Local BYOK Ready ({scannerSettings.apiKeys.length}{' '}
+                      {scannerSettings.apiKeys.length === 1 ? 'key' : 'keys'} ·{' '}
+                      {activeModel})
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-amber-800">
+                      No keys configured yet
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  data-testid="plan-ai-scanner-settings-btn"
+                  onClick={() => setShowScannerSettings(true)}
+                  className="studio-transition inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium text-accent hover:bg-accent-soft"
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                  <span>Scanner Settings</span>
+                </button>
               </div>
             </>
           ) : (
@@ -427,5 +459,15 @@ export function LessonPlanAiModal({
         </div>
       </div>
     </div>
+
+    {showScannerSettings && (
+      <ScannerSettingsModal
+        settings={scannerSettings}
+        proxyStatus={proxyStatus}
+        onSave={handleSaveScannerSettings}
+        onClose={() => setShowScannerSettings(false)}
+      />
+    )}
+    </>
   );
 }

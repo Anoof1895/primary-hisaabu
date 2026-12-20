@@ -482,7 +482,7 @@ export async function requestLessonPlanEnhancement(
 
   if (localKeys.length === 0) {
     throw new Error(
-      'AI Enhance requires Gemini API keys. Configure GEMINI_API_KEYS on the server or add local keys in Markbook → Scanner Settings.',
+      'AI Enhance requires Gemini API keys. Configure GEMINI_API_KEYS on the server or add local keys in Scanner Settings.',
     );
   }
 

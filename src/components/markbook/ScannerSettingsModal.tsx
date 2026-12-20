@@ -1,5 +1,5 @@
 import { Eye, EyeOff, KeyRound, ShieldCheck, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   DEFAULT_SCANNER_MODEL,
   parseApiKeysInput,
@@ -39,6 +39,17 @@ export function ScannerSettingsModal({
       ? 'from browser settings'
       : 'none configured';
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => document.removeEventListener('keydown', handleKeyDown, true);
+  }, [onClose]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSave({
@@ -53,7 +64,7 @@ export function ScannerSettingsModal({
       role="dialog"
       aria-modal="true"
       aria-label="Scanner Settings"
-      className="no-print safe-pb-modal fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-[1px]"
+      className="no-print safe-pb-modal fixed inset-0 z-[60] flex items-center justify-center bg-ink/50 p-4 backdrop-blur-[1px]"
     >
       <div className="w-full max-w-[560px] rounded-xl border border-border-strong bg-surface-elevated shadow-xl">
         <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
