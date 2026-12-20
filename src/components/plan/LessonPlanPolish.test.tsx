@@ -257,4 +257,43 @@ describe('Lesson Plan UI/UX polish regressions', () => {
     );
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
+
+  it('toggles mobile Fit / 100% Scroll sheet zoom and removes ignored minHeight from td cells', () => {
+    const { container } = renderWorkspace();
+
+    const fitRadio = screen.getByRole('radio', { name: 'Fit' });
+    const scrollRadio = screen.getByRole('radio', { name: '100% Scroll' });
+    const toggleWrapper = fitRadio.closest('.no-print');
+    expect(toggleWrapper?.className).toContain('md:hidden');
+    expect(fitRadio).toHaveAttribute('aria-checked', 'true');
+
+    const scaleContainer = container.querySelector('.a4-scale-container');
+    expect(scaleContainer?.className).toContain('overflow-x-clip');
+
+    fireEvent.click(scrollRadio);
+    expect(scrollRadio).toHaveAttribute('aria-checked', 'true');
+    expect(scaleContainer?.className).toContain('overflow-x-auto');
+    expect(scaleContainer?.className).toContain('justify-start');
+    const scaleWrapper = container.querySelector(
+      '.a4-scale-wrapper',
+    ) as HTMLElement;
+    expect(scaleWrapper.style.transform).toBe('');
+
+    fireEvent.click(fitRadio);
+    expect(scaleContainer?.className).toContain('overflow-x-clip');
+
+    // No <td> cells use ignored CSS minHeight
+    const reflectionCell = screen
+      .getByTestId('plan-reflection-objectivesAchieved-1')
+      .closest('td') as HTMLElement;
+    expect(reflectionCell.style.minHeight).toBe('');
+
+    const supervisorComment = screen.getByTestId(
+      'plan-supervisor-comment',
+    ) as HTMLTextAreaElement;
+    expect(supervisorComment.rows).toBe(3);
+    expect((supervisorComment.closest('td') as HTMLElement).style.minHeight).toBe(
+      '',
+    );
+  });
 });

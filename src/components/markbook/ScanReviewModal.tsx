@@ -586,7 +586,9 @@ export function ScanReviewModal({
                 </span>
               ) : (
                 <span className="hidden text-[12.5px] text-ink-muted sm:inline">
-                  {scanMeta.modelUsed} · Key {scanMeta.keyIndexUsed + 1}
+                  {isProxyActive
+                    ? `Server Proxy · ${scanMeta.modelUsed}`
+                    : `${scanMeta.modelUsed} · Key ${scanMeta.keyIndexUsed + 1}`}
                 </span>
               )
             )}

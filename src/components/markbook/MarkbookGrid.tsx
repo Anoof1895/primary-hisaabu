@@ -28,6 +28,8 @@ export interface MarkbookGridProps {
   onDeleteTest?: (testId: string) => void;
   onAddStudent?: () => void;
   focusCellRequest?: { studentId: string; testId: string; nonce: number } | null;
+  focusStudentRequest?: { studentId: string; nonce: number } | null;
+  focusTestRequest?: { testId: string; nonce: number } | null;
   compact?: boolean;
   showTierColumn?: boolean;
 }
@@ -330,7 +332,7 @@ function ScoreCellInput({
           commitDraft();
         }}
         onKeyDown={handleKeyDown}
-        className={`tabular-nums studio-transition h-9 w-full min-w-[52px] bg-transparent px-1 text-center text-[13.5px] focus:outline-none ${
+        className={`tabular-nums studio-transition h-9 w-full min-w-[52px] scroll-mt-20 bg-transparent px-1 text-center text-[13.5px] focus:outline-none ${
           invalidFlash
             ? 'bg-[#fef2f2] font-medium text-[#991b1b] ring-2 ring-inset ring-red-400'
             : flag
@@ -399,16 +401,39 @@ export function MarkbookGrid({
   onDeleteTest,
   onAddStudent,
   focusCellRequest,
+  focusStudentRequest,
+  focusTestRequest,
   compact = false,
   showTierColumn = true,
 }: MarkbookGridProps) {
   const cellRefs = useRef<Map<string, HTMLInputElement>>(new Map());
+  const studentNameRefs = useRef<Map<string, HTMLInputElement>>(new Map());
+  const testLabelRefs = useRef<Map<string, HTMLInputElement>>(new Map());
 
   const registerRef = (key: string, el: HTMLInputElement | null) => {
     if (el) {
       cellRefs.current.set(key, el);
     } else {
       cellRefs.current.delete(key);
+    }
+  };
+
+  const registerStudentNameRef = (
+    studentId: string,
+    el: HTMLInputElement | null,
+  ) => {
+    if (el) {
+      studentNameRefs.current.set(studentId, el);
+    } else {
+      studentNameRefs.current.delete(studentId);
+    }
+  };
+
+  const registerTestLabelRef = (testId: string, el: HTMLInputElement | null) => {
+    if (el) {
+      testLabelRefs.current.set(testId, el);
+    } else {
+      testLabelRefs.current.delete(testId);
     }
   };
 
@@ -434,6 +459,26 @@ export function MarkbookGrid({
     }
   }, [focusCellRequest, markbook.students, markbook.tests]);
 
+  useEffect(() => {
+    if (!focusStudentRequest) return;
+    const el = studentNameRefs.current.get(focusStudentRequest.studentId);
+    if (el) {
+      el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      el.focus();
+      el.select();
+    }
+  }, [focusStudentRequest]);
+
+  useEffect(() => {
+    if (!focusTestRequest) return;
+    const el = testLabelRefs.current.get(focusTestRequest.testId);
+    if (el) {
+      el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      el.focus();
+      el.select();
+    }
+  }, [focusTestRequest]);
+
   const totalMaxPossible = markbook.tests.reduce(
     (sum, test) => sum + test.maxMarks,
     0,
@@ -442,29 +487,39 @@ export function MarkbookGrid({
     'w-[36px] min-w-[36px] max-w-[36px] sm:w-[46px] sm:min-w-[46px] sm:max-w-[46px]';
   const stickyNameWidthClass = compact
     ? 'w-[138px] min-w-[138px] max-w-[148px] sm:w-auto sm:min-w-[155px] sm:max-w-none'
-    : 'w-[145px] min-w-[145px] max-w-[155px] sm:w-auto sm:min-w-[200px] sm:max-w-none';
+    : 'w-[145px] min-w-[145px] max-w-[155px] sm:w-auto sm:min-w-[185px] sm:max-w-none';
   const stickyNameInnerWidthClass = compact
     ? 'w-[138px] max-w-[148px] sm:w-auto sm:max-w-none'
     : 'w-[145px] max-w-[155px] sm:w-auto sm:max-w-none';
   const stickyDividerClass =
     'border-r border-r-border-strong shadow-[inset_-1px_0_0_var(--color-border-strong),2px_0_4px_-2px_rgba(15,36,55,0.12)]';
+  const scrollContainerClass = compact
+    ? 'overflow-x-auto'
+    : 'max-h-[calc(100dvh-230px)] overflow-auto print:max-h-none print:overflow-visible';
+  const headRow1StickyClass = compact ? '' : 'sticky top-0 z-20';
+  const headRow1CornerStickyClass = compact ? 'z-20' : 'top-0 z-30';
+  const headRow2StickyClass = compact ? '' : 'sticky top-[40px] z-20';
+  const headRow2CornerStickyClass = compact ? 'z-20' : 'top-[40px] z-30';
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-xs">
-      <div className="overflow-x-auto">
+      <div
+        data-testid="markbook-grid-scroll"
+        className={scrollContainerClass}
+      >
         <table className="w-full border-collapse text-left text-[13.5px]">
           <thead>
             {/* Row 1: Column Labels */}
-            <tr className="bg-surface text-ink">
+            <tr className="h-10 bg-surface text-ink">
               <th
                 scope="col"
-                className={`sticky left-0 z-20 ${stickyNoWidthClass} border-r border-b border-border bg-surface px-1 py-2 text-center text-[12.5px] font-semibold text-ink-muted sm:px-2.5 sm:py-2.5 sm:text-[13px]`}
+                className={`sticky left-0 ${headRow1CornerStickyClass} h-10 ${stickyNoWidthClass} whitespace-nowrap border-r border-b border-border bg-surface px-1 py-0 text-center text-[12.5px] font-semibold text-ink-muted sm:px-2 sm:text-[13px]`}
               >
                 No.
               </th>
               <th
                 scope="col"
-                className={`sticky left-[36px] z-20 ${stickyNameWidthClass} ${stickyDividerClass} whitespace-nowrap border-b border-b-border bg-surface px-1.5 py-2 text-[12.5px] font-semibold text-ink sm:left-[46px] sm:px-3 sm:py-2.5 sm:text-[13px]`}
+                className={`sticky left-[36px] ${headRow1CornerStickyClass} h-10 ${stickyNameWidthClass} ${stickyDividerClass} whitespace-nowrap border-b border-b-border bg-surface px-1.5 py-0 text-[12.5px] font-semibold text-ink sm:left-[46px] sm:px-3 sm:text-[13px]`}
               >
                 Student Name
               </th>
@@ -477,12 +532,13 @@ export function MarkbookGrid({
                   <th
                     key={test.id}
                     scope="col"
-                    className={`group relative border-r border-b border-border bg-surface px-1 py-1.5 text-center ${
-                      canDeleteTest ? 'min-w-[60px] sm:min-w-[66px]' : 'min-w-[54px]'
+                    className={`group relative ${headRow1StickyClass} h-10 border-r border-b border-border bg-surface px-1 py-0 text-center ${
+                      canDeleteTest ? 'min-w-[60px] sm:min-w-[56px]' : 'min-w-[54px]'
                     }`}
                   >
                     <div className="flex items-center justify-center gap-0.5">
                       <input
+                        ref={(el) => registerTestLabelRef(test.id, el)}
                         type="text"
                         size={1}
                         value={test.label}
@@ -491,7 +547,7 @@ export function MarkbookGrid({
                         onChange={(e) =>
                           onUpdateTestLabel(test.id, e.target.value)
                         }
-                        className="tabular-nums w-full min-w-0 flex-1 rounded bg-transparent px-0.5 py-0.5 text-center text-[13px] font-semibold text-ink focus:bg-surface-elevated focus:ring-1 focus:ring-accent focus:outline-none sm:px-1"
+                        className="tabular-nums w-full min-w-0 flex-1 rounded bg-transparent px-0.5 py-0.5 text-center text-[13px] font-semibold text-ink focus:bg-surface-elevated focus:ring-1 focus:ring-accent focus:outline-none"
                       />
                       {canDeleteTest && onDeleteTest && (
                         <button
@@ -511,32 +567,32 @@ export function MarkbookGrid({
 
               <th
                 scope="col"
-                className="min-w-[66px] border-r border-b border-border bg-stage/55 px-2.5 py-2.5 text-right text-[13px] font-semibold text-ink"
+                className={`${headRow1StickyClass} h-10 min-w-[66px] whitespace-nowrap border-r border-b border-border bg-[#f2f5f6] px-2.5 py-0 text-right text-[13px] font-semibold text-ink sm:min-w-[56px] sm:px-2`}
               >
                 Total
               </th>
               <th
                 scope="col"
-                className="min-w-[74px] border-r border-b border-border bg-stage/55 px-2.5 py-2.5 text-center text-[13px] font-semibold text-ink"
+                className={`${headRow1StickyClass} h-10 min-w-[74px] whitespace-nowrap border-r border-b border-border bg-[#f2f5f6] px-2.5 py-0 text-center text-[13px] font-semibold text-ink sm:min-w-[74px] sm:px-2`}
               >
                 Attended
               </th>
               <th
                 scope="col"
-                className="min-w-[62px] border-r border-b border-border bg-stage/55 px-2.5 py-2.5 text-right text-[13px] font-semibold text-ink"
+                className={`${headRow1StickyClass} h-10 min-w-[62px] whitespace-nowrap border-r border-b border-border bg-[#f2f5f6] px-2.5 py-0 text-right text-[13px] font-semibold text-ink sm:min-w-[52px] sm:px-2`}
               >
                 Avg
               </th>
               <th
                 scope="col"
-                className={`min-w-[62px] ${showTierColumn ? 'border-r' : ''} border-b border-border bg-stage/55 px-2.5 py-2.5 text-right text-[13px] font-semibold text-ink`}
+                className={`${headRow1StickyClass} h-10 min-w-[62px] whitespace-nowrap ${showTierColumn ? 'border-r' : ''} border-b border-border bg-[#f2f5f6] px-2.5 py-0 text-right text-[13px] font-semibold text-ink sm:min-w-[52px] sm:px-2`}
               >
                 %
               </th>
               {showTierColumn && (
                 <th
                   scope="col"
-                  className="min-w-[96px] border-b border-border bg-stage/55 px-2.5 py-2.5 text-center text-[13px] font-semibold text-ink"
+                  className={`${headRow1StickyClass} h-10 min-w-[96px] whitespace-nowrap border-b border-border bg-[#f2f5f6] px-2.5 py-0 text-center text-[13px] font-semibold text-ink sm:min-w-[90px] sm:px-2`}
                 >
                   Tier
                 </th>
@@ -544,18 +600,18 @@ export function MarkbookGrid({
             </tr>
 
             {/* Row 2: Editable Marks out of row */}
-            <tr className="bg-surface/75 text-ink-muted">
+            <tr className="bg-surface text-ink-muted">
               <th
                 colSpan={2}
                 scope="row"
-                className={`sticky left-0 z-20 ${stickyDividerClass} border-b border-b-border-strong bg-surface px-2 py-1.5 text-right text-[12.5px] font-medium text-ink-muted sm:px-3 sm:text-[13px]`}
+                className={`sticky left-0 ${headRow2CornerStickyClass} ${stickyDividerClass} border-b border-b-border-strong bg-surface px-2 py-1.5 text-right text-[12.5px] font-medium text-ink-muted sm:px-3 sm:text-[13px]`}
               >
                 Marks out of
               </th>
               {markbook.tests.map((test) => (
                 <td
                   key={test.id}
-                  className="border-r border-b border-border-strong bg-surface/80 p-0 text-center"
+                  className={`${headRow2StickyClass} border-r border-b border-border-strong bg-[#f9fafb] p-0 text-center`}
                 >
                   <MaxMarksInput
                     value={test.maxMarks}
@@ -564,15 +620,19 @@ export function MarkbookGrid({
                   />
                 </td>
               ))}
-              <td className="tabular-nums border-r border-b border-border-strong bg-stage/40 px-2.5 py-1.5 text-right text-[13px] font-semibold text-ink-muted">
+              <td
+                className={`tabular-nums ${headRow2StickyClass} border-r border-b border-border-strong bg-[#f6f7f9] px-2.5 py-1.5 text-right text-[13px] font-semibold text-ink-muted sm:px-2`}
+              >
                 {totalMaxPossible}
               </td>
-              <td className="tabular-nums border-r border-b border-border-strong bg-stage/40 px-2.5 py-1.5 text-center text-[13px] text-ink-muted">
+              <td
+                className={`tabular-nums ${headRow2StickyClass} border-r border-b border-border-strong bg-[#f6f7f9] px-2.5 py-1.5 text-center text-[13px] text-ink-muted sm:px-2`}
+              >
                 {markbook.tests.length}
               </td>
               <td
                 colSpan={showTierColumn ? 3 : 2}
-                className="border-b border-border-strong bg-stage/40 px-2.5 py-1.5 text-center text-[12.5px] text-ink-muted"
+                className={`${headRow2StickyClass} border-b border-border-strong bg-[#f6f7f9] px-2.5 py-1.5 text-center text-[12.5px] text-ink-muted sm:px-2`}
               >
                 Auto-calculated
               </td>
@@ -620,6 +680,7 @@ export function MarkbookGrid({
                         className={`flex ${stickyNameInnerWidthClass} items-center overflow-hidden`}
                       >
                         <input
+                          ref={(el) => registerStudentNameRef(student.id, el)}
                           type="text"
                           size={1}
                           value={student.name}
@@ -630,7 +691,7 @@ export function MarkbookGrid({
                           onChange={(e) =>
                             onUpdateStudentName(student.id, e.target.value)
                           }
-                          className="h-9 w-full min-w-0 flex-1 truncate text-ellipsis bg-transparent px-1.5 text-[12.5px] font-medium text-ink placeholder:text-ink-muted/50 focus:bg-accent-soft/50 focus:outline-none sm:px-3 sm:text-[13.5px]"
+                          className="h-9 w-full min-w-0 flex-1 scroll-mt-20 truncate text-ellipsis bg-transparent px-1.5 text-[12.5px] font-medium text-ink placeholder:text-ink-muted/50 focus:bg-accent-soft/50 focus:outline-none sm:px-3 sm:text-[13.5px]"
                         />
                         <button
                           type="button"
@@ -662,31 +723,31 @@ export function MarkbookGrid({
                       />
                     ))}
 
-                    <td className="tabular-nums border-r border-b border-border bg-surface/65 px-2.5 py-1.5 text-right text-[13.5px] font-semibold text-ink group-hover/row:bg-[#eef4f8]">
+                    <td className="tabular-nums border-r border-b border-border bg-surface/65 px-2.5 py-1.5 text-right text-[13.5px] font-semibold text-ink group-hover/row:bg-[#eef4f8] sm:px-2">
                       {stats ? stats.totalMarks : 0}
                     </td>
-                    <td className="tabular-nums border-r border-b border-border bg-surface/65 px-2.5 py-1.5 text-center text-[13px] text-ink-muted group-hover/row:bg-[#eef4f8]">
+                    <td className="tabular-nums border-r border-b border-border bg-surface/65 px-2.5 py-1.5 text-center text-[13px] text-ink-muted group-hover/row:bg-[#eef4f8] sm:px-2">
                       {stats
                         ? `${stats.testsAttempted}/${markbook.tests.length}`
                         : `0/${markbook.tests.length}`}
                     </td>
-                    <td className="tabular-nums border-r border-b border-border bg-surface/65 px-2.5 py-1.5 text-right text-[13.5px] font-medium text-ink group-hover/row:bg-[#eef4f8]">
+                    <td className="tabular-nums border-r border-b border-border bg-surface/65 px-2.5 py-1.5 text-right text-[13.5px] font-medium text-ink group-hover/row:bg-[#eef4f8] sm:px-2">
                       {stats && stats.avgAttended !== null
                         ? stats.avgAttended.toFixed(1)
                         : '-'}
                     </td>
                     <td
-                      className={`tabular-nums ${showTierColumn ? 'border-r' : ''} border-b border-border bg-surface/65 px-2.5 py-1.5 text-right text-[13.5px] font-medium text-ink group-hover/row:bg-[#eef4f8]`}
+                      className={`tabular-nums ${showTierColumn ? 'border-r' : ''} border-b border-border bg-surface/65 px-2.5 py-1.5 text-right text-[13.5px] font-medium text-ink group-hover/row:bg-[#eef4f8] sm:px-2`}
                     >
                       {stats && stats.percentage !== null
                         ? `${Math.round(stats.percentage)}%`
                         : '-'}
                     </td>
                     {showTierColumn && (
-                      <td className="border-b border-border bg-surface/65 px-2 py-1.5 text-center group-hover/row:bg-[#eef4f8]">
+                      <td className="border-b border-border bg-surface/65 px-2 py-1.5 text-center group-hover/row:bg-[#eef4f8] sm:px-1.5">
                         {stats?.tier ? (
                           <span
-                            className={`inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${TIER_STYLES[stats.tier]}`}
+                            className={`inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold sm:px-2 ${TIER_STYLES[stats.tier]}`}
                           >
                             {stats.tier}
                           </span>
@@ -730,19 +791,19 @@ export function MarkbookGrid({
                 })}
                 <td
                   colSpan={3}
-                  className="border-t border-r border-border-strong bg-stage/40 px-2.5 py-2 text-right text-[12.5px] text-ink-muted"
+                  className="border-t border-r border-border-strong bg-stage/40 px-2.5 py-2 text-right text-[12.5px] text-ink-muted sm:px-2"
                 >
                   Overall Avg
                 </td>
                 <td
-                  className={`tabular-nums border-t ${showTierColumn ? 'border-r' : ''} border-border-strong bg-stage/40 px-2.5 py-2 text-right text-[13px] font-bold text-ink`}
+                  className={`tabular-nums border-t ${showTierColumn ? 'border-r' : ''} border-border-strong bg-stage/40 px-2.5 py-2 text-right text-[13px] font-bold text-ink sm:px-2`}
                 >
                   {summary.overallClassAvgPct !== null
                     ? `${Math.round(summary.overallClassAvgPct)}%`
                     : '-'}
                 </td>
                 {showTierColumn && (
-                  <td className="border-t border-border-strong bg-stage/40 px-2 py-2 text-center text-[12px] text-ink-muted">
+                  <td className="border-t border-border-strong bg-stage/40 px-2 py-2 text-center text-[12px] text-ink-muted sm:px-1.5">
                     {markbook.students.length} total
                   </td>
                 )}

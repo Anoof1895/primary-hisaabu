@@ -235,6 +235,7 @@ export function WeeklyLessonPlanSheet({
   const stageRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  const [mobileZoomMode, setMobileZoomMode] = useState<'fit' | 'actual'>('fit');
   const [contentHeight, setContentHeight] = useState<number | undefined>(
     undefined,
   );
@@ -246,16 +247,17 @@ export function WeeklyLessonPlanSheet({
 
     const updateLayout = () => {
       const availableWidth = stageEl.clientWidth - 24;
-      const nextScale =
+      const fitScale =
         availableWidth > 0 && availableWidth < A4_LANDSCAPE_WIDTH_PX
           ? Math.max(0.28, availableWidth / A4_LANDSCAPE_WIDTH_PX)
           : 1;
-      setScale(nextScale);
+      setScale(fitScale);
+      const effectiveScale = mobileZoomMode === 'actual' ? 1 : fitScale;
       const measuredHeight = Math.max(
         contentEl.scrollHeight,
         contentEl.offsetHeight,
       );
-      setContentHeight(measuredHeight * nextScale);
+      setContentHeight(measuredHeight * effectiveScale);
     };
 
     updateLayout();
@@ -279,7 +281,7 @@ export function WeeklyLessonPlanSheet({
       if (rafId !== undefined) cancelAnimationFrame(rafId);
       observer.disconnect();
     };
-  }, [plan]);
+  }, [plan, mobileZoomMode]);
 
   const updateDay = (
     dayIndex: 0 | 1 | 2,
@@ -313,16 +315,60 @@ export function WeeklyLessonPlanSheet({
     });
   };
 
+  const isActualZoom = mobileZoomMode === 'actual';
+  const effectiveScale = isActualZoom ? 1 : scale;
+
   return (
     <div
       ref={stageRef}
       className="a4-preview-stage w-full overflow-x-clip print:overflow-visible"
     >
       <style>{`@page { size: A4 landscape; margin: 12mm; }`}</style>
+      <div className="no-print mb-2 flex items-center justify-end px-1 md:hidden">
+        <div
+          role="radiogroup"
+          aria-label="Mobile sheet zoom"
+          className="inline-flex rounded-lg border border-border-strong bg-surface-elevated p-0.5 shadow-xs"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={mobileZoomMode === 'fit'}
+            onClick={() => setMobileZoomMode('fit')}
+            className={`studio-transition rounded-md px-2.5 py-1 text-[12px] font-semibold ${
+              mobileZoomMode === 'fit'
+                ? 'bg-ink text-white'
+                : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            Fit
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={mobileZoomMode === 'actual'}
+            onClick={() => setMobileZoomMode('actual')}
+            className={`studio-transition rounded-md px-2.5 py-1 text-[12px] font-semibold ${
+              mobileZoomMode === 'actual'
+                ? 'bg-ink text-white'
+                : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            100% Scroll
+          </button>
+        </div>
+      </div>
       <div
-        className="a4-scale-container mx-auto flex items-start justify-center overflow-x-clip print:overflow-visible"
+        className={`a4-scale-container mx-auto flex items-start print:overflow-visible ${
+          isActualZoom
+            ? 'justify-start overflow-x-auto pb-2'
+            : 'justify-center overflow-x-clip'
+        }`}
         style={{
-          height: contentHeight ? `${Math.ceil(contentHeight)}px` : undefined,
+          height:
+            !isActualZoom && contentHeight
+              ? `${Math.ceil(contentHeight)}px`
+              : undefined,
         }}
       >
         <div
@@ -330,8 +376,8 @@ export function WeeklyLessonPlanSheet({
           className="a4-scale-wrapper flex h-max shrink-0 flex-col items-center"
           style={{
             width: `${A4_LANDSCAPE_WIDTH_PX}px`,
-            transform: scale < 1 ? `scale(${scale})` : undefined,
-            transformOrigin: 'top center',
+            transform: effectiveScale < 1 ? `scale(${effectiveScale})` : undefined,
+            transformOrigin: isActualZoom ? 'top left' : 'top center',
           }}
         >
           <article
@@ -932,10 +978,7 @@ export function WeeklyLessonPlanSheet({
                       {label}
                     </td>
                     {[0, 1, 2].map((dayIdx) => (
-                      <td
-                        key={dayIdx}
-                        style={{ verticalAlign: 'middle', minHeight: '28px' }}
-                      >
+                      <td key={dayIdx} style={{ verticalAlign: 'middle' }}>
                         <EditablePlanCell
                           value={plan.reflection[key][dayIdx]}
                           onChange={(val) =>
@@ -1045,7 +1088,7 @@ export function WeeklyLessonPlanSheet({
                   </td>
                 </tr>
                 <tr>
-                  <td colSpan={6} style={{ minHeight: '54px' }}>
+                  <td colSpan={6}>
                     <EditablePlanCell
                       value={plan.supervisor.comment}
                       onChange={(val) =>
@@ -1055,7 +1098,7 @@ export function WeeklyLessonPlanSheet({
                         }))
                       }
                       ariaLabel="Supervisors comment"
-                      minRows={2}
+                      minRows={3}
                       testId="plan-supervisor-comment"
                     />
                   </td>

@@ -74,6 +74,7 @@ export function MarkbookWorkspace() {
   const [showScannerSettings, setShowScannerSettings] = useState(false);
   const [showGradingBandsModal, setShowGradingBandsModal] = useState(false);
   const [showScanReview, setShowScanReview] = useState(false);
+  const [showDeleteClassConfirm, setShowDeleteClassConfirm] = useState(false);
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [undoNotice, setUndoNotice] = useState<{
@@ -85,11 +86,20 @@ export function MarkbookWorkspace() {
     testId: string;
     nonce: number;
   } | null>(null);
+  const [focusStudentRequest, setFocusStudentRequest] = useState<{
+    studentId: string;
+    nonce: number;
+  } | null>(null);
+  const [focusTestRequest, setFocusTestRequest] = useState<{
+    testId: string;
+    nonce: number;
+  } | null>(null);
 
   const overflowRef = useRef<HTMLDivElement>(null);
   const restoreInputRef = useRef<HTMLInputElement>(null);
   const lastFocusedFlagKeyRef = useRef<string | null>(null);
   const lastFocusedFlagIndexRef = useRef<number>(0);
+  const focusNonceRef = useRef<number>(0);
 
   useEffect(() => {
     saveMarkbookStore(store);
@@ -135,6 +145,18 @@ export function MarkbookWorkspace() {
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [overflowOpen]);
+
+  useEffect(() => {
+    if (!showDeleteClassConfirm) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setShowDeleteClassConfirm(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [showDeleteClassConfirm]);
 
   useEffect(() => {
     if (!statusNotice) return;
@@ -211,12 +233,14 @@ export function MarkbookWorkspace() {
       setStatusNotice('Keep at least one class in the markbook.');
       return;
     }
-    const confirmed = window.confirm(
-      `Delete "${activeClass.title} (${activeClass.className})"? This cannot be undone.`,
-    );
-    if (!confirmed) return;
+    setShowDeleteClassConfirm(true);
+  };
 
+  const confirmDeleteActiveClass = () => {
+    const deletedLabel = `${activeClass.title} (${activeClass.className})`;
+    setShowDeleteClassConfirm(false);
     setStore((prev) => {
+      if (prev.classes.length <= 1) return prev;
       const remaining = prev.classes.filter((c) => c.id !== activeClass.id);
       return {
         ...prev,
@@ -224,16 +248,18 @@ export function MarkbookWorkspace() {
         classes: remaining,
       };
     });
+    setStatusNotice(`Deleted class "${deletedLabel}".`);
   };
 
   const handleAddStudent = () => {
+    const newStudentId = createMarkbookId('stu');
     mutateActiveClass((cls) => {
       const emptyScores: Record<string, number | null> = {};
       cls.tests.forEach((t) => {
         emptyScores[t.id] = null;
       });
       const nextStudent: MarkbookStudent = {
-        id: createMarkbookId('stu'),
+        id: newStudentId,
         rollNo: cls.students.length + 1,
         name: '',
         scores: emptyScores,
@@ -242,6 +268,11 @@ export function MarkbookWorkspace() {
         ...cls,
         students: [...cls.students, nextStudent],
       };
+    });
+    focusNonceRef.current += 1;
+    setFocusStudentRequest({
+      studentId: newStudentId,
+      nonce: focusNonceRef.current,
     });
   };
 
@@ -275,11 +306,12 @@ export function MarkbookWorkspace() {
   };
 
   const handleAddTestColumn = () => {
+    const newTestId = createMarkbookId('t');
     mutateActiveClass((cls) => {
       const nextNum = cls.tests.length + 1;
       const lastMax = cls.tests[cls.tests.length - 1]?.maxMarks ?? 10;
       const newTest: MarkbookTest = {
-        id: createMarkbookId('t'),
+        id: newTestId,
         label: String(nextNum),
         maxMarks: lastMax,
       };
@@ -291,6 +323,11 @@ export function MarkbookWorkspace() {
           scores: { ...s.scores, [newTest.id]: null },
         })),
       };
+    });
+    focusNonceRef.current += 1;
+    setFocusTestRequest({
+      testId: newTestId,
+      nonce: focusNonceRef.current,
     });
   };
 
@@ -911,6 +948,8 @@ export function MarkbookWorkspace() {
               onDeleteTest={handleDeleteTestColumn}
               onAddStudent={handleAddStudent}
               focusCellRequest={focusCellRequest}
+              focusStudentRequest={focusStudentRequest}
+              focusTestRequest={focusTestRequest}
               showTierColumn={gradingBands.showTierColumn}
             />
           </div>
@@ -962,6 +1001,65 @@ export function MarkbookWorkspace() {
           onSave={setScannerSettings}
           onClose={() => setShowScannerSettings(false)}
         />
+      )}
+
+      {showDeleteClassConfirm && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="delete-class-dialog-title"
+          aria-describedby="delete-class-dialog-desc"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowDeleteClassConfirm(false);
+            }
+          }}
+          className="no-print safe-pb-modal fixed inset-0 z-[60] flex items-center justify-center bg-ink/50 p-3 backdrop-blur-[1px]"
+        >
+          <div className="w-full max-w-[420px] overflow-hidden rounded-xl border border-border-strong bg-surface-elevated shadow-2xl">
+            <div className="flex items-start gap-3 border-b border-border px-5 py-4">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#fef2f2] text-[#991b1b]">
+                <Trash2 className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <h2
+                  id="delete-class-dialog-title"
+                  className="text-[15px] font-bold text-ink"
+                >
+                  Delete Class?
+                </h2>
+                <p
+                  id="delete-class-dialog-desc"
+                  className="mt-1 text-[13px] leading-relaxed text-ink-muted"
+                >
+                  Delete{' '}
+                  <strong className="font-semibold text-ink">
+                    &ldquo;{activeClass.title} ({activeClass.className})&rdquo;
+                  </strong>
+                  ? This will remove its students and test scores and cannot be
+                  undone.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 bg-surface px-5 py-3">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setShowDeleteClassConfirm(false)}
+                className="studio-transition rounded-lg border border-border-strong bg-surface-elevated px-3.5 py-1.5 text-[13px] font-medium text-ink hover:bg-stage/40"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteActiveClass}
+                className="studio-transition rounded-lg bg-[#b91c1c] px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-[#991b1b]"
+              >
+                Delete Class
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

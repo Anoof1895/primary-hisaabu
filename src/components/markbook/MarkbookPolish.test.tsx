@@ -384,7 +384,7 @@ describe('Markbook UI/UX polish regressions', () => {
     expect(nameHeader.className).toContain('min-w-[145px]');
     expect(nameHeader.className).toContain('max-w-[155px]');
     expect(nameHeader.className).toContain('sm:w-auto');
-    expect(nameHeader.className).toContain('sm:min-w-[200px]');
+    expect(nameHeader.className).toContain('sm:min-w-[185px]');
     expect(nameHeader.className).toContain('sm:max-w-none');
     expect(nameHeader.className).toContain('border-r');
     expect(nameHeader.className).toContain('border-r-border-strong');
@@ -429,5 +429,187 @@ describe('Markbook UI/UX polish regressions', () => {
     expect(noCell?.className).toContain('w-[36px]');
     expect(noCell?.className).toContain('max-w-[36px]');
     expect(noCell?.className).toContain('sm:w-[46px]');
+
+    // P3: 1280px fit & sticky thead layering (kept strictly below z-50/z-[60] modals)
+    const testHeaderCell = testLabelInput.closest('th');
+    expect(testHeaderCell?.className).toContain('min-w-[60px]');
+    expect(testHeaderCell?.className).toContain('sm:min-w-[56px]');
+    expect(testHeaderCell?.className).toContain('sticky');
+    expect(testHeaderCell?.className).toContain('top-0');
+    expect(testHeaderCell?.className).toContain('z-20');
+
+    expect(noHeader.className).toContain('top-0');
+    expect(noHeader.className).toContain('z-30');
+    expect(nameHeader.className).toContain('top-0');
+    expect(nameHeader.className).toContain('z-30');
+    expect(marksOutHeader.className).toContain('top-[40px]');
+    expect(marksOutHeader.className).toContain('z-30');
+
+    const totalHeader = screen.getByRole('columnheader', { name: 'Total' });
+    expect(totalHeader.className).toContain('sm:px-2');
+    expect(totalHeader.className).toContain('top-0');
+    expect(totalHeader.className).toContain('z-20');
+    expect(totalHeader.className).toContain('bg-[#f2f5f6]');
+
+    const scrollWrap = screen.getByTestId('markbook-grid-scroll');
+    expect(scrollWrap.className).toContain('max-h-[calc(100dvh-230px)]');
+    expect(scrollWrap.className).toContain('overflow-auto');
+    expect(scrollWrap.className).toContain('print:max-h-none');
+    expect(scrollWrap.className).toContain('print:overflow-visible');
+  });
+
+  it('auto-focuses and scrolls newly added student name and test label inputs', async () => {
+    const scrollSpy = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollSpy,
+    });
+
+    render(<MarkbookWorkspace />);
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+
+    const initialStudents = screen.getAllByRole('textbox', {
+      name: /Student \d+ name/,
+    }).length;
+    fireEvent.click(screen.getByRole('button', { name: /Add Student/i }));
+    const newStudentInput = screen.getByLabelText(
+      `Student ${initialStudents + 1} name`,
+    );
+    expect(newStudentInput).toHaveFocus();
+    expect(scrollSpy).toHaveBeenCalledWith({
+      block: 'nearest',
+      inline: 'nearest',
+    });
+
+    scrollSpy.mockClear();
+    const initialTests = screen.getAllByRole('textbox', {
+      name: /Test .+ label/,
+    }).length;
+    fireEvent.click(screen.getByRole('button', { name: /Add Test/i }));
+    const newTestInput = screen.getByLabelText(
+      `Test ${initialTests + 1} label`,
+    );
+    expect(newTestInput).toHaveFocus();
+    expect(scrollSpy).toHaveBeenCalledWith({
+      block: 'nearest',
+      inline: 'nearest',
+    });
+  });
+
+  it('replaces window.confirm with an inline alertdialog when deleting a class', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    const cls1 = createSample4BClass();
+    const cls2 = {
+      ...createSample4BClass(),
+      id: 'cls-second',
+      className: '5A',
+      title: 'Weekly Quiz',
+    };
+
+    window.localStorage.setItem(
+      'primary-hisaabu:markbook:v1',
+      JSON.stringify({
+        version: 1,
+        activeClassId: cls2.id,
+        classes: [cls1, cls2],
+      }),
+    );
+
+    render(<MarkbookWorkspace />);
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+
+    const deleteTrigger = screen.getByRole('button', {
+      name: 'Delete active class',
+    });
+    fireEvent.click(deleteTrigger);
+
+    expect(confirmSpy).not.toHaveBeenCalled();
+    const alertDialog = screen.getByRole('alertdialog');
+    expect(alertDialog).toHaveAttribute('aria-modal', 'true');
+    expect(alertDialog.className).toContain('no-print');
+    expect(alertDialog.className).toContain('z-[60]');
+
+    // Escape closes without deleting
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Class name')).toHaveValue('5A');
+
+    // Backdrop click closes without deleting
+    fireEvent.click(deleteTrigger);
+    fireEvent.click(screen.getByRole('alertdialog'));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Class name')).toHaveValue('5A');
+
+    // Cancel closes without deleting
+    fireEvent.click(deleteTrigger);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Class name')).toHaveValue('5A');
+
+    // Confirm deletes active class
+    fireEvent.click(deleteTrigger);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Class' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Class name')).toHaveValue(cls1.className);
+  });
+
+  it('hides server key slot index in ScanReviewModal header when Server Proxy is active', async () => {
+    vi.mocked(marksheetScanner.prepareMarksheetImage).mockResolvedValue({
+      base64: 'ZmFrZQ==',
+      mimeType: 'image/jpeg',
+      previewDataUrl: 'data:image/jpeg;base64,ZmFrZQ==',
+      width: 600,
+      height: 400,
+    });
+    vi.mocked(marksheetScanner.scanMarksheetViaProxy).mockResolvedValue({
+      title: 'Mental Maths',
+      className: '4B',
+      grade: 4,
+      tests: [{ id: 't-1', label: '1', maxMarks: 10 }],
+      students: [
+        {
+          id: 'stu-1',
+          rollNo: 1,
+          name: 'Aishath Zoya',
+          scores: { 't-1': 9 },
+        },
+      ],
+      modelUsed: 'gemini-helium',
+      keyIndexUsed: 2,
+    });
+
+    render(
+      <ScanReviewModal
+        settings={{ apiKeys: [], model: 'gemini-helium' }}
+        proxyStatus={{
+          configured: true,
+          keyCount: 3,
+          defaultModel: 'gemini-helium',
+        }}
+        onOpenSettings={vi.fn()}
+        onLoadIntoMarkbook={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const file = new File(['abc'], 'sheet.png', { type: 'image/png' });
+    const event = new Event('paste', {
+      bubbles: true,
+      cancelable: true,
+    }) as ClipboardEvent;
+    Object.defineProperty(event, 'clipboardData', {
+      value: {
+        items: [{ kind: 'file', type: 'image/png', getAsFile: () => file }],
+      },
+    });
+    act(() => {
+      window.dispatchEvent(event);
+    });
+
+    await screen.findByText('Verify Scanned Marksheet');
+    expect(
+      screen.getByText('Server Proxy · gemini-helium'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Key 3/i)).not.toBeInTheDocument();
   });
 });
