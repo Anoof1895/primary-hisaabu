@@ -1,5 +1,5 @@
 import { RotateCcw, Sparkles } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { A4WorksheetPreview } from './components/A4WorksheetPreview';
 import { ArithmeticDrillPanel } from './components/ArithmeticDrillPanel';
 import { ArithmeticDrillSheet } from './components/ArithmeticDrillSheet';
@@ -177,6 +177,8 @@ export function App() {
   const [proxyStatus, setProxyStatus] = useState<ProxyStatus>(
     UNCONFIGURED_PROXY_STATUS,
   );
+  const [isCheckingProxy, setIsCheckingProxy] = useState<boolean>(false);
+  const hasCheckedProxyRef = useRef<boolean>(false);
   const [remixModalScope, setRemixModalScope] = useState<RemixScope | null>(
     null,
   );
@@ -187,15 +189,36 @@ export function App() {
   useEffect(() => {
     if (!remixModalScope) return;
     let cancelled = false;
-    void fetchProxyStatus().then((status) => {
-      if (!cancelled) {
-        setProxyStatus(status);
-      }
-    });
+    if (!hasCheckedProxyRef.current) {
+      setIsCheckingProxy(true);
+    }
+    void fetchProxyStatus()
+      .then((status) => {
+        if (!cancelled) {
+          hasCheckedProxyRef.current = true;
+          setProxyStatus(status);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsCheckingProxy(false);
+        }
+      });
     return () => {
       cancelled = true;
     };
   }, [remixModalScope]);
+
+  useEffect(() => {
+    if (!mobileSidebarOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileSidebarOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [mobileSidebarOpen]);
 
   useEffect(() => {
     savePaperOptions(paperOptions);
@@ -218,12 +241,10 @@ export function App() {
   const blueprintSignature = useMemo(
     () =>
       JSON.stringify({
-        id: examBlueprint.id,
         grade: examBlueprint.grade,
-        showSectionHeaders: examBlueprint.showSectionHeaders,
         items: examBlueprint.items,
       }),
-    [examBlueprint],
+    [examBlueprint.grade, examBlueprint.items],
   );
 
   const filteredOutcomes = useMemo(
@@ -452,6 +473,9 @@ export function App() {
   };
 
   const handleOpenAiRemix = (scope: RemixScope) => {
+    if (!hasCheckedProxyRef.current) {
+      setIsCheckingProxy(true);
+    }
     setRemixModalScope(scope);
   };
 
@@ -542,6 +566,10 @@ export function App() {
     });
   };
 
+  const handleRestoreRemovedQuestions = () => {
+    setRemovedSourceIndices(new Set());
+  };
+
   const handleCycleDrillStyle = (displayIndex: number) => {
     const sourceIndex = drillDisplayedSourceIndices[displayIndex];
     const currentItem = effectiveDrillSheet.items[displayIndex];
@@ -584,6 +612,10 @@ export function App() {
       next.add(sourceIndex);
       return next;
     });
+  };
+
+  const handleRestoreRemovedDrills = () => {
+    setDrillRemovedIndices(new Set());
   };
 
   const handleApplyDrillPreset = (presetId: DrillPresetId) => {
@@ -682,7 +714,19 @@ export function App() {
     }));
   };
 
+  const clearWorksheetCustomizations = () => {
+    setSwappedQuestions({});
+    setSwapCounts({});
+    setEditedPrompts({});
+    setRemovedSourceIndices(new Set());
+    setAiRemixState(null);
+    setRemixModalScope(null);
+  };
+
   const handleLoadBlueprint = (bp: ExamBlueprint) => {
+    if (bp.id !== examBlueprint.id) {
+      clearWorksheetCustomizations();
+    }
     setExamBlueprint(cloneBlueprint(bp));
     setCustomTitle(null);
   };
@@ -711,6 +755,7 @@ export function App() {
     const nextSaved = deleteSavedBlueprint(id);
     setSavedBlueprints(nextSaved);
     if (examBlueprint.id === id) {
+      clearWorksheetCustomizations();
       setExamBlueprint(createDefaultBlueprintForGrade(grade));
     }
   };
@@ -923,7 +968,7 @@ export function App() {
           )}
 
           {/* Right Main Column: Action Bar + Live A4 Stage */}
-          <div className="studio-main flex min-w-0 flex-1 flex-col overflow-x-hidden">
+          <div className="studio-main flex min-w-0 flex-1 flex-col overflow-x-clip">
             <TopActionBar
               tier={tier}
               onTierChange={setTier}
@@ -957,6 +1002,7 @@ export function App() {
               onClearExamBlueprint={handleClearBlueprint}
               isDrillsMode={worksheetMode === 'drills'}
               drillQuestionCount={drillConfig.questionCount}
+              drillColumnOverride={drillConfig.columnOverride}
               onDrillQuestionCountChange={handleDrillQuestionCountChange}
               onOpenAiRemix={
                 worksheetMode === 'drills'
@@ -970,21 +1016,67 @@ export function App() {
 
             <main className="print-stage flex-1 overflow-y-auto px-3 py-6 sm:px-6 lg:py-8">
               {worksheetMode === 'drills' ? (
-                <ArithmeticDrillSheet
-                  sheet={effectiveDrillSheet}
-                  paperOptions={paperOptions}
-                  includeAnswerKey={includeAnswerKey}
-                  customTitle={effectiveTitle}
-                  onCustomTitleChange={setCustomTitle}
-                  onSchoolNameChange={handleSchoolNameChange}
-                  onTightenToFitOnePage={handleTightenToFitOnePage}
-                  onCycleItemStyle={handleCycleDrillStyle}
-                  onSwapItem={handleSwapDrillItem}
-                  onRemoveItem={handleRemoveDrillItem}
-                  canRemoveItem={effectiveDrillSheet.items.length > 1}
-                />
+                <>
+                  {drillRemovedIndices.size > 0 && (
+                    <div
+                      data-testid="restore-removed-drills-banner"
+                      className="no-print mx-auto mb-3 flex max-w-[794px] flex-wrap items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface-elevated px-3.5 py-2 text-[13px] text-ink shadow-xs"
+                    >
+                      <span className="font-medium text-ink-muted">
+                        {drillRemovedIndices.size}{' '}
+                        {drillRemovedIndices.size === 1 ? 'drill' : 'drills'}{' '}
+                        removed from this sheet
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="restore-removed-drills-btn"
+                        onClick={handleRestoreRemovedDrills}
+                        className="studio-transition inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-2.5 py-1 text-[12.5px] font-semibold text-ink hover:border-accent hover:text-accent"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>Restore {drillRemovedIndices.size} removed</span>
+                      </button>
+                    </div>
+                  )}
+                  <ArithmeticDrillSheet
+                    sheet={effectiveDrillSheet}
+                    paperOptions={paperOptions}
+                    includeAnswerKey={includeAnswerKey}
+                    customTitle={effectiveTitle}
+                    onCustomTitleChange={setCustomTitle}
+                    onSchoolNameChange={handleSchoolNameChange}
+                    onTightenToFitOnePage={handleTightenToFitOnePage}
+                    onCycleItemStyle={handleCycleDrillStyle}
+                    onSwapItem={handleSwapDrillItem}
+                    onRemoveItem={handleRemoveDrillItem}
+                    canRemoveItem={effectiveDrillSheet.items.length > 1}
+                  />
+                </>
               ) : effectiveWorksheet ? (
                 <>
+                  {removedSourceIndices.size > 0 && (
+                    <div
+                      data-testid="restore-removed-questions-banner"
+                      className="no-print mx-auto mb-3 flex max-w-[794px] flex-wrap items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface-elevated px-3.5 py-2 text-[13px] text-ink shadow-xs"
+                    >
+                      <span className="font-medium text-ink-muted">
+                        {removedSourceIndices.size}{' '}
+                        {removedSourceIndices.size === 1
+                          ? 'question'
+                          : 'questions'}{' '}
+                        removed from this sheet
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="restore-removed-questions-btn"
+                        onClick={handleRestoreRemovedQuestions}
+                        className="studio-transition inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-2.5 py-1 text-[12.5px] font-semibold text-ink hover:border-accent hover:text-accent"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>Restore {removedSourceIndices.size} removed</span>
+                      </button>
+                    </div>
+                  )}
                   {visibleRemixedCount > 0 && (
                     <div
                       data-testid="ai-remix-revert-banner"
@@ -1030,29 +1122,44 @@ export function App() {
                   />
                 </>
               ) : worksheetMode === 'exam' ? (
-                <div className="mx-auto mt-10 max-w-[520px] rounded-xl border border-border-strong bg-surface-elevated p-6 text-center shadow-sm">
+                <div className="no-print mx-auto mt-10 max-w-[520px] rounded-xl border border-border-strong bg-surface-elevated p-6 text-center shadow-sm">
                   <h2 className="text-[17px] font-bold text-ink">
                     Build a Multi-Topic Unit Test
                   </h2>
                   <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-muted">
                     {gradePresets.length > 0
-                      ? `Select one or more Grade ${grade} NIE outcomes from the left sidebar to add sections, or load one of the built-in Unit Test Presets.`
-                      : `Grade ${grade} procedural generators are coming in Steps 2 & 3. Switch to Grade 4 or Grade 5 to build a live Multi-Topic Unit Test now.`}
+                      ? `Select one or more Grade ${grade} NIE outcomes from Browse Topics to add sections, or load a Unit Test Preset below.`
+                      : `Select one or more Grade ${grade} NIE outcomes from Browse Topics to build your custom unit test.`}
                   </p>
-                  {gradePresets.length > 0 && (
-                    <div className="mt-4 flex flex-wrap justify-center gap-2">
-                      {gradePresets.map((preset) => (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          onClick={() => handleLoadBlueprint(preset)}
-                          className="studio-transition rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-accent-hover"
-                        >
-                          {preset.title}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="exam-empty-browse-btn"
+                      onClick={() => {
+                        setExamSubTab('browse');
+                        setDesktopSidebarCollapsed(false);
+                        if (
+                          typeof window !== 'undefined' &&
+                          window.innerWidth < 1024
+                        ) {
+                          setMobileSidebarOpen(true);
+                        }
+                      }}
+                      className="studio-transition rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-[13px] font-semibold text-ink hover:border-accent hover:text-accent"
+                    >
+                      Browse Topics
+                    </button>
+                    {gradePresets.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => handleLoadBlueprint(preset)}
+                        className="studio-transition rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-accent-hover"
+                      >
+                        {preset.title}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               ) : (
                 <ComingSoonPreview
@@ -1068,6 +1175,7 @@ export function App() {
               worksheet={effectiveWorksheet}
               scope={remixModalScope}
               proxyStatus={proxyStatus}
+              isCheckingProxy={isCheckingProxy}
               onApply={handleApplyAiRemix}
               onCancel={() => setRemixModalScope(null)}
             />

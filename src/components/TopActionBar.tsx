@@ -14,9 +14,10 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import {
   DRILL_QUESTION_COUNTS,
+  type DrillColumnOption,
   type DrillQuestionCount,
 } from '../engine/arithmeticDrills';
 import {
@@ -73,6 +74,7 @@ export interface TopActionBarProps {
   /** Optional Arithmetic Drills mode props (swaps Qs to 8..30 and hides tier) */
   isDrillsMode?: boolean;
   drillQuestionCount?: DrillQuestionCount;
+  drillColumnOverride?: DrillColumnOption;
   onDrillQuestionCountChange?: (count: DrillQuestionCount) => void;
   /** Opens the AI Worksheet Remix modal for the active worksheet */
   onOpenAiRemix?: () => void;
@@ -149,6 +151,62 @@ const OPTIONAL_ELEMENTS: readonly {
   { key: 'showMpsReflection', label: 'MPS Reflection Box' },
 ];
 
+function useClampedPopoverStyle(
+  open: boolean,
+  triggerRef: RefObject<HTMLElement | null>,
+  preferredWidth: number,
+  align: 'left' | 'auto-right' = 'left',
+): CSSProperties | undefined {
+  const [style, setStyle] = useState<CSSProperties | undefined>(undefined);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setStyle(undefined);
+      return;
+    }
+
+    const update = () => {
+      if (typeof window === 'undefined' || window.innerWidth < 640) {
+        setStyle(undefined);
+        return;
+      }
+      const triggerEl = triggerRef.current;
+      if (!triggerEl) return;
+      const rect = triggerEl.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const margin = 12;
+      const width = Math.min(preferredWidth, Math.max(200, vw - margin * 2));
+      const preferredLeft =
+        align === 'auto-right' && rect.left + width > vw - margin
+          ? rect.right - width
+          : rect.left;
+      const left = Math.round(
+        Math.max(margin, Math.min(preferredLeft, vw - width - margin)),
+      );
+      const top = Math.round(Math.max(margin, rect.bottom + 6));
+      const maxHeight = Math.round(Math.max(220, vh - rect.bottom - 16));
+      setStyle({
+        position: 'fixed',
+        top,
+        left,
+        width,
+        maxHeight,
+      });
+    };
+
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
+  }, [open, triggerRef, preferredWidth, align]);
+
+  return style;
+}
+
 export function TopActionBar({
   tier,
   onTierChange,
@@ -178,6 +236,7 @@ export function TopActionBar({
   onClearExamBlueprint,
   isDrillsMode = false,
   drillQuestionCount = 16,
+  drillColumnOverride = 'auto',
   onDrillQuestionCountChange,
   onOpenAiRemix,
   canAiRemix,
@@ -185,13 +244,52 @@ export function TopActionBar({
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [justSavedExam, setJustSavedExam] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [startNumberDraft, setStartNumberDraft] = useState<string>(() =>
+    String(paperOptions.startNumber),
+  );
   const popoverRef = useRef<HTMLDivElement>(null);
+  const optionsTriggerRef = useRef<HTMLButtonElement>(null);
   const presetsPopoverRef = useRef<HTMLDivElement>(null);
+  const presetsTriggerRef = useRef<HTMLButtonElement>(null);
+
+  const optionsPopoverStyle = useClampedPopoverStyle(
+    optionsOpen,
+    optionsTriggerRef,
+    312,
+    'auto-right',
+  );
+  const presetsPopoverStyle = useClampedPopoverStyle(
+    presetsOpen,
+    presetsTriggerRef,
+    300,
+    'left',
+  );
+
+  useEffect(() => {
+    setStartNumberDraft(String(paperOptions.startNumber));
+  }, [paperOptions.startNumber]);
+
+  useEffect(() => {
+    if (!presetsOpen) {
+      setConfirmClear(false);
+      setConfirmDeleteId(null);
+    }
+  }, [presetsOpen]);
 
   const activeCount = countActivePaperCustomizations(paperOptions);
   const hasAnyCustomization =
     activeCount > 0 ||
     paperOptions.schoolName !== DEFAULT_PAPER_OPTIONS.schoolName;
+  const visibleOptionalElements = isDrillsMode
+    ? OPTIONAL_ELEMENTS.filter(
+        (item) =>
+          item.key !== 'showDifficultyBadge' && item.key !== 'showMpsReflection',
+      )
+    : OPTIONAL_ELEMENTS;
+  const isColumnsOverriddenByDrills =
+    isDrillsMode && drillColumnOverride !== 'auto';
 
   const gradeSavedBlueprints = examBlueprint
     ? examSavedBlueprints.filter((b) => b.grade === examBlueprint.grade)
@@ -200,18 +298,21 @@ export function TopActionBar({
   useEffect(() => {
     if (!optionsOpen && !presetsOpen) return;
 
-    const handlePointerDown = (event: MouseEvent) => {
+    const handlePointerDown = (event: Event) => {
+      const target = event.target as Node | null;
       if (
         optionsOpen &&
         popoverRef.current &&
-        !popoverRef.current.contains(event.target as Node)
+        target &&
+        !popoverRef.current.contains(target)
       ) {
         setOptionsOpen(false);
       }
       if (
         presetsOpen &&
         presetsPopoverRef.current &&
-        !presetsPopoverRef.current.contains(event.target as Node)
+        target &&
+        !presetsPopoverRef.current.contains(target)
       ) {
         setPresetsOpen(false);
       }
@@ -224,10 +325,10 @@ export function TopActionBar({
       }
     };
 
-    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('pointerdown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [optionsOpen, presetsOpen]);
@@ -279,16 +380,16 @@ export function TopActionBar({
   };
 
   return (
-    <header className="no-print border-b border-border bg-surface-elevated px-2.5 py-2 sm:px-3.5 lg:px-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-2 sm:gap-1.5 2xl:gap-2 xl:flex-nowrap">
+    <header className="no-print border-b border-border bg-surface-elevated px-2 py-1.5 sm:px-3.5 sm:py-2 lg:px-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1.5 sm:gap-1.5 2xl:gap-2 xl:flex-nowrap">
         {/* Mobile sidebar button (Row 1 on <640px, hidden on lg+) */}
         <button
           type="button"
           onClick={onOpenMobileSidebar}
           aria-label="Open syllabus menu"
-          className="studio-transition order-1 inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-ink hover:border-border-strong sm:text-[13px] lg:hidden"
+          className="studio-transition order-1 inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1.5 text-[12px] font-medium text-ink hover:border-border-strong sm:gap-1.5 sm:px-2.5 sm:text-[13px] lg:hidden"
         >
-          <Menu className="h-4 w-4" />
+          <Menu className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           <span>{isDrillsMode ? 'Drills' : 'Syllabus'}</span>
         </button>
 
@@ -378,11 +479,11 @@ export function TopActionBar({
             </div>
           </div>
         ) : isExamBuilder ? (
-          <div className="order-7 flex shrink-0 items-center gap-1.5 sm:order-2">
+          <div className="order-7 flex shrink-0 items-center gap-1 sm:order-2 sm:gap-1.5">
             <div
               data-testid="exam-toolbar-summary"
               title={`${examQuestionCount} ${examQuestionCount === 1 ? 'Question' : 'Questions'} across ${examTopicCount} ${examTopicCount === 1 ? 'Topic' : 'Topics'}`}
-              className="tabular-nums inline-flex shrink-0 items-center rounded-lg border border-border bg-surface px-2 py-1 text-[11.5px] font-semibold text-ink sm:text-[12px] 2xl:px-2.5 2xl:text-[12.5px]"
+              className="tabular-nums hidden shrink-0 items-center rounded-lg border border-border bg-surface px-2 py-1 text-[12px] font-semibold text-ink sm:inline-flex 2xl:px-2.5 2xl:text-[12.5px]"
             >
               <span className="2xl:hidden">
                 {examQuestionCount}Q · {examTopicCount}T
@@ -396,12 +497,16 @@ export function TopActionBar({
             {examBlueprint && onLoadExamBlueprint && (
               <div ref={presetsPopoverRef} className="relative">
                 <button
+                  ref={presetsTriggerRef}
                   type="button"
-                  onClick={() => setPresetsOpen((v) => !v)}
+                  onClick={() => {
+                    setOptionsOpen(false);
+                    setPresetsOpen((v) => !v);
+                  }}
                   aria-expanded={presetsOpen}
                   aria-haspopup="dialog"
                   data-testid="exam-presets-popover-btn"
-                  className={`studio-transition inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[11.5px] font-semibold sm:px-2.5 sm:text-[12.5px] ${
+                  className={`studio-transition inline-flex shrink-0 items-center gap-1 rounded-lg border px-1.5 py-1 text-[11px] font-semibold sm:px-2.5 sm:text-[12.5px] ${
                     presetsOpen
                       ? 'border-accent bg-accent-soft text-accent'
                       : justSavedExam
@@ -414,7 +519,14 @@ export function TopActionBar({
                   ) : (
                     <FolderOpen className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
                   )}
-                  <span className="whitespace-nowrap">
+                  <span className="whitespace-nowrap sm:hidden">
+                    {justSavedExam
+                      ? 'Saved'
+                      : gradeSavedBlueprints.length > 0
+                        ? `Presets (${gradeSavedBlueprints.length})`
+                        : `Presets · ${examQuestionCount}Q`}
+                  </span>
+                  <span className="hidden whitespace-nowrap sm:inline">
                     {justSavedExam
                       ? 'Saved'
                       : gradeSavedBlueprints.length > 0
@@ -422,7 +534,7 @@ export function TopActionBar({
                         : 'Presets'}
                   </span>
                   <ChevronDown
-                    className={`studio-transition h-3 w-3 shrink-0 opacity-75 ${
+                    className={`studio-transition hidden h-3 w-3 shrink-0 opacity-75 sm:block ${
                       presetsOpen ? 'rotate-180' : ''
                     }`}
                   />
@@ -439,7 +551,8 @@ export function TopActionBar({
                       role="dialog"
                       aria-label="Exam Presets and Saved Blueprints"
                       data-testid="exam-presets-popover"
-                      className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[78dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3 shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:mt-1.5 sm:w-[300px] sm:pb-3 sm:shadow-lg"
+                      style={presetsPopoverStyle}
+                      className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[78dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3 shadow-xl sm:inset-auto sm:pb-3 sm:shadow-lg"
                     >
                       {/* Save & Clear Actions */}
                       <div className="flex items-center gap-1.5">
@@ -467,18 +580,39 @@ export function TopActionBar({
                           )}
                         </button>
                         {onClearExamBlueprint && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClearExamBlueprint();
-                              setPresetsOpen(false);
-                            }}
-                            disabled={examBlueprint.items.length === 0}
-                            data-testid="exam-clear-blueprint-btn"
-                            className="studio-transition rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12px] font-medium text-ink-muted hover:border-[#fecaca] hover:bg-[#fef2f2] hover:text-[#991b1b] disabled:cursor-not-allowed disabled:opacity-45"
-                          >
-                            Clear
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!confirmClear) {
+                                  setConfirmClear(true);
+                                  setConfirmDeleteId(null);
+                                  return;
+                                }
+                                onClearExamBlueprint();
+                                setConfirmClear(false);
+                                setPresetsOpen(false);
+                              }}
+                              disabled={examBlueprint.items.length === 0}
+                              data-testid="exam-clear-blueprint-btn"
+                              className={`studio-transition rounded-lg border px-2.5 py-1.5 text-[12px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${
+                                confirmClear
+                                  ? 'border-[#dc2626] bg-[#dc2626] font-semibold text-white hover:bg-[#b91c1c]'
+                                  : 'border-border bg-surface text-ink-muted hover:border-[#fecaca] hover:bg-[#fef2f2] hover:text-[#991b1b]'
+                              }`}
+                            >
+                              {confirmClear ? 'Confirm Clear' : 'Clear'}
+                            </button>
+                            {confirmClear && (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmClear(false)}
+                                className="studio-transition rounded-lg border border-border bg-surface px-2 py-1.5 text-[12px] font-medium text-ink-muted hover:text-ink"
+                              >
+                                Cancel
+                              </button>
+                            )}
+                          </div>
                         )}
                       </div>
 
@@ -570,19 +704,43 @@ export function TopActionBar({
                                       topics
                                     </div>
                                   </button>
-                                  {onDeleteSavedExamBlueprint && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        onDeleteSavedExamBlueprint(saved.id)
-                                      }
-                                      title="Delete saved blueprint"
-                                      aria-label={`Delete ${saved.title}`}
-                                      className="rounded p-1 text-ink-muted hover:bg-[#fef2f2] hover:text-[#991b1b]"
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
-                                  )}
+                                  {onDeleteSavedExamBlueprint &&
+                                    (confirmDeleteId === saved.id ? (
+                                      <div className="flex shrink-0 items-center gap-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            onDeleteSavedExamBlueprint(saved.id);
+                                            setConfirmDeleteId(null);
+                                          }}
+                                          aria-label={`Confirm delete ${saved.title}`}
+                                          className="rounded bg-[#dc2626] px-1.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#b91c1c]"
+                                        >
+                                          Delete?
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setConfirmDeleteId(null)}
+                                          aria-label={`Cancel delete ${saved.title}`}
+                                          className="rounded border border-border bg-surface px-1.5 py-0.5 text-[11px] font-medium text-ink-muted hover:text-ink"
+                                        >
+                                          Cancel
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setConfirmDeleteId(saved.id);
+                                          setConfirmClear(false);
+                                        }}
+                                        title="Delete saved blueprint"
+                                        aria-label={`Delete ${saved.title}`}
+                                        className="rounded p-1 text-ink-muted hover:bg-[#fef2f2] hover:text-[#991b1b]"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </button>
+                                    ))}
                                 </li>
                               );
                             })}
@@ -683,12 +841,16 @@ export function TopActionBar({
         {/* Sheet Options Popover Trigger & Panel (Row 1 on <640px) */}
         <div ref={popoverRef} className="relative order-2 sm:order-5">
           <button
+            ref={optionsTriggerRef}
             type="button"
-            onClick={() => setOptionsOpen((open) => !open)}
+            onClick={() => {
+              setPresetsOpen(false);
+              setOptionsOpen((open) => !open);
+            }}
             aria-expanded={optionsOpen}
             aria-haspopup="dialog"
             aria-label="Sheet Options"
-            className={`studio-transition inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[12px] font-medium whitespace-nowrap sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[12.5px] ${
+            className={`studio-transition inline-flex items-center gap-1 rounded-lg border px-1.5 py-1.5 text-[12px] font-medium whitespace-nowrap sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[12.5px] ${
               optionsOpen || activeCount > 0
                 ? 'border-accent/50 bg-accent-soft text-accent'
                 : 'border-border bg-surface text-ink hover:border-border-strong'
@@ -708,7 +870,7 @@ export function TopActionBar({
               </span>
             )}
             <ChevronDown
-              className={`studio-transition h-3.5 w-3.5 shrink-0 ${
+              className={`studio-transition hidden h-3.5 w-3.5 shrink-0 sm:block ${
                 optionsOpen ? 'rotate-180' : ''
               }`}
             />
@@ -725,7 +887,8 @@ export function TopActionBar({
               <div
                 role="dialog"
                 aria-label="Sheet Options"
-                className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-auto sm:left-0 sm:mt-2 sm:max-h-[calc(100dvh-112px)] sm:w-[312px] sm:pb-3.5 sm:shadow-lg lg:right-0 lg:left-auto"
+                style={optionsPopoverStyle}
+                className="safe-pb-modal fixed inset-x-3 top-16 z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated p-3.5 shadow-xl sm:inset-auto sm:pb-3.5 sm:shadow-lg"
               >
                   {/* Orientation Selector */}
                   <div>
@@ -767,7 +930,9 @@ export function TopActionBar({
                     <div
                       role="radiogroup"
                       aria-label="Column layout"
-                      className="grid grid-cols-3 rounded-lg border border-border bg-surface p-0.5"
+                      className={`grid grid-cols-3 rounded-lg border border-border bg-surface p-0.5 ${
+                        isColumnsOverriddenByDrills ? 'opacity-55' : ''
+                      }`}
                     >
                       {COLUMN_OPTIONS.map((item) => {
                         const active = paperOptions.columnLayout === item.id;
@@ -777,11 +942,17 @@ export function TopActionBar({
                             type="button"
                             role="radio"
                             aria-checked={active}
+                            disabled={isColumnsOverriddenByDrills}
+                            title={
+                              isColumnsOverriddenByDrills
+                                ? `Overridden by Drills Grid Columns (${drillColumnOverride})`
+                                : undefined
+                            }
                             onClick={() => setColumnLayout(item.id)}
-                            className={`studio-transition rounded-md px-2 py-1.5 text-[12.5px] font-medium ${
+                            className={`studio-transition rounded-md px-2 py-1.5 text-[12.5px] font-medium disabled:cursor-not-allowed ${
                               active
                                 ? 'bg-ink text-white'
-                                : 'text-ink-muted hover:text-ink'
+                                : 'text-ink-muted hover:text-ink disabled:hover:text-ink-muted'
                             }`}
                           >
                             {item.label}
@@ -789,6 +960,11 @@ export function TopActionBar({
                         );
                       })}
                     </div>
+                    {isColumnsOverriddenByDrills && (
+                      <p className="mt-1 text-[10.5px] text-ink-muted">
+                        Overridden by Drills Grid Columns ({drillColumnOverride}).
+                      </p>
+                    )}
                   </div>
 
                   {/* Print Spacing Selector */}
@@ -823,37 +999,39 @@ export function TopActionBar({
                     </div>
                   </div>
 
-                  {/* Answer Space Selector */}
-                  <div className="mt-3">
-                    <p className="mb-1.5 text-[11px] font-semibold tracking-[0.04em] text-ink-muted uppercase">
-                      Answer Space
-                    </p>
-                    <div
-                      role="radiogroup"
-                      aria-label="Answer space"
-                      className="grid grid-cols-3 rounded-lg border border-border bg-surface p-0.5"
-                    >
-                      {ANSWER_LINES_OPTIONS.map((item) => {
-                        const active = paperOptions.answerLines === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={active}
-                            onClick={() => setAnswerLines(item.id)}
-                            className={`studio-transition rounded-md px-2 py-1.5 text-[12.5px] font-medium ${
-                              active
-                                ? 'bg-ink text-white'
-                                : 'text-ink-muted hover:text-ink'
-                            }`}
-                          >
-                            {item.label}
-                          </button>
-                        );
-                      })}
+                  {/* Answer Space Selector (hidden in Drills mode) */}
+                  {!isDrillsMode && (
+                    <div className="mt-3">
+                      <p className="mb-1.5 text-[11px] font-semibold tracking-[0.04em] text-ink-muted uppercase">
+                        Answer Space
+                      </p>
+                      <div
+                        role="radiogroup"
+                        aria-label="Answer space"
+                        className="grid grid-cols-3 rounded-lg border border-border bg-surface p-0.5"
+                      >
+                        {ANSWER_LINES_OPTIONS.map((item) => {
+                          const active = paperOptions.answerLines === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              onClick={() => setAnswerLines(item.id)}
+                              className={`studio-transition rounded-md px-2 py-1.5 text-[12.5px] font-medium ${
+                                active
+                                  ? 'bg-ink text-white'
+                                  : 'text-ink-muted hover:text-ink'
+                              }`}
+                            >
+                              {item.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Typography Section: Font Family & Size (pt) */}
                   <div className="mt-3.5 border-t border-border pt-3">
@@ -976,11 +1154,42 @@ export function TopActionBar({
                             type="number"
                             min={MIN_START_NUMBER}
                             max={MAX_START_NUMBER}
-                            value={paperOptions.startNumber}
+                            value={startNumberDraft}
                             onChange={(e) => {
-                              const parsed = Number(e.target.value);
-                              if (!Number.isNaN(parsed)) {
+                              const raw = e.target.value;
+                              if (raw === '') {
+                                setStartNumberDraft('');
+                                return;
+                              }
+                              if (!/^\d+$/.test(raw)) return;
+                              setStartNumberDraft(raw);
+                              const parsed = Number.parseInt(raw, 10);
+                              if (
+                                parsed >= MIN_START_NUMBER &&
+                                parsed <= MAX_START_NUMBER
+                              ) {
                                 setStartNumber(parsed);
+                              }
+                            }}
+                            onBlur={() => {
+                              if (startNumberDraft.trim() === '') {
+                                setStartNumberDraft(
+                                  String(paperOptions.startNumber),
+                                );
+                                return;
+                              }
+                              const parsed = Number.parseInt(
+                                startNumberDraft,
+                                10,
+                              );
+                              if (Number.isFinite(parsed)) {
+                                const clamped = clampStartNumber(parsed);
+                                setStartNumber(clamped);
+                                setStartNumberDraft(String(clamped));
+                              } else {
+                                setStartNumberDraft(
+                                  String(paperOptions.startNumber),
+                                );
                               }
                             }}
                             aria-label="Start question number"
@@ -1008,7 +1217,7 @@ export function TopActionBar({
                       Optional Sheet Elements
                     </p>
                     <div className="space-y-1.5">
-                      {OPTIONAL_ELEMENTS.map((item) => {
+                      {visibleOptionalElements.map((item) => {
                         const checked = paperOptions[item.key];
                         return (
                           <div key={item.key}>
@@ -1036,6 +1245,12 @@ export function TopActionBar({
                                   id="sheet-options-school-name"
                                   type="text"
                                   value={paperOptions.schoolName}
+                                  disabled={!paperOptions.showSchoolHeader}
+                                  title={
+                                    !paperOptions.showSchoolHeader
+                                      ? 'Enable School Header above to show school name'
+                                      : undefined
+                                  }
                                   onChange={(e) =>
                                     onPaperOptionsChange((prev) => ({
                                       ...prev,
@@ -1044,8 +1259,13 @@ export function TopActionBar({
                                   }
                                   placeholder="FAEC"
                                   spellCheck={false}
-                                  className="w-full rounded-md border border-border bg-surface px-2.5 py-1 text-[12.5px] text-ink placeholder:text-ink-muted/60 focus:border-accent focus:bg-white focus:outline-none"
+                                  className="w-full rounded-md border border-border bg-surface px-2.5 py-1 text-[12.5px] text-ink placeholder:text-ink-muted/60 focus:border-accent focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:bg-stage/60 disabled:text-ink-muted disabled:opacity-60"
                                 />
+                                {!paperOptions.showSchoolHeader && (
+                                  <p className="mt-0.5 text-[10.5px] text-ink-muted">
+                                    Enable School Header to show on sheet.
+                                  </p>
+                                )}
                               </div>
                             )}
                           </div>
@@ -1080,7 +1300,7 @@ export function TopActionBar({
             data-testid="ai-remix-toolbar-btn"
             aria-label="AI Remix worksheet"
             title="Remix worksheet questions with AI"
-            className="studio-transition order-3 inline-flex shrink-0 items-center gap-1 rounded-lg border border-accent/40 bg-accent-soft px-2 py-1.5 text-[12px] font-semibold text-accent whitespace-nowrap hover:border-accent hover:bg-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-45 sm:order-6 sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[12.5px] lg:ml-auto"
+            className="studio-transition order-3 inline-flex shrink-0 items-center gap-1 rounded-lg border border-accent/40 bg-accent-soft px-1.5 py-1.5 text-[12px] font-semibold text-accent whitespace-nowrap hover:border-accent hover:bg-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-45 sm:order-6 sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[12.5px] lg:ml-auto"
           >
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
             <span className="2xl:hidden">Remix</span>
@@ -1094,12 +1314,18 @@ export function TopActionBar({
           onClick={onPrint}
           disabled={!canPrint}
           aria-label="Print / Save PDF"
-          className={`studio-transition order-4 inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-[12px] font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 sm:order-7 sm:px-3 sm:text-[12.5px] ${
+          className={`studio-transition order-4 inline-flex shrink-0 items-center gap-1 rounded-lg bg-accent px-2 py-1.5 text-[12px] font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 sm:order-7 sm:gap-1.5 sm:px-3 sm:text-[12.5px] ${
             onOpenAiRemix ? '' : 'lg:ml-auto'
           }`}
         >
           <Printer className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-          <span className="whitespace-nowrap 2xl:hidden" aria-hidden="true">
+          <span className="whitespace-nowrap sm:hidden" aria-hidden="true">
+            Print
+          </span>
+          <span
+            className="hidden whitespace-nowrap sm:inline 2xl:hidden"
+            aria-hidden="true"
+          >
             Print / PDF
           </span>
           <span className="hidden whitespace-nowrap 2xl:inline">

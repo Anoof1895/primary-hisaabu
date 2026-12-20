@@ -40,6 +40,7 @@ export interface WorksheetRemixModalProps {
   worksheet: GeneratedWorksheet;
   scope: RemixScope;
   proxyStatus?: ProxyStatus;
+  isCheckingProxy?: boolean;
   scannerSettings?: ScannerSettings;
   onApply: (selectedProposals: RemixedQuestionProposal[]) => void;
   onCancel: () => void;
@@ -51,6 +52,7 @@ export function WorksheetRemixModal({
   worksheet,
   scope,
   proxyStatus = UNCONFIGURED_PROXY_STATUS,
+  isCheckingProxy = false,
   scannerSettings,
   onApply,
   onCancel,
@@ -112,9 +114,22 @@ export function WorksheetRemixModal({
   const [followUpText, setFollowUpText] = useState('');
   const [priorRefinements, setPriorRefinements] = useState<string[]>([]);
   const [draftVersion, setDraftVersion] = useState(1);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const refineInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const previousFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    dialogRef.current?.focus();
+    return () => {
+      previousFocus?.focus();
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -125,14 +140,23 @@ export function WorksheetRemixModal({
   useEffect(() => {
     if (showScannerSettings) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        abortControllerRef.current?.abort();
-        onCancel();
+      if (e.key !== 'Escape') return;
+      if (stage === 'review') {
+        if (document.activeElement === refineInputRef.current) {
+          refineInputRef.current?.blur();
+          return;
+        }
+        if (proposals.length > 0 && !confirmDiscard) {
+          setConfirmDiscard(true);
+          return;
+        }
       }
+      abortControllerRef.current?.abort();
+      onCancel();
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onCancel, showScannerSettings]);
+  }, [onCancel, showScannerSettings, stage, proposals.length, confirmDiscard]);
 
   const handleSaveScannerSettings = (next: ScannerSettings) => {
     saveScannerSettings(next);
@@ -218,6 +242,7 @@ export function WorksheetRemixModal({
       setPriorRefinements([]);
       setFollowUpText('');
       setDraftVersion(1);
+      setConfirmDiscard(false);
       setStage('review');
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -344,6 +369,21 @@ export function WorksheetRemixModal({
     onCancel();
   };
 
+  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || showScannerSettings) return;
+    if (stage === 'configure') {
+      if (!isLoading) {
+        handleCancelClick();
+      }
+      return;
+    }
+    if (proposals.length > 0) {
+      setConfirmDiscard(true);
+    } else if (!isLoading) {
+      handleCancelClick();
+    }
+  };
+
   const modalTitle =
     stage === 'configure'
       ? isSingleQuestion && singleTargetQuestion
@@ -356,11 +396,14 @@ export function WorksheetRemixModal({
   return (
     <>
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={modalTitle}
       data-testid="worksheet-remix-modal"
-      className="no-print safe-pb-modal fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-2 backdrop-blur-[1px] sm:p-4"
+      onClick={handleBackdropClick}
+      className="no-print safe-pb-modal fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-2 backdrop-blur-[1px] outline-none sm:p-4"
     >
       <div
         className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-xl border border-border-strong bg-surface-elevated shadow-xl ${
@@ -543,7 +586,7 @@ export function WorksheetRemixModal({
               </label>
 
               {/* Missing API Keys Notice */}
-              {!hasAnyKeys && (
+              {!isCheckingProxy && !hasAnyKeys && (
                 <div
                   role="status"
                   className="flex items-start gap-2.5 rounded-lg border border-[#d97706]/40 bg-[#fef3c7] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#92400e]"
@@ -664,6 +707,7 @@ export function WorksheetRemixModal({
                   type="button"
                   disabled={isLoading}
                   onClick={() => {
+                    setConfirmDiscard(false);
                     setStage('configure');
                     setErrorMsg(null);
                   }}
@@ -957,35 +1001,67 @@ export function WorksheetRemixModal({
 
             {/* Stage B Footer */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-4 py-3 sm:px-5">
-              <p className="text-[12px] text-ink-muted">
-                Verify proposed answers and working steps before applying to Page
-                1 &amp; Page 2.
-              </p>
+              {confirmDiscard ? (
+                <>
+                  <p
+                    role="alert"
+                    data-testid="remix-discard-confirm"
+                    className="text-[12.5px] font-semibold text-[#991b1b]"
+                  >
+                    Discard generated proposals?
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="remix-keep-reviewing-btn"
+                      onClick={() => setConfirmDiscard(false)}
+                      className="studio-transition rounded-lg border border-border bg-surface-elevated px-3.5 py-2 text-[13px] font-medium text-ink hover:border-border-strong"
+                    >
+                      Keep reviewing
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="remix-confirm-discard-btn"
+                      onClick={handleCancelClick}
+                      className="studio-transition rounded-lg bg-[#dc2626] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#b91c1c]"
+                    >
+                      Discard
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-[12px] text-ink-muted">
+                    Verify proposed answers and working steps before applying to
+                    Page 1 &amp; Page 2.
+                  </p>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  data-testid="remix-cancel-btn"
-                  onClick={handleCancelClick}
-                  className="studio-transition rounded-lg border border-border bg-surface-elevated px-3.5 py-2 text-[13px] font-medium text-ink hover:border-border-strong"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  data-testid="remix-apply-btn"
-                  disabled={isLoading || selectedProposals.length === 0}
-                  onClick={handleApplySelected}
-                  className="studio-transition inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-[13px] font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  <Check className="h-4 w-4" />
-                  <span>
-                    {proposals.length === 1
-                      ? 'Apply Change'
-                      : `Apply ${selectedProposals.length} of ${proposals.length} Changes`}
-                  </span>
-                </button>
-              </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="remix-cancel-btn"
+                      onClick={handleCancelClick}
+                      className="studio-transition rounded-lg border border-border bg-surface-elevated px-3.5 py-2 text-[13px] font-medium text-ink hover:border-border-strong"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="remix-apply-btn"
+                      disabled={isLoading || selectedProposals.length === 0}
+                      onClick={handleApplySelected}
+                      className="studio-transition inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-[13px] font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <Check className="h-4 w-4" />
+                      <span>
+                        {proposals.length === 1
+                          ? 'Apply Change'
+                          : `Apply ${selectedProposals.length} of ${proposals.length} Changes`}
+                      </span>
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </>
         )}

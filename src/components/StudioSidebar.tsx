@@ -312,7 +312,6 @@ export function StudioSidebar({
             ) : (
               <ul
                 className="divide-y divide-border"
-                role="listbox"
                 aria-label="Syllabus outcomes"
               >
                 {outcomes.map((outcome) => {
@@ -325,13 +324,13 @@ export function StudioSidebar({
                   const isReady = outcome.status === 'ready';
 
                   return (
-                    <li
-                      key={outcome.code}
-                      role="option"
-                      aria-selected={isSelected}
-                    >
+                    <li key={outcome.code}>
                       <button
                         type="button"
+                        aria-current={
+                          !isExamMode && isSelected ? 'true' : undefined
+                        }
+                        aria-pressed={isExamMode ? isSelected : undefined}
                         onClick={() => {
                           if (isExamMode && onToggleBlueprintOutcome) {
                             onToggleBlueprintOutcome(outcome.code);

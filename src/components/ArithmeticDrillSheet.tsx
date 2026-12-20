@@ -777,7 +777,7 @@ export function ArithmeticDrillSheet({
       const headerEl = el.querySelector('header');
       const contentStartY = headerEl
         ? (headerEl.getBoundingClientRect().top - elRect.top) / scaleY
-        : 0;
+        : parseFloat(getComputedStyle(el).paddingTop) || 0;
 
       const contentNodes = el.querySelectorAll(
         'header, .drill-card, footer',
@@ -866,11 +866,11 @@ export function ArithmeticDrillSheet({
       ref={stageRef}
       id={uniqueStageId}
       data-testid="arithmetic-drill-preview"
-      className="a4-preview-stage w-full overflow-x-hidden print:overflow-visible"
+      className="a4-preview-stage w-full overflow-x-clip print:overflow-visible"
     >
       <style>{`@page { size: A4 ${paperOptions.orientation}; margin: ${marginMm}mm; }`}</style>
       <div
-        className="a4-scale-container mx-auto flex items-start justify-center overflow-x-hidden print:overflow-visible"
+        className="a4-scale-container mx-auto flex items-start justify-center overflow-x-clip print:overflow-visible"
         style={{
           height: contentHeight ? `${Math.ceil(contentHeight)}px` : undefined,
         }}
@@ -1058,7 +1058,7 @@ export function ArithmeticDrillSheet({
                     {/* Screen-only subtle hover toolbar: Cycle Style, Swap, Remove */}
                     <div
                       style={{ fontFamily: 'var(--font-sans)' }}
-                      className="no-print absolute top-0 right-0 z-10 flex items-center gap-0.5 rounded-md border border-border bg-white/95 p-0.5 opacity-0 shadow-xs transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+                      className="no-print pointer-events-none absolute top-0 right-0 z-10 flex items-center gap-0.5 rounded-md border border-border bg-white/95 p-0.5 opacity-0 shadow-xs transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-95"
                     >
                       <button
                         type="button"

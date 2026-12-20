@@ -114,22 +114,31 @@ const DIGITS_1_TO_2 = [1, 2] as const;
 
 export function ArithmeticDrillPanel({
   config,
-  onChange,
+  onChange: onConfigChange,
   onApplyPreset,
 }: ArithmeticDrillPanelProps) {
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [activePresetId, setActivePresetId] = useState<DrillPresetId | null>(
+    () => (config.timesTablesMode ? 'times-tables' : null),
+  );
+
+  const onChange: ArithmeticDrillPanelProps['onChange'] = (updater) => {
+    setActivePresetId(null);
+    onConfigChange(updater);
+  };
 
   const hasAdd = config.operators.includes('addition');
   const hasSub = config.operators.includes('subtraction');
   const hasMul = config.operators.includes('multiplication');
   const hasDiv = config.operators.includes('division');
+  const isHorizontalStyle = config.displayStyle === 'horizontal';
 
   const effectiveMultipliers = resolveEffectiveMultipliers(config);
   const effectiveDivisors = resolveEffectiveDivisors(config);
 
   // Count active non-default Advanced Options for the collapsed badge
   let advancedCustomizedCount = 0;
-  if (config.showGridBoxes) advancedCustomizedCount += 1;
+  if (config.showGridBoxes && !isHorizontalStyle) advancedCustomizedCount += 1;
   if (hasAdd && config.additionCarry !== 'mixed') advancedCustomizedCount += 1;
   if (hasSub && config.subtractionBorrow !== 'mixed')
     advancedCustomizedCount += 1;
@@ -150,6 +159,9 @@ export function ArithmeticDrillPanel({
   if (config.showTimedSprintStrip) advancedCustomizedCount += 1;
 
   const toggleOperator = (op: ArithmeticOperator) => {
+    if (config.operators.includes(op) && config.operators.length === 1) {
+      return; // Always keep at least one operator active
+    }
     onChange((prev) => {
       const exists = prev.operators.includes(op);
       if (exists && prev.operators.length === 1) {
@@ -200,14 +212,17 @@ export function ArithmeticDrillPanel({
         </p>
         <div className="grid grid-cols-2 gap-1">
           {DRILL_PRESETS.map((preset) => {
-            const active =
-              preset.id === 'times-tables' && config.timesTablesMode;
+            const active = activePresetId === preset.id;
             return (
               <button
                 key={preset.id}
                 type="button"
+                aria-pressed={active}
                 data-testid={`drill-preset-${preset.id}`}
-                onClick={() => onApplyPreset(preset.id)}
+                onClick={() => {
+                  setActivePresetId(preset.id);
+                  onApplyPreset(preset.id);
+                }}
                 title={preset.shortDesc}
                 className={`studio-transition truncate rounded-md border px-2 py-1 text-left text-[11.5px] font-semibold ${
                   active
@@ -236,11 +251,18 @@ export function ArithmeticDrillPanel({
         <div className="grid grid-cols-4 gap-1">
           {OPERATORS_ORDER.map((op) => {
             const active = config.operators.includes(op);
+            const isLastActive = active && config.operators.length === 1;
             return (
               <button
                 key={op}
                 type="button"
                 aria-pressed={active}
+                aria-label={OPERATOR_LABELS[op]}
+                title={
+                  isLastActive
+                    ? 'At least one operation must remain active'
+                    : OPERATOR_LABELS[op]
+                }
                 data-testid={`drill-op-${op}`}
                 onClick={() => toggleOperator(op)}
                 className={`studio-transition flex flex-col items-center justify-center rounded-md border py-1 ${
@@ -820,18 +842,30 @@ export function ArithmeticDrillPanel({
             className="mt-2 space-y-2.5 rounded-lg border border-border bg-surface-elevated/60 p-2.5"
           >
             {/* Place-Value Grid Boxes */}
-            <label className="flex cursor-pointer items-center gap-2 text-[12px] font-medium text-ink select-none">
+            <label
+              title={
+                isHorizontalStyle
+                  ? 'Applies to Vertical Stack & Long Division'
+                  : undefined
+              }
+              className={`flex items-center gap-2 text-[12px] font-medium text-ink select-none ${
+                isHorizontalStyle
+                  ? 'cursor-not-allowed opacity-50'
+                  : 'cursor-pointer'
+              }`}
+            >
               <input
                 type="checkbox"
                 data-testid="drill-grid-boxes-checkbox"
                 checked={config.showGridBoxes}
+                disabled={isHorizontalStyle}
                 onChange={(e) =>
                   onChange((prev) => ({
                     ...prev,
                     showGridBoxes: e.target.checked,
                   }))
                 }
-                className="h-3.5 w-3.5 rounded border-border-strong accent-accent"
+                className="h-3.5 w-3.5 rounded border-border-strong accent-accent disabled:cursor-not-allowed"
               />
               <span>Show Place-Value Grid Boxes</span>
             </label>

@@ -108,7 +108,7 @@ export function ExamBlueprintPanel({
                     }
                     disabled={item.count <= MIN_TOPIC_QUESTIONS}
                     aria-label={`Decrease questions for ${item.outcomeCode}`}
-                    className="p-0.5 text-ink-muted hover:text-ink disabled:opacity-35"
+                    className="p-1.5 text-ink-muted hover:text-ink disabled:opacity-35 lg:p-1"
                   >
                     <Minus className="h-3 w-3" />
                   </button>
@@ -125,7 +125,7 @@ export function ExamBlueprintPanel({
                     }
                     disabled={item.count >= MAX_TOPIC_QUESTIONS}
                     aria-label={`Increase questions for ${item.outcomeCode}`}
-                    className="p-0.5 text-ink-muted hover:text-ink disabled:opacity-35"
+                    className="p-1.5 text-ink-muted hover:text-ink disabled:opacity-35 lg:p-1"
                   >
                     <Plus className="h-3 w-3" />
                   </button>
@@ -139,7 +139,7 @@ export function ExamBlueprintPanel({
                     disabled={idx === 0}
                     aria-label={`Move ${item.outcomeCode} up`}
                     title="Move up"
-                    className="rounded p-0.5 text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-30"
+                    className="rounded p-1.5 text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-30 lg:p-1"
                   >
                     <ArrowUp className="h-3 w-3" />
                   </button>
@@ -149,7 +149,7 @@ export function ExamBlueprintPanel({
                     disabled={idx === blueprint.items.length - 1}
                     aria-label={`Move ${item.outcomeCode} down`}
                     title="Move down"
-                    className="rounded p-0.5 text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-30"
+                    className="rounded p-1.5 text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-30 lg:p-1"
                   >
                     <ArrowDown className="h-3 w-3" />
                   </button>
@@ -158,7 +158,7 @@ export function ExamBlueprintPanel({
                     onClick={() => onRemoveItem(item.outcomeCode)}
                     aria-label={`Remove ${item.outcomeCode} from exam`}
                     title="Remove topic"
-                    className="rounded p-0.5 text-ink-muted hover:bg-[#fef2f2] hover:text-[#991b1b]"
+                    className="ml-1 rounded p-1.5 text-ink-muted hover:bg-[#fef2f2] hover:text-[#991b1b] lg:p-1"
                   >
                     <X className="h-3 w-3" />
                   </button>

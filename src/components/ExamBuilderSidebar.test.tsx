@@ -66,7 +66,14 @@ describe('Exam Builder 2-Tab Sidebar, Top-Bar Presets Popover & Compact Strand S
       screen.getByText(/Saved Blueprints \(1\)/i),
     ).toBeInTheDocument();
 
-    // Clear exam from popover empties blueprint cleanly
+    // Clear exam from popover requires inline 2-click confirmation
+    fireEvent.click(screen.getByTestId('exam-clear-blueprint-btn'));
+    expect(screen.getByTestId('exam-clear-blueprint-btn')).toHaveTextContent(
+      'Confirm Clear',
+    );
+    expect(screen.getByTestId('exam-subtab-my-exam')).not.toHaveTextContent(
+      'My Exam (0)',
+    );
     fireEvent.click(screen.getByTestId('exam-clear-blueprint-btn'));
     expect(screen.getByTestId('exam-subtab-my-exam')).toHaveTextContent(
       'My Exam (0)',

@@ -163,10 +163,18 @@ export function StudentWorksheetPage({
   const [pageBreakOffsets, setPageBreakOffsets] = useState<number[]>([]);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
 
-  // Close inline prompt editor when worksheet config changes
+  const questionIdsKey = questions.map((q) => q.id).join('|');
+
+  // Close inline prompt editor when worksheet config or question order/IDs change
   useEffect(() => {
     setEditingIndex(null);
-  }, [config.outcomeCode, config.tier, config.questionCount, config.seed]);
+  }, [
+    config.outcomeCode,
+    config.tier,
+    config.questionCount,
+    config.seed,
+    questionIdsKey,
+  ]);
 
   useEffect(() => {
     const el = sheetRef.current;
@@ -182,7 +190,7 @@ export function StudentWorksheetPage({
       const headerEl = el.querySelector('header');
       const contentStartY = headerEl
         ? (headerEl.getBoundingClientRect().top - elRect.top) / scaleY
-        : 0;
+        : parseFloat(getComputedStyle(el).paddingTop) || 0;
 
       const contentNodes = el.querySelectorAll(
         'header, .exam-section-header, .question-card, .mps-reflection-box, footer',
@@ -459,7 +467,7 @@ export function StudentWorksheetPage({
               {hasQuestionActions && !isEditing && (
                 <div
                   style={{ fontFamily: 'var(--font-sans)' }}
-                  className="no-print absolute top-1 right-0 z-10 flex items-center gap-0.5 rounded-md border border-border bg-white/95 p-0.5 opacity-0 shadow-xs transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+                  className="no-print pointer-events-none absolute top-1 right-0 z-10 flex items-center gap-0.5 rounded-md border border-border bg-white/95 p-0.5 opacity-0 shadow-xs transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-95"
                 >
                   {onRemixQuestion && (
                     <button
