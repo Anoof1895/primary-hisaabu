@@ -170,6 +170,7 @@ describe('puzzlePaperOptions & Printable Puzzle Customizability', () => {
     fireEvent.change(screen.getByTestId('riddle-0-clue-0-input'), {
       target: { value: 'I am an even 4-digit number.' },
     });
+    fireEvent.blur(screen.getByTestId('riddle-0-clue-0-input'));
     expect(edits['riddle-0-clue-0']).toBe('I am an even 4-digit number.');
     unmount();
 
@@ -195,6 +196,7 @@ describe('puzzlePaperOptions & Printable Puzzle Customizability', () => {
     fireEvent.change(screen.getByTestId('codebreaker-q-1-input'), {
       target: { value: '500 + 250' },
     });
+    fireEvent.blur(screen.getByTestId('codebreaker-q-1-input'));
     expect(edits['codebreaker-q-1']).toBe('500 + 250');
   });
 });
