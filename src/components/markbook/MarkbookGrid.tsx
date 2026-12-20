@@ -307,6 +307,7 @@ function ScoreCellInput({
         ref={(el) => registerRef(`${rowIndex}:${colIndex}`, el)}
         type="text"
         inputMode="decimal"
+        size={1}
         value={draft}
         aria-label={`${student.name || `Student ${student.rollNo}`}, Test ${test.label}`}
         aria-invalid={invalidFlash || undefined}
@@ -437,6 +438,16 @@ export function MarkbookGrid({
     (sum, test) => sum + test.maxMarks,
     0,
   );
+  const stickyNoWidthClass =
+    'w-[36px] min-w-[36px] max-w-[36px] sm:w-[46px] sm:min-w-[46px] sm:max-w-[46px]';
+  const stickyNameWidthClass = compact
+    ? 'w-[138px] min-w-[138px] max-w-[148px] sm:w-auto sm:min-w-[155px] sm:max-w-none'
+    : 'w-[145px] min-w-[145px] max-w-[155px] sm:w-auto sm:min-w-[200px] sm:max-w-none';
+  const stickyNameInnerWidthClass = compact
+    ? 'w-[138px] max-w-[148px] sm:w-auto sm:max-w-none'
+    : 'w-[145px] max-w-[155px] sm:w-auto sm:max-w-none';
+  const stickyDividerClass =
+    'border-r border-r-border-strong shadow-[inset_-1px_0_0_var(--color-border-strong),2px_0_4px_-2px_rgba(15,36,55,0.12)]';
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-xs">
@@ -447,17 +458,13 @@ export function MarkbookGrid({
             <tr className="bg-surface text-ink">
               <th
                 scope="col"
-                className="sticky left-0 z-20 w-[36px] border-r border-b border-border bg-surface px-1.5 py-2 text-center text-[12.5px] font-semibold text-ink-muted sm:w-[46px] sm:px-2.5 sm:py-2.5 sm:text-[13px]"
+                className={`sticky left-0 z-20 ${stickyNoWidthClass} border-r border-b border-border bg-surface px-1 py-2 text-center text-[12.5px] font-semibold text-ink-muted sm:px-2.5 sm:py-2.5 sm:text-[13px]`}
               >
                 No.
               </th>
               <th
                 scope="col"
-                className={`sticky left-[36px] z-20 border-r border-r-border-strong border-b border-b-border bg-surface px-2.5 py-2 text-[12.5px] font-semibold text-ink shadow-[2px_0_4px_-2px_rgba(15,36,55,0.12)] sm:left-[46px] sm:px-3 sm:py-2.5 sm:text-[13px] ${
-                  compact
-                    ? 'min-w-[138px] max-w-[156px] sm:max-w-none sm:min-w-[155px]'
-                    : 'min-w-[152px] max-w-[168px] sm:max-w-none sm:min-w-[185px]'
-                }`}
+                className={`sticky left-[36px] z-20 ${stickyNameWidthClass} ${stickyDividerClass} whitespace-nowrap border-b border-b-border bg-surface px-1.5 py-2 text-[12.5px] font-semibold text-ink sm:left-[46px] sm:px-3 sm:py-2.5 sm:text-[13px]`}
               >
                 Student Name
               </th>
@@ -471,19 +478,20 @@ export function MarkbookGrid({
                     key={test.id}
                     scope="col"
                     className={`group relative border-r border-b border-border bg-surface px-1 py-1.5 text-center ${
-                      canDeleteTest ? 'min-w-[66px]' : 'min-w-[54px]'
+                      canDeleteTest ? 'min-w-[60px] sm:min-w-[66px]' : 'min-w-[54px]'
                     }`}
                   >
                     <div className="flex items-center justify-center gap-0.5">
                       <input
                         type="text"
+                        size={1}
                         value={test.label}
                         aria-label={`Test ${test.label} label`}
                         spellCheck={false}
                         onChange={(e) =>
                           onUpdateTestLabel(test.id, e.target.value)
                         }
-                        className="tabular-nums min-w-0 flex-1 rounded bg-transparent px-1 py-0.5 text-center text-[13px] font-semibold text-ink focus:bg-surface-elevated focus:ring-1 focus:ring-accent focus:outline-none"
+                        className="tabular-nums w-full min-w-0 flex-1 rounded bg-transparent px-0.5 py-0.5 text-center text-[13px] font-semibold text-ink focus:bg-surface-elevated focus:ring-1 focus:ring-accent focus:outline-none sm:px-1"
                       />
                       {canDeleteTest && onDeleteTest && (
                         <button
@@ -540,7 +548,7 @@ export function MarkbookGrid({
               <th
                 colSpan={2}
                 scope="row"
-                className="sticky left-0 z-20 border-r border-r-border-strong border-b border-b-border-strong bg-surface px-3 py-1.5 text-right text-[13px] font-medium text-ink-muted"
+                className={`sticky left-0 z-20 ${stickyDividerClass} border-b border-b-border-strong bg-surface px-2 py-1.5 text-right text-[12.5px] font-medium text-ink-muted sm:px-3 sm:text-[13px]`}
               >
                 Marks out of
               </th>
@@ -599,14 +607,21 @@ export function MarkbookGrid({
                     key={student.id}
                     className="group/row bg-surface-elevated"
                   >
-                    <td className="tabular-nums sticky left-0 z-10 border-r border-b border-border bg-surface-elevated px-1.5 py-1.5 text-center text-[12.5px] text-ink-muted group-hover/row:bg-[#f1f7fb] sm:px-2.5 sm:text-[13px]">
+                    <td
+                      className={`tabular-nums sticky left-0 z-10 ${stickyNoWidthClass} border-r border-b border-border bg-surface-elevated px-1 py-1.5 text-center text-[12.5px] text-ink-muted group-hover/row:bg-[#f1f7fb] sm:px-2.5 sm:text-[13px]`}
+                    >
                       {student.rollNo}
                     </td>
 
-                    <td className="sticky left-[36px] z-10 border-r border-r-border-strong border-b border-b-border bg-surface-elevated p-0 shadow-[2px_0_4px_-2px_rgba(15,36,55,0.12)] group-hover/row:bg-[#f1f7fb] sm:left-[46px]">
-                      <div className="flex items-center">
+                    <td
+                      className={`sticky left-[36px] z-10 ${stickyNameWidthClass} ${stickyDividerClass} border-b border-b-border bg-surface-elevated p-0 group-hover/row:bg-[#f1f7fb] sm:left-[46px]`}
+                    >
+                      <div
+                        className={`flex ${stickyNameInnerWidthClass} items-center overflow-hidden`}
+                      >
                         <input
                           type="text"
+                          size={1}
                           value={student.name}
                           spellCheck={false}
                           title={student.name || undefined}
@@ -615,16 +630,16 @@ export function MarkbookGrid({
                           onChange={(e) =>
                             onUpdateStudentName(student.id, e.target.value)
                           }
-                          className="h-9 min-w-0 flex-1 overflow-hidden text-ellipsis bg-transparent px-2 text-[12.5px] font-medium text-ink placeholder:text-ink-muted/50 focus:bg-accent-soft/50 focus:outline-none sm:px-3 sm:text-[13.5px]"
+                          className="h-9 w-full min-w-0 flex-1 truncate text-ellipsis bg-transparent px-1.5 text-[12.5px] font-medium text-ink placeholder:text-ink-muted/50 focus:bg-accent-soft/50 focus:outline-none sm:px-3 sm:text-[13.5px]"
                         />
                         <button
                           type="button"
                           onClick={() => onDeleteStudent(student.id)}
                           title={`Remove ${student.name || `Student ${student.rollNo}`}`}
                           aria-label={`Remove ${student.name || `Student ${student.rollNo}`}`}
-                          className="studio-transition mr-1 shrink-0 rounded p-1 text-ink-muted/65 opacity-60 hover:bg-stage hover:text-[#991b1b] focus:opacity-100 sm:mr-1.5 sm:opacity-0 sm:group-hover/row:opacity-100 sm:focus:opacity-100"
+                          className="studio-transition mr-0.5 shrink-0 rounded p-1 text-ink-muted/65 opacity-60 hover:bg-stage hover:text-[#991b1b] focus:opacity-100 sm:mr-1.5 sm:opacity-0 sm:group-hover/row:opacity-100 sm:focus:opacity-100"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                         </button>
                       </div>
                     </td>
@@ -691,7 +706,7 @@ export function MarkbookGrid({
               <tr className="bg-surface font-medium text-ink">
                 <td
                   colSpan={2}
-                  className="sticky left-0 z-10 border-t border-r border-r-border-strong border-t-border-strong bg-surface px-3 py-2 text-right text-[13px] font-semibold text-ink"
+                  className={`sticky left-0 z-10 ${stickyDividerClass} border-t border-t-border-strong bg-surface px-2 py-2 text-right text-[13px] font-semibold text-ink sm:px-3`}
                 >
                   Class Average
                 </td>
@@ -735,7 +750,7 @@ export function MarkbookGrid({
               <tr className="bg-surface/60 text-ink-muted">
                 <td
                   colSpan={2}
-                  className="sticky left-0 z-10 border-r border-r-border-strong border-b border-b-border bg-surface px-3 py-1.5 text-right text-[12.5px] text-ink-muted"
+                  className={`sticky left-0 z-10 ${stickyDividerClass} border-b border-b-border bg-surface px-2 py-1.5 text-right text-[12.5px] text-ink-muted sm:px-3`}
                 >
                   High / Low (Attended)
                 </td>

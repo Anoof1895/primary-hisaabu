@@ -347,4 +347,87 @@ describe('Markbook UI/UX polish regressions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Discard & Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('constrains mobile sticky columns, collapses input intrinsic widths, and keeps strong divider on headers', () => {
+    const cls = createSample4BClass();
+    const student = cls.students[0];
+    const test = cls.tests[0];
+
+    render(
+      <MarkbookGrid
+        markbook={cls}
+        summary={computeClassSummary(cls)}
+        onUpdateScore={vi.fn()}
+        onVerifyCell={vi.fn()}
+        onUpdateStudentName={vi.fn()}
+        onDeleteStudent={vi.fn()}
+        onUpdateTestLabel={vi.fn()}
+        onUpdateTestMaxMarks={vi.fn()}
+        onDeleteTest={vi.fn()}
+      />,
+    );
+
+    const noHeader = screen.getByRole('columnheader', { name: 'No.' });
+    expect(noHeader.className).toContain('w-[36px]');
+    expect(noHeader.className).toContain('min-w-[36px]');
+    expect(noHeader.className).toContain('max-w-[36px]');
+    expect(noHeader.className).toContain('sm:w-[46px]');
+    expect(noHeader.className).toContain('sm:min-w-[46px]');
+    expect(noHeader.className).toContain('sm:max-w-[46px]');
+
+    const nameHeader = screen.getByRole('columnheader', {
+      name: 'Student Name',
+    });
+    expect(nameHeader.className).toContain('left-[36px]');
+    expect(nameHeader.className).toContain('sm:left-[46px]');
+    expect(nameHeader.className).toContain('w-[145px]');
+    expect(nameHeader.className).toContain('min-w-[145px]');
+    expect(nameHeader.className).toContain('max-w-[155px]');
+    expect(nameHeader.className).toContain('sm:w-auto');
+    expect(nameHeader.className).toContain('sm:min-w-[200px]');
+    expect(nameHeader.className).toContain('sm:max-w-none');
+    expect(nameHeader.className).toContain('border-r');
+    expect(nameHeader.className).toContain('border-r-border-strong');
+    expect(nameHeader.className).toContain(
+      'inset_-1px_0_0_var(--color-border-strong)',
+    );
+
+    const marksOutHeader = screen.getByRole('rowheader', {
+      name: 'Marks out of',
+    });
+    expect(marksOutHeader.className).toContain('border-r');
+    expect(marksOutHeader.className).toContain('border-r-border-strong');
+    expect(marksOutHeader.className).toContain(
+      'inset_-1px_0_0_var(--color-border-strong)',
+    );
+
+    const nameInput = screen.getByLabelText(`Student ${student.rollNo} name`);
+    expect(nameInput).toHaveAttribute('size', '1');
+    expect(nameInput.className).toContain('min-w-0');
+    expect(nameInput.className).toContain('flex-1');
+    expect(nameInput.className).toContain('truncate');
+    expect(nameInput.className).toContain('text-ellipsis');
+
+    const nameCell = nameInput.closest('td');
+    expect(nameCell?.className).toContain('left-[36px]');
+    expect(nameCell?.className).toContain('sm:left-[46px]');
+    expect(nameCell?.className).toContain('w-[145px]');
+    expect(nameCell?.className).toContain('max-w-[155px]');
+    expect(nameCell?.className).toContain('border-r-border-strong');
+
+    const testLabelInput = screen.getByLabelText(`Test ${test.label} label`);
+    expect(testLabelInput).toHaveAttribute('size', '1');
+    expect(testLabelInput.className).toContain('w-full');
+    expect(testLabelInput.className).toContain('min-w-0');
+
+    const scoreCellInput = screen.getByTestId(
+      `score-cell-${student.id}-${test.id}`,
+    );
+    expect(scoreCellInput).toHaveAttribute('size', '1');
+
+    const noCell = nameCell?.previousElementSibling;
+    expect(noCell?.className).toContain('w-[36px]');
+    expect(noCell?.className).toContain('max-w-[36px]');
+    expect(noCell?.className).toContain('sm:w-[46px]');
+  });
 });
